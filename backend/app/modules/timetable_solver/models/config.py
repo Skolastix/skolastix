@@ -11,15 +11,18 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.app.core.modules.instance_config import module_config
+from backend.app.modules.timetable_solver.models.engine_protocol import EngineName
 
 
 class SolverConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # Moteur de résolution actif, toutes bases confondues : "solverforge" (défaut) ou "timefold"
-    # (plan_migration_multi_solver.md § 0). Une chaîne, pas un import de moteur :
-    # solver_orchestration.py la résout dans le registre de chaque point d'entrée (resolve_engine).
-    engine: str = "solverforge"
+    # (plan_migration_multi_solver.md § 0). Un nom, pas un import de moteur : chaque point d'entrée
+    # le résout dans le registre unique (engine_protocol.resolve_engine). Une valeur inconnue est
+    # refusée AU DÉMARRAGE, avec la liste des valeurs possibles ; un moteur choisi mais pas installé
+    # aussi (solver_orchestration.assert_consistent_solver_configuration). Audit d'architecture MOD-3.
+    engine: EngineName = "solverforge"
 
     # Où le calcul s'exécute pour les actions portables en WASM (plan_migration_multi_solver.md
     # § 5.1) : "client" (navigateur, défaut) ou "server". Découvert par le frontend via

@@ -1,13 +1,22 @@
 """Limites de poids pédagogique de l'établissement (module timetable_base), ajoutées à `School` du module base_school."""
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Float
 from sqlalchemy.orm import mapped_column
 
+from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.school import School
-from backend.app.core.i18n import N_
+
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _SchoolExtension = School
+else:
+    _SchoolExtension = ModelExtension
 
 
-class SchoolTimetable(ModelExtension):
+class SchoolTimetable(_SchoolExtension):
     __extends__ = School
 
     # Limites de poids pédagogique (matières lourdes)

@@ -1,6 +1,5 @@
-from typing import Optional
 
-from timefold.solver.config import TerminationConfig, Duration, TerminationCompositionStyle
+from timefold.solver.config import Duration, TerminationCompositionStyle, TerminationConfig
 
 from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
 

@@ -5,13 +5,13 @@
 # Produit une installation qui fonctionne dans la configuration PAR DÉFAUT (SQLite, moteur
 # SolverForge, résolutions dans le navigateur) :
 #   1. dépendances système (apt ou Homebrew, sudo requis), dont la chaîne Rust (rustup) ;
-#   2. venv backend + dépendances Python ;
+#   2. venv backend + dépendances Python (fichiers verrouillés, empreintes vérifiées) ;
 #   3. dépendances npm (npm ci : versions exactes de package-lock.json) ;
 #   4. moteur SolverForge compilé : module Python du serveur (maturin develop) et binaire WASM du
 #      navigateur (backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh) ;
 #   5. IHM compilée (npm run build) — servie par le backend lui-même (server.frontend_dist) ;
-#   6. instance.yaml créé depuis instance.example.yaml s'il n'existe pas (sinon, liste des modules
-#      complétée).
+#   6. instance.yaml créé depuis instance.example.yaml s'il n'existe pas, avec une secret_key tirée au
+#      hasard (sinon, liste des modules complétée).
 #
 # Idempotent, et c'est aussi la procédure de MISE À JOUR après un `git pull` : paquets déjà
 # installés ignorés, venv et instance.yaml jamais recréés, compilations Rust incrémentales.
@@ -24,6 +24,10 @@
 #   ./install.sh --with-timefold  installe aussi le moteur Timefold et le JDK qu'il exige
 #                                 (optionnel : comparaisons entre moteurs, tests différentiels)
 #   ./install.sh --skip-build     sans les compilations (Rust, WASM, IHM) : dépendances seules
+#   ./install.sh --dev            installe aussi les outils de test (backend/requirements-dev.txt :
+#                                 pytest, ruff, mypy), pour les tests et les analyseurs, et
+#                                 branche les crochets git du dépôt (tools/git-hooks : contrat de
+#                                 l'API régénéré à chaque commit)
 set -euo pipefail
 
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,7 +37,7 @@ RUST_DIR="$BACKEND_DIR/app/modules/timetable_solver/models/solverforge_engine/ru
 
 # JDK minimum requis par Timefold/JPype (voir dist-info de timefold : "Install JDK 17 or later").
 MIN_JAVA_VERSION=17
-# Node minimum requis par l'outillage frontend (Vite 5 / vue-tsc / vitest 4).
+# Node minimum requis par l'outillage frontend (Vite 6 / vue-tsc / vitest 4).
 MIN_NODE_VERSION=20
 # Espace disque minimal avant les compilations Rust (dossier target/ : plusieurs Go en release).
 MIN_FREE_GB=3
@@ -41,12 +45,14 @@ MIN_FREE_GB=3
 SKIP_SYSTEM=false
 WITH_TIMEFOLD=false
 SKIP_BUILD=false
+WITH_DEV=false
 for arg in "$@"; do
   case "$arg" in
     --skip-system) SKIP_SYSTEM=true ;;
     --with-timefold) WITH_TIMEFOLD=true ;;
     --skip-build) SKIP_BUILD=true ;;
-    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+    --dev) WITH_DEV=true ;;
+    -h|--help) sed -n '2,28p' "$0"; exit 0 ;;
     *) echo "❌ Option inconnue : $arg (voir --help)" >&2; exit 1 ;;
   esac
 done
@@ -146,13 +152,21 @@ else
   log "venv backend déjà présent, réutilisé."
 fi
 
-log "Installation des dépendances Python (backend/requirements.txt)."
+# Fichiers VERROUILLÉS (audit d'architecture du 2026-12-29, SEC-5 point 7 ; specs/architecture.md
+# § 27.A) : versions exactes de toutes les dépendances, avec les empreintes SHA-256 de chaque
+# fichier publié. `--require-hashes` refuse tout fichier qui n'est pas celui-là. Ils sont produits
+# depuis les `.in` du même dossier (dépendances directes, bornes larges), voir backend/requirements.in.
+#   requirements.txt              exécution (toujours) ;
+#   requirements-build.txt        maturin, pour compiler le moteur SolverForge (sauf --skip-build) ;
+#   requirements-dev.txt          pytest, ruff, mypy (--dev) ;
+#   requirements-with-timefold.txt  moteur Timefold (--with-timefold).
+REQUIREMENTS=(-r "$BACKEND_DIR/requirements.txt")
+$SKIP_BUILD || REQUIREMENTS+=(-r "$BACKEND_DIR/requirements-build.txt")
+$WITH_DEV && REQUIREMENTS+=(-r "$BACKEND_DIR/requirements-dev.txt")
+$WITH_TIMEFOLD && REQUIREMENTS+=(-r "$BACKEND_DIR/requirements-with-timefold.txt")
+log "Installation des dépendances Python (fichiers verrouillés de backend/ : ${REQUIREMENTS[*]//$BACKEND_DIR\//})."
 "$BACKEND_DIR/.venv/bin/pip" install --upgrade pip
-"$BACKEND_DIR/.venv/bin/pip" install -r "$BACKEND_DIR/requirements.txt"
-if $WITH_TIMEFOLD; then
-  log "Moteur Timefold (backend/requirements-with-timefold.txt)."
-  "$BACKEND_DIR/.venv/bin/pip" install -r "$BACKEND_DIR/requirements-with-timefold.txt"
-fi
+"$BACKEND_DIR/.venv/bin/pip" install --require-hashes "${REQUIREMENTS[@]}"
 
 # --- 4. Frontend : dépendances npm --------------------------------------------------------------
 # npm ci, PAS npm install : installe exactement les versions de package-lock.json sans jamais le
@@ -195,7 +209,14 @@ fi
 # --- 6. Fichier de configuration instance.yaml --------------------------------------------------
 if [ ! -f "$BASE_DIR/instance.yaml" ]; then
   log "Copie d'instance.example.yaml vers instance.yaml (à adapter — voir user_doc/superadmin_doc.md §3)."
-  cp "$BASE_DIR/instance.example.yaml" "$BASE_DIR/instance.yaml"
+  # Clé secret_key tirée au hasard pour cette installation, comme le paquet .deb
+  # (deploy/deb/postinst) : il n'existe plus de clé de démonstration (audit d'architecture du
+  # 2026-12-29, SEC-5). Fichier lisible par ce seul compte, puisqu'il la contient.
+  secret="$("$BACKEND_DIR/.venv/bin/python" -c 'import secrets; print(secrets.token_urlsafe(48))')"
+  (umask 077 && sed "s|^secret_key: .*|secret_key: \"$secret\"|" "$BASE_DIR/instance.example.yaml" > "$BASE_DIR/instance.yaml.tmp")
+  mv "$BASE_DIR/instance.yaml.tmp" "$BASE_DIR/instance.yaml"
+  grep -q "^secret_key: \"$secret\"" "$BASE_DIR/instance.yaml" || die "secret_key non générée dans instance.yaml."
+  log "secret_key tirée au hasard pour cette installation (instance.yaml, lisible par ce seul compte)."
 else
   log "instance.yaml déjà présent, laissé tel quel (sauf la liste des modules, complétée si besoin)."
   # Liste des modules (voir specs/architecture.md § 28) : ajoutée la première fois avec tous les
@@ -204,13 +225,21 @@ else
   (cd "$BASE_DIR" && "$BACKEND_DIR/.venv/bin/python" -m backend.app.core.modules ensure-config "$BASE_DIR/instance.yaml")
 fi
 
+# --- 7. Crochets git (--dev) ---------------------------------------------------------------------
+# Contrat de l'API et types de l'interface régénérés à chaque commit qui touche le backend
+# (tools/git-hooks/regenerate_api_types.py, specs/architecture.md § 5.J).
+if $WITH_DEV && git -C "$BASE_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+  git -C "$BASE_DIR" config core.hooksPath tools/git-hooks
+  log "Crochets git branchés (core.hooksPath = tools/git-hooks)."
+fi
+
 cat <<'EOF'
 
 ✅ Installation terminée.
 
 Prochaines étapes :
-  1. Adapter instance.yaml (voir user_doc/superadmin_doc.md §3) — au minimum, changer secret_key
-     avant toute exposition hors localhost.
+  1. Adapter instance.yaml (voir user_doc/superadmin_doc.md §3), notamment server.public_base_url
+     avant toute exposition hors localhost (secret_key y est déjà tirée au hasard).
   2. Créer la première base :
        - démonstration : backend/.venv/bin/python -m backend.app.demo.init_demo
        - vide (production) : backend/.venv/bin/python -m backend.app.core.init_db

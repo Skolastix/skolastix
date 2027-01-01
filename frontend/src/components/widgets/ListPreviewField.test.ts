@@ -13,7 +13,7 @@ const PARAMS = {
   listConfig: { editableInline: true, allowMultiSelect: true, disableAdd: false, disableDelete: false },
 };
 
-function monter(props: any = {}) {
+function monter(props: Partial<InstanceType<typeof ListPreviewField>['$props']> = {}) {
   return mount(ListPreviewField, {
     props: { modelValue: LIGNES, widgetParams: PARAMS, ...props },
     global: { stubs: { GenericList: true } },
@@ -59,5 +59,13 @@ describe('ListPreviewField — lecture seule', () => {
     const emis = w.emitted('update:modelValue')!;
     expect(emis[0][0]).toEqual([...LIGNES, { id: 3, name: null }]);
     expect(emis[1][0]).toEqual([LIGNES[1]]);
+  });
+});
+
+describe('ListPreviewField — fiche transmise aux colonnes', () => {
+  it('pose la fiche qui contient la liste sur chaque colonne (le `parent` des domaines)', () => {
+    const fiche = { id: 9, group_ids: [4, 5] };
+    const columns = monter({ parentRecord: fiche }).findComponent({ name: 'GenericList' }).props('columns') as Array<Record<string, unknown>>;
+    expect(columns[0].relationParent).toEqual(fiche);
   });
 });

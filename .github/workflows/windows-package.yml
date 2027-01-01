@@ -47,8 +47,9 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
 
-      # Same installation as a server (venv whose exact versions constrain the package, Rust,
-      # wasm-bindgen, npm), then the Windows cross-compilation tools (desktop/README.md).
+      # Same installation as a server (venv from the locked requirements, Rust, wasm-bindgen, npm),
+      # then the Windows cross-compilation tools (desktop/README.md). The package itself installs
+      # desktop/requirements-windows.txt (locked, hashes checked).
       - name: Installer Skolastix et ses dépendances
         run: ./install.sh
       - uses: astral-sh/setup-uv@v10

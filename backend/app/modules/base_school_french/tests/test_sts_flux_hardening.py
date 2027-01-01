@@ -4,7 +4,7 @@ avec models/sts_flux.py, vérifications inchangées.
 """
 import pytest
 
-from backend.app.modules.base_school_french.models.sts_flux import parse, StsFluxError
+from backend.app.modules.base_school_french.models.sts_flux import StsFluxError, parse
 
 
 class TestXmlHardening:

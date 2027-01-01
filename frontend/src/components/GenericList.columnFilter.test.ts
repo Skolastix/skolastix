@@ -6,17 +6,18 @@
  * enregistrements liés, « correspond à » quand l'application fournit les champs de la ressource liée.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef } from '../types/ui';
 
 const TAGS = [
   { value: 7, label: 'Rénové', rawData: { id: 7, name: 'Rénové', color: 'vert' } },
@@ -27,7 +28,7 @@ const TAG_FIELDS = [
   { key: 'color', label: 'Couleur', type: 'text' },
 ];
 
-async function monter(provide: Record<string, any> = {}) {
+async function monter(provide: Record<string, unknown> = {}, withOptions = true) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
     props: {
@@ -39,14 +40,14 @@ async function monter(provide: Record<string, any> = {}) {
       fields: [
         { key: 'name', label: 'Nom', type: 'text' },
         { key: 'code', label: 'Code', type: 'text' },
-        { key: 'tag_ids', label: 'Étiquettes', type: 'multiselect', resource: 'tags', options: TAGS },
+        { key: 'tag_ids', label: 'Étiquettes', type: 'multiselect', resource: 'tags', ...(withOptions ? { options: TAGS } : {}) },
         // Sous-liste (one2many possédée) : jamais filtrable — capacité publiée par le modèle
         // (generic.py::_publish_capabilities).
         { key: 'room_ids', label: 'Salles', type: 'multiselect', resource: 'rooms', parentField: 'site_id', filterable: false },
-      ] as any,
+      ] as FieldDef[],
       items: [
-        { id: 1, name: 'Principal', code: 'CLG', tag_ids: [7], room_ids: [] },
-        { id: 2, name: 'Annexe', code: 'ANX', tag_ids: [8], room_ids: [] },
+        { id: 1, name: 'Principal', code: 'CLG', tag_ids: [7], room_ids: [], relation_names: { tag_ids: [[7, 'Rénové']] } },
+        { id: 2, name: 'Annexe', code: 'ANX', tag_ids: [8], room_ids: [], relation_names: { tag_ids: [[8, 'Accessible']] } },
         { id: 3, name: 'Annexe sud', code: 'SUD', tag_ids: [], room_ids: [] },
       ],
       listConfig: {},
@@ -59,8 +60,8 @@ async function monter(provide: Record<string, any> = {}) {
 }
 
 // Lignes affichées, lues dans le nom de leur corbeille (« Supprimer « Annexe » »).
-function lignesAffichees(wrapper: any): string[] {
-  return wrapper.findAll('button.btn-delete').map((b: any) => b.attributes('aria-label'));
+function lignesAffichees(wrapper: VueWrapper): string[] {
+  return wrapper.findAll('button.btn-delete').map((b) => b.attributes('aria-label') ?? '');
 }
 
 describe('entonnoir de l\'en-tête de colonne', () => {
@@ -122,29 +123,27 @@ describe('entonnoir de l\'en-tête de colonne', () => {
     wrapper.unmount();
   });
 
-  it('liste multiple : « correspond à » ouvre un sous-filtre sur la ressource liée', async () => {
-    const ensure = vi.fn();
-    const wrapper = await monter({ resolveResourceFields: (r: string) => (r === 'tags' ? TAG_FIELDS : []), ensureResourceOptions: ensure });
+  it('liste multiple : « contient le texte » lit le nom porté par la ligne, sans options chargées', async () => {
+    const wrapper = await monter({}, false);
+    await wrapper.findAll('.th-filter-btn')[2].trigger('click');
+    await flushPromises();
+    const input = document.activeElement as HTMLInputElement;
+    input.value = 'access';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flushPromises();
+    expect(lignesAffichees(wrapper)).toEqual(['Supprimer « Annexe »']);
+    wrapper.unmount();
+  });
+
+  // « Correspond à » (`any`, sous-filtre sur la ressource liée) n'est évalué que par le serveur
+  // (audit SEP-5 temps 2) : une liste en mémoire ne le propose pas, même quand l'application fournit
+  // les champs de la ressource liée. Liste servie par le serveur : GenericList.server.test.ts.
+  it('liste en mémoire : pas de « correspond à », même avec les champs de la ressource liée', async () => {
+    const wrapper = await monter({ resolveResourceFields: (r: string) => (r === 'tags' ? TAG_FIELDS : []) });
     await wrapper.findAll('.th-filter-btn')[2].trigger('click');
     await flushPromises();
     const operator = document.querySelector<HTMLSelectElement>('.domain-operator-select')!;
-    expect(Array.from(operator.options).map(o => o.textContent)).toContain('correspond à');
-    operator.value = 'any';
-    operator.dispatchEvent(new Event('change'));
-    await flushPromises();
-    expect(ensure).toHaveBeenCalledWith('tags');
-    // Sous-filtre : champs de la ressource liée ; « Couleur contient bleu ».
-    const subRow = document.querySelector('.domain-any-block .domain-condition-row')!;
-    const subField = subRow.querySelector<HTMLSelectElement>('.domain-field-select')!;
-    expect(Array.from(subField.options).map(o => o.textContent)).toEqual(['Nom', 'Couleur']);
-    subField.value = 'color';
-    subField.dispatchEvent(new Event('change'));
-    await flushPromises();
-    const subInput = document.querySelector<HTMLInputElement>('.domain-any-block input.domain-value-input')!;
-    subInput.value = 'bleu';
-    subInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    await flushPromises();
-    expect(lignesAffichees(wrapper)).toEqual(['Supprimer « Annexe »']);
+    expect(Array.from(operator.options).map(o => o.textContent)).not.toContain('correspond à');
     wrapper.unmount();
   });
 });

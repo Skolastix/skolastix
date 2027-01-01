@@ -111,7 +111,9 @@ def generate(size: str, seed: int) -> dict:
 def _solve(db, ordered: bool, best_score_feasible: bool, seconds: int) -> dict:
     from backend.app.modules.timetable_solver.models import course_placement_common
     from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
-    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT as engine
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+        SOLVERFORGE_COURSE_PLACEMENT as engine,
+    )
 
     db.execute(text("UPDATE courses SET timeslot_id = NULL, is_pinned = :false"), {"false": False})
     db.commit()

@@ -27,7 +27,7 @@
 
     <GenericListModal
       v-if="showModal"
-      :resourceKey="field?.resource"
+      :resourceKey="(field?.resource as string)"
       :title="field?.label"
       :readOnly="disabled"
       :listConfig="listConfigFromColumns(widgetParams)"
@@ -40,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { listConfigFromColumns } from '../../utils/relationColumns';
+import { listConfigFromColumns, type RelationWidgetParams } from '../../utils/relationColumns';
 // Widget générique "parcourir/gérer une relation" (one2many ou many2many, JAMAIS many2one) : un
 // bouton « 12 éléments » + loupe (résumé de ce qui est lié, audit § 3.5) ouvrant une popin listant les enregistrements liés (GenericList générique,
 // configurables par widgetParams.columns, voir utils/relationColumns.ts). Se déclare explicitement (widget: "relation_browser"),
@@ -63,13 +63,16 @@ import BaseIcon from '../BaseIcon.vue';
 import GenericListModal from '../GenericListModal.vue';
 import * as api from '../../services/api';
 import { $gettext, $ngettext, locale } from '../../i18n';
+import type { ListRow } from '../../composables/listData';
+import type { WidgetField } from './fields/fieldWidget';
 
 const props = defineProps<{
-  modelValue: any[];
-  field?: any;
-  widgetParams?: any;
+  // Identifiants des enregistrements liés.
+  modelValue: unknown[];
+  field?: WidgetField;
+  widgetParams?: RelationWidgetParams;
   disabled?: boolean;
-  parentRecord?: any;
+  parentRecord?: Record<string, unknown>;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
   labelId?: string;
@@ -78,11 +81,11 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: any[]): void;
+  (e: 'update:modelValue', value: unknown[]): void;
 }>();
 
 const showModal = ref(false);
-const draftRows = ref<any[]>([]);
+const draftRows = ref<ListRow[]>([]);
 
 // En lecture seule, un champ vide n'a rien à parcourir : le bouton (qui n'ouvrirait qu'une popin
 // vide) laisse alors la place à « — ». Basé sur modelValue (synchrone) plutôt que draftRows
@@ -116,7 +119,7 @@ const buttonLabel = computed(() => (props.disabled
 let lastEmittedJson = '';
 
 function emitIds() {
-  const ids = draftRows.value.map((r: any) => r.id);
+  const ids = draftRows.value.map((r) => r.id);
   const json = JSON.stringify(ids);
   if (json === lastEmittedJson) return;
   lastEmittedJson = json;
@@ -140,7 +143,7 @@ watch(() => props.modelValue, async (val) => {
   draftRows.value = res.items || [];
 }, { immediate: true });
 
-function onDraftChange(rows: any[]) {
+function onDraftChange(rows: ListRow[]) {
   draftRows.value = rows;
   emitIds();
 }

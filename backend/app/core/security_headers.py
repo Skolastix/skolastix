@@ -19,6 +19,14 @@ Ce qui est posé ici garde malgré tout un sens propre aux réponses d'API :
   `X-Frame-Options` ne dit plus que pour les navigateurs anciens.
 - `Referrer-Policy: same-origin` — une URL d'API porte des identifiants de ressources ; elle n'a
   aucune raison de fuiter vers un site tiers via l'en-tête `Referer`.
+- `Strict-Transport-Security: max-age=31536000` (HSTS, un an), seulement quand
+  `server.public_base_url` est en `https` (audit d'architecture, SEC-5 point 4) : le navigateur qui
+  a vu l'instance une fois en HTTPS n'y retourne plus jamais en clair, même si l'on tape l'adresse
+  sans `https://` sur un réseau public. Posé sur TOUTES les réponses, IHM comprise (ce middleware
+  enveloppe aussi `core/spa.py`). Le reverse proxy le pose aussi (Caddyfile.example) : l'en-tête
+  reste juste si l'on change de proxy. Ni `includeSubDomains` ni `preload` : ils engagent tout le
+  domaine, c'est une décision de l'hébergeur. En développement (`http://localhost`), rien n'est
+  posé — HSTS sur `localhost` gênerait tous les autres projets servis sur la même machine.
 - `X-Robots-Tag: noindex, nofollow`, sur une instance de démonstration seulement (`demo_instance`,
   voir specs/architecture.md §27.I) : les moteurs de recherche n'indexent pas des contenus saisis
   par n'importe quel visiteur. Posé sur TOUTES les réponses, IHM comprise (ce middleware enveloppe
@@ -41,6 +49,16 @@ SECURITY_HEADERS = {
     b"x-frame-options": b"DENY",
 }
 
+# Un an, la durée recommandée (audit d'architecture, SEC-5 point 4).
+HSTS_VALUE = "max-age=31536000"
+
+
+def hsts_enabled() -> bool:
+    """HSTS seulement si l'instance est publiée en https (même source que le drapeau `Secure` des
+    cookies, `instance_session.cookies_secure`)."""
+    return settings.server.public_base_url.lower().startswith("https://")
+
+
 _DOCS_PATHS = {
     f"{settings.API_V1_STR}/docs",
     f"{settings.API_V1_STR}/redoc",
@@ -61,6 +79,7 @@ class SecurityHeadersMiddleware:
             return
 
         with_csp = scope.get("path") not in _DOCS_PATHS
+        with_hsts = hsts_enabled()
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
@@ -71,6 +90,8 @@ class SecurityHeadersMiddleware:
                         headers.append((name, value))
                 if with_csp and b"content-security-policy" not in existing:
                     headers.append((b"content-security-policy", API_CSP.encode("latin-1")))
+                if with_hsts and b"strict-transport-security" not in existing:
+                    headers.append((b"strict-transport-security", HSTS_VALUE.encode("latin-1")))
                 if settings.demo_instance:
                     headers.append((b"x-robots-tag", b"noindex, nofollow"))
             await send(message)

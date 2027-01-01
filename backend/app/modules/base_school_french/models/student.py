@@ -1,15 +1,22 @@
 """Attributs français ajoutés par le module base_school_french (voir specs/archive/plan_modularite.md § 6.3)."""
-from typing import Optional
+from typing import TYPE_CHECKING
 
 from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import mapped_column, relationship
 
+from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.student import Student, StudentSpecialtyChoice
-from backend.app.core.i18n import N_
+
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _StudentExtension = Student
+else:
+    _StudentExtension = ModelExtension
 
 
-class StudentFrench(ModelExtension):
+class StudentFrench(_StudentExtension):
     __extends__ = Student
 
     # Identifiants SIECLE (ElevesAvecAdresses/ELEVE) : posés par l'import, jamais saisis à la main
@@ -28,7 +35,14 @@ class StudentFrench(ModelExtension):
     siecle_id = mapped_column(String(20), nullable=True, info={"copy": False, "after": "elenoet", "label": N_("Identifiant SIECLE (export)"), "readOnly": True})
 
 
-class StudentSpecialtyChoiceFrench(ModelExtension):
+# Idem (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _StudentSpecialtyChoiceExtension = StudentSpecialtyChoice
+else:
+    _StudentSpecialtyChoiceExtension = ModelExtension
+
+
+class StudentSpecialtyChoiceFrench(_StudentSpecialtyChoiceExtension):
     __extends__ = StudentSpecialtyChoice
 
     election_method_id = mapped_column(Integer, ForeignKey("ref_election_methods.id", ondelete="SET NULL"), nullable=True, info={"after": "rank", "label": N_("Modalité d'élection")})

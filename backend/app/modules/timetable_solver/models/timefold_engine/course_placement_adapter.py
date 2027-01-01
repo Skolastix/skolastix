@@ -1,33 +1,44 @@
+import logging
 import threading
 from dataclasses import asdict
 from typing import Optional
 
 from sqlalchemy.orm import Session
-from timefold.solver import SolverFactory, SolutionManager
-from timefold.solver.config import SolverConfig, SolverConfigOverride, ScoreDirectorFactoryConfig, EnvironmentMode
+from timefold.solver import SolutionManager, SolverFactory
+from timefold.solver.config import EnvironmentMode, ScoreDirectorFactoryConfig, SolverConfig, SolverConfigOverride
 
-from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
-from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
+from backend.app.core.i18n import _
+from backend.app.modules.timetable_solver.models.course_placement_common import (
+    gather_course_placement_data,
+    write_back_course_placement_assignments,
+)
+from backend.app.modules.timetable_solver.models.engine_protocol import (
+    HeatmapUnavailableError,
+    SolverEngine,
+    TerminationPolicy,
+)
 from backend.app.modules.timetable_solver.models.sites_collection import site_engine_view
 from backend.app.modules.timetable_solver.models.timefold_engine._termination import to_timefold_termination_config
 from backend.app.modules.timetable_solver.models.timefold_engine.constraints import (
-    PlanningTeacher,
-    PlanningNonTeachingStaff,
+    PlanningClassPartLink,
+    PlanningCourse,
+    PlanningCourseToCourseConstraint,
     PlanningDetachedStudent,
     PlanningDivision,
-    PlanningTimeslot,
-    PlanningCourse,
-    PlanningClassPartLink,
-    PlanningPreference,
-    PlanningResourceConstraint,
-    PlanningCourseToCourseConstraint,
     PlanningGroupDemand,
     PlanningHalfBoardDay,
     PlanningHalfBoardProfile,
+    PlanningNonTeachingStaff,
+    PlanningPreference,
+    PlanningResourceConstraint,
     PlanningSiteResource,
+    PlanningTeacher,
+    PlanningTimeslot,
     PlanningTimetable,
     define_constraints,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _half_board_days(data) -> list:
@@ -104,7 +115,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     # Sites distants (spec.md BR-007) : une clé par ressource et ses segments à plat (vue commune aux
     # deux moteurs, sites_collection.site_engine_view).
     site_resources, site_segments = site_engine_view(data)
-    site_segments_by_course = {}
+    site_segments_by_course: dict[int, list[int]] = {}
     for s in site_segments:
         site_segments_by_course.setdefault(s.course_id, []).extend(
             [s.resource_key, s.offset_minutes, s.duration_minutes, s.site_id if s.site_id is not None else -1]
@@ -177,7 +188,6 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
         ) for p in data.half_board_profiles],
         half_board_days=_half_board_days(data),
         site_resources=planning_site_resources,
-        score=None,
     )
 
 # Cache process-vie du SolverFactory (voir java_heatmap_hook/README.md § 5.1) : SolverFactory.
@@ -316,18 +326,25 @@ def calculate_course_heatmap(db: Session, course_id: int, school_id: Optional[in
     solver_factory = _get_solver_factory()
 
     # --- EXPERIMENTAL JAVA HOOK ---
-    import sys
     import os
+    import sys
     # 6 niveaux : de backend/app/modules/timetable_solver/models/timefold_engine/ à la racine du dépôt
     # (module timetable_solver, plan de modularité lot 7).
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../../")))
 
     try:
-        from backend.app.modules.timetable_solver.models.timefold_engine.java_heatmap_hook.heatmap_proxy import calculate_heatmap_java
+        from backend.app.modules.timetable_solver.models.timefold_engine.java_heatmap_hook.heatmap_proxy import (
+            calculate_heatmap_java,
+        )
         return calculate_heatmap_java(problem, solver_factory, course_id)
-    except Exception as e:
-        import traceback
-        return {"error": str(e), "traceback": traceback.format_exc()}
+    except Exception as error:
+        # La cause et sa pile d'appels vont au journal du serveur, jamais au navigateur (audit
+        # d'architecture du 2026-12-29, MOD-4 : l'ancien `{"error", "traceback"}` y exposait le
+        # détail interne du serveur). Le code Java, lui, n'est pas touché (décision du même jour).
+        logger.exception("Aide au placement Timefold impossible pour le cours %s", course_id)
+        raise HeatmapUnavailableError(
+            _("L'aide au placement n'a pas pu être calculée pour ce cours. L'erreur est consignée dans le journal du serveur.")
+        ) from error
     # ------------------------------
 
 

@@ -14,14 +14,22 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from sqlalchemy.orm import Session
 
 from backend.app.core.i18n import _, format_time
 from backend.app.modules.timetable_base.models.student_timetable import (
-    ALL_WEEKS, KIND_STRUCTURE, course_slot, effective_roster, effective_timetable,
+    ALL_WEEKS,
+    KIND_STRUCTURE,
+    course_slot,
+    effective_roster,
+    effective_timetable,
+    effective_timetables,
 )
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.timetable_base.models.course import Course
 
 
 def active_staff_links(project, on_date: date) -> list:
@@ -40,7 +48,7 @@ def slot_label(course) -> str:
     return label
 
 
-def staff_busy(db: Session, staff_id: int, course) -> Optional[object]:
+def staff_busy(db: Session, staff_id: int, course) -> Optional[Course]:
     """Cours qui occupe déjà cet accompagnant pendant `course` (même chevauchement que le contrôle
     des ressources, Course._conflict_query_builder), ou None."""
     from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
@@ -102,29 +110,67 @@ class AccompanimentHours:
     unaccompanied_course_ids: list = field(default_factory=list)
 
 
-def accompaniment_hours(db: Session, project, on_date: Optional[date] = None) -> AccompanimentHours:
+def accompaniment_hours_batch(db: Session, projects: list, on_date: Optional[date] = None) -> list[AccompanimentHours]:
     """
-    Heures hebdomadaires de l'élève (moyenne des semaines A et B : un cours d'une semaine sur deux
-    compte pour moitié), part accompagnée (au moins un accompagnant actif du projet affecté au
-    cours) et cours sans accompagnant. Un projet sans accompagnant actif vaut zéro partout.
+    Pour chaque projet (dans l'ordre reçu) : heures hebdomadaires de l'élève (moyenne des semaines
+    A et B : un cours d'une semaine sur deux compte pour moitié), part accompagnée (au moins un
+    accompagnant actif du projet affecté au cours) et cours sans accompagnant. Un projet sans
+    accompagnant actif vaut zéro partout.
+
+    Calculé EN LOT (méthode par lot des champs du projet et leur recherche, décision n° 20 du suivi
+    de l'audit) : accompagnants des projets en une requête, emplois du temps de tous les élèves
+    concernés en quelques-unes (`effective_timetables`), personnels de tous les cours en une —
+    jamais un calcul par projet avec ses requêtes.
     """
+    from sqlalchemy import inspect as sa_inspect
+    from sqlalchemy.orm import selectinload
+
+    from backend.app.modules.base_school.models.student import StudentAccompanimentProject
+    from backend.app.modules.timetable_base.models.course import Course
+
     on_date = on_date or date.today()
-    staff = {link.non_teaching_staff_id for link in active_staff_links(project, on_date)}
-    if not staff or project.student is None:
-        return AccompanimentHours()
-    hours = AccompanimentHours()
-    unaccompanied = []
-    for fragment in effective_timetable(db, project.student, on_date):
-        minutes = (fragment.end - fragment.start) * len(fragment.weeks) / 2
-        hours.course_minutes += minutes
-        if staff & _staff_ids(fragment.course):
-            hours.accompanied_minutes += minutes
-        elif fragment.course.id not in unaccompanied:
-            unaccompanied.append(fragment.course.id)
-    hours.course_minutes = int(round(hours.course_minutes))
-    hours.accompanied_minutes = int(round(hours.accompanied_minutes))
-    hours.unaccompanied_course_ids = unaccompanied
-    return hours
+    saved = [project for project in projects if getattr(project, "id", None) is not None]
+    if len(saved) > 1:
+        # Accompagnants (et leur projet, pour leurs dates effectives) et élèves de tous les projets.
+        db.query(StudentAccompanimentProject).filter(StudentAccompanimentProject.id.in_(sorted(p.id for p in saved))).options(
+            selectinload(StudentAccompanimentProject.staff_links), selectinload(StudentAccompanimentProject.student),
+        ).all()
+    staff_by_project = [{link.non_teaching_staff_id for link in active_staff_links(project, on_date)} for project in projects]
+    students = list({project.student.id: project.student for project, staff in zip(projects, staff_by_project)
+                     if staff and project.student is not None}.values())
+    timetables = effective_timetables(db, students, on_date, course_options=(selectinload(Course.non_teaching_staffs),))
+    unloaded = sorted({fragment.course.id for fragments in timetables.values() for fragment in fragments
+                       if "non_teaching_staffs" in sa_inspect(fragment.course).unloaded})
+    if len(unloaded) > 1:
+        # Personnels des cours pas encore chargés (cours où l'élève est détaché ; tous, pour un seul
+        # élève) : une requête plutôt qu'une par cours.
+        db.query(Course).filter(Course.id.in_(unloaded)).options(selectinload(Course.non_teaching_staffs)).all()
+
+    result = []
+    for project, staff in zip(projects, staff_by_project):
+        if not staff or project.student is None:
+            result.append(AccompanimentHours())
+            continue
+        hours = AccompanimentHours()
+        course_minutes = accompanied_minutes = 0.0
+        unaccompanied: list = []
+        for fragment in timetables.get(project.student.id, []):
+            minutes = (fragment.end - fragment.start) * len(fragment.weeks) / 2
+            course_minutes += minutes
+            if staff & _staff_ids(fragment.course):
+                accompanied_minutes += minutes
+            elif fragment.course.id not in unaccompanied:
+                unaccompanied.append(fragment.course.id)
+        hours.course_minutes = int(round(course_minutes))
+        hours.accompanied_minutes = int(round(accompanied_minutes))
+        hours.unaccompanied_course_ids = unaccompanied
+        result.append(hours)
+    return result
+
+
+def accompaniment_hours(db: Session, project, on_date: Optional[date] = None) -> AccompanimentHours:
+    """Heures d'un seul projet : `accompaniment_hours_batch` pour ce projet."""
+    return accompaniment_hours_batch(db, [project], on_date)[0]
 
 
 # --- Action « Affecter les accompagnants aux cours » ----------------------------------------
@@ -140,7 +186,9 @@ def accompaniment_plan(db: Session, project, on_date: Optional[date] = None) -> 
 
     on_date = on_date or date.today()
     links = active_staff_links(project, on_date)
-    additions, skipped, removals = [], [], []
+    additions: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    removals: list[dict[str, Any]] = []
     if not links or project.student is None:
         return {"additions": additions, "skipped": skipped, "removals": removals}
     courses, partial = _followed_courses(db, project.student, on_date)
@@ -229,7 +277,7 @@ def unaccompanied_rows(db: Session, student, on_date: Optional[date] = None) -> 
         if link.non_teaching_staff_id not in own_staff and link.is_active_on(on_date):
             others[link.non_teaching_staff_id] = link.non_teaching_staff
 
-    rows = []
+    rows: list[dict[str, Any]] = []
     courses, partial = _followed_courses(db, student, on_date)
     for course in courses.values():
         if course_slot(course) is None or set(own_staff) & _staff_ids(course):

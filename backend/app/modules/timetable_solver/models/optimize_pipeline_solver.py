@@ -2,27 +2,20 @@ from typing import Optional
 
 from sqlalchemy import select
 
-from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import DEFAULT_DB_NAME
 from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
-from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy, lazy_engine, resolve_engine
-from backend.app.modules.timetable_solver.models.solver_orchestration import SOLVER_ENGINE
+from backend.app.modules.timetable_solver.models.config import solver_config
+from backend.app.modules.timetable_solver.models.engine_protocol import (
+    CLASSROOM_ASSIGNMENT,
+    COURSE_PLACEMENT,
+    TerminationPolicy,
+    resolve_engine,
+)
 
-# Registres PROPRES à ce fichier d'entrée, un par domaine — construits directement depuis les
-# adaptateurs de chaque moteur, jamais en important course_placement_solver.py ou
-# classroom_assignment_solver.py (voir engine_protocol.py : les 3 fichiers d'entrée sont des
-# "peers", ils ne s'importent jamais entre eux). SOLVER_ENGINE (solver_orchestration.py, lue
-# depuis solver_config.engine/instance.yaml) vaut "solverforge" en production depuis le
-# basculement — ces registres couvrent les deux valeurs possibles, pas seulement celle active.
-# Entrées paresseuses : voir course_placement_solver.py (aucune JVM dans la distribution §3.3).
-_COURSE_PLACEMENT_ENGINES = {
-    "timefold": lazy_engine("backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter", "TIMEFOLD_COURSE_PLACEMENT"),
-    "solverforge": lazy_engine("backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter", "SOLVERFORGE_COURSE_PLACEMENT"),
-}
-_CLASSROOM_ASSIGNMENT_ENGINES = {
-    "timefold": lazy_engine("backend.app.modules.timetable_solver.models.timefold_engine.classroom_assignment_adapter", "TIMEFOLD_CLASSROOM_ASSIGNMENT"),
-    "solverforge": lazy_engine("backend.app.modules.timetable_solver.models.solverforge_engine.classroom_assignment_adapter", "SOLVERFORGE_CLASSROOM_ASSIGNMENT"),
-}
+# Les deux moteurs du pipeline (placement puis salles) viennent du registre unique
+# (engine_protocol.register_engine) : les deux dictionnaires qui recopiaient ceux des autres points
+# d'entrée ont disparu (audit d'architecture, MOD-3). Ce fichier n'importe toujours pas
+# course_placement_solver.py ni classroom_assignment_solver.py : les points d'entrée sont des pairs.
 
 
 def build_optimize_pipeline_phases(params: dict) -> list:
@@ -31,8 +24,8 @@ def build_optimize_pipeline_phases(params: dict) -> list:
     de mode exclusif — 4a (COURSE_PLACEMENT, budget complet, pas de best_score_feasible) puis, si
     `replace_rooms_with_groups`, la mutation "salle précise -> groupe parent" et 4b
     (CLASSROOM_ASSIGNMENT)."""
-    course_placement_engine = resolve_engine(_COURSE_PLACEMENT_ENGINES, SOLVER_ENGINE)
-    classroom_assignment_engine = resolve_engine(_CLASSROOM_ASSIGNMENT_ENGINES, SOLVER_ENGINE)
+    course_placement_engine = resolve_engine(COURSE_PLACEMENT)
+    classroom_assignment_engine = resolve_engine(CLASSROOM_ASSIGNMENT)
 
     phases = [{
         "kind": "OPTIMIZE_COURSE_PLACEMENT",

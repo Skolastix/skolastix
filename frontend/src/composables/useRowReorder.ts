@@ -10,20 +10,20 @@
 import { ref, nextTick, type Ref } from 'vue';
 import { $gettext } from '../i18n';
 
-export interface RowReorderOptions {
-  items: Ref<any[]>;
-  labelOf: (item: any) => string;
-  commit: (items: any[]) => void;
+export interface RowReorderOptions<T> {
+  items: Ref<T[]>;
+  labelOf: (item: T) => string;
+  commit: (items: T[]) => void;
   /** Racine où chercher les poignées (`.drag-handle`), pour rendre le focus après un déplacement. */
   root: Ref<HTMLElement | null>;
 }
 
-export function useRowReorder({ items, labelOf, commit, root }: RowReorderOptions) {
+export function useRowReorder<T>({ items, labelOf, commit, root }: RowReorderOptions<T>) {
   const announcement = ref('');
   const grabbedIndex = ref<number | null>(null);
   const dragIndex = ref<number | null>(null);
   const dropIndex = ref<number | null>(null);
-  let orderBeforeGrab: any[] | null = null;
+  let orderBeforeGrab: T[] | null = null;
 
   function moveItem(from: number, to: number): void {
     if (from === to || to < 0 || to >= items.value.length) return;

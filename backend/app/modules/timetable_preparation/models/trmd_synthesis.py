@@ -1,7 +1,9 @@
 from typing import Optional
+
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import TransientModel
 
 
 def _dedup_shared_reduced_repartitions(rows: list) -> list:
@@ -32,17 +34,40 @@ def _dedup_shared_reduced_repartitions(rows: list) -> list:
     return kept
 
 
+# Colonnes des fenêtres « N éléments » du TRMD, et leur action par ligne (RowAction `open`). Le
+# bouton de la loupe n'affiche que le nombre (« 49 🔍 ») : colonne étroite, comme la flèche d'EDT.
+_COUNT_ONLY = ["%{n}", "%{n}"]
+_OPEN_ROW = [{"id": "open", "label": N_("Ouvrir la fiche"), "open": "current", "icon": "external-link"}]
+_TEACHER_COLUMNS = [
+    {"key": "last_name", "label": N_("Nom"), "width": 150},
+    {"key": "first_name", "label": N_("Prénom"), "width": 130},
+    {"key": "is_temporary_support", "label": N_("Provisoire"), "width": 90},
+    {"key": "discipline_duration_minutes", "label": N_("Heures par discipline"), "width": 120},
+    {"key": "taught_weighted_duration_minutes", "label": N_("Heures enseignées pondérées"), "width": 120},
+    {"key": "hsa_duration_minutes", "label": N_("HSA"), "width": 90},
+]
+_NEED_COLUMNS = [
+    {"key": "service_id", "label": N_("Service"), "resource": "services", "width": 240},
+    {"key": "group_type", "label": N_("Découpage"), "width": 120},
+    {"key": "occurrence_count", "label": N_("Occurrences"), "width": 100},
+    {"key": "duration_minutes", "label": N_("Durée"), "width": 90},
+    {"key": "raw_need_weekly_duration_minutes", "label": N_("Besoin brut"), "width": 100},
+    {"key": "weighted_need_weekly_duration_minutes", "label": N_("Besoin pondéré"), "width": 110},
+]
+
+
 class TrmdLine(TransientModel):
     """
     Modèle virtuel (transitoire) calculé pour la synthèse TRMD (Tableau de Répartition des Moyens
-    par Discipline) : une ligne par Discipline, comparant le besoin théorique en heures
+    par Discipline) : une ligne par établissement et par discipline (2026-12-30, lot 6 de
+    proposition_pre_rentree.md : le TRMD se lit établissement par établissement, C11), comparant le besoin théorique en heures
     d'enseignement (issu de MefService/Service/ServiceRepartition, voir architecture.md/plan Volet
     B) aux moyens humains réellement affectés (Teacher, définitifs et temporaires).
     """
     __tablename__ = "trmd_syntheses"
 
     _fields = [
-        "id", "discipline_id", "need_ids", "def_teacher_ids", "temp_teacher_ids",
+        "id", "school_id", "discipline_id", "need_ids", "def_teacher_ids", "temp_teacher_ids",
         "need_raw_duration_minutes", "need_weighted_duration_minutes", "are_duration_minutes",
         "total_needs", "def_teacher_count", "def_teached_duration_minutes",
         "def_given_duration_minutes", "def_gap_duration_minutes", "temp_teacher_count",
@@ -56,10 +81,17 @@ class TrmdLine(TransientModel):
     # generic.py), un TransientModel n'a que des noms de champs dans _fields — aucune introspection
     # de type possible, tout champ non explicitement typé ici reste Optional[Any] côté schéma.
     _field_info = {
+        "school_id": {"label": N_("Établissement"), "resource": "schools", "type": "select", "readOnly": True},
         "discipline_id": {"label": N_("Discipline"), "resource": "disciplines", "type": "select", "readOnly": True},
-        "need_ids": {"label": N_("Besoins"), "resource": "service_repartitions", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
-        "def_teacher_ids": {"label": N_("Moyens définitifs"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
-        "temp_teacher_ids": {"label": N_("Moyens provisoires"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
+        # Loupes du TRMD (proposition_pre_rentree.md, P5, lot 6) : colonnes déclarées — sans elles,
+        # la fenêtre affichait tous les champs de la ressource (87 pour un enseignant) — et « Ouvrir
+        # la fiche » sur chaque ligne, sur l'écran de la ressource (le retour recharge le TRMD).
+        "need_ids": {"label": N_("Besoins"), "resource": "service_repartitions", "type": "multiselect", "readOnly": True, "widget": "relation_browser",
+                     "widgetParams": {"columns": _NEED_COLUMNS, "rowActions": _OPEN_ROW, "countLabel": _COUNT_ONLY}},
+        "def_teacher_ids": {"label": N_("Moyens définitifs"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser",
+                            "widgetParams": {"columns": _TEACHER_COLUMNS, "rowActions": _OPEN_ROW, "countLabel": _COUNT_ONLY}},
+        "temp_teacher_ids": {"label": N_("Moyens provisoires"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser",
+                             "widgetParams": {"columns": _TEACHER_COLUMNS, "rowActions": _OPEN_ROW, "countLabel": _COUNT_ONLY}},
         "need_raw_duration_minutes": {"label": N_("Heures enseignées (besoin brut)"), "type": "duration", "readOnly": True},
         "need_weighted_duration_minutes": {"label": N_("Heures pondérées (besoin)"), "type": "duration", "readOnly": True},
         "are_duration_minutes": {"label": N_("ARE"), "type": "duration", "readOnly": True},
@@ -91,8 +123,9 @@ class TrmdLine(TransientModel):
                  temp_teached_duration_minutes, temp_given_duration_minutes,
                  total_ressource_duration_minutes, total_gap_duration_minutes,
                  total_hsa_duration_minutes, imp_duration_minutes,
-                 allocated_hsa_duration_minutes=0):
+                 allocated_hsa_duration_minutes=0, school_id=None):
         self.id = id
+        self.school_id = school_id
         self.discipline_id = discipline_id
         self.need_ids = need_ids
         self.def_teacher_ids = def_teacher_ids
@@ -114,99 +147,125 @@ class TrmdLine(TransientModel):
         self.imp_duration_minutes = imp_duration_minutes
         # Besoins couverts par les moyens en postes : le reste du besoin relève des HSA.
         self.covered_duration_minutes = min(total_needs, total_ressource_duration_minutes)
-        # Dotation saisie (TrmdBudget.allocated_hsa, en heures, toutes écoles de la base).
+        # Ventilation saisie (TrmdBudget.allocated_hsa, en heures) du même établissement.
         self.allocated_hsa_duration_minutes = allocated_hsa_duration_minutes
         self.hsa_over_budget = total_hsa_duration_minutes > allocated_hsa_duration_minutes
 
+    @staticmethod
+    def _wanted(domain: Optional[dict], key: str) -> Optional[set]:
+        """Valeurs demandées pour `key` dans le domaine de lecture (filtre d'un panneau de détail,
+        `ids` de l'API) — une valeur ou une liste, en texte ou en entier ; None : pas de filtre."""
+        value = (domain or {}).get(key)
+        if value is None:
+            return None
+        values = value if isinstance(value, (list, tuple, set)) else [value]
+        return {int(v) for v in values if str(v).strip() not in ("", "None")}
+
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         """
-        Une ligne par Discipline (pas de filtre par école pour cette itération, voir plan Volet E).
-        Pour chaque discipline : les besoins viennent des ServiceRepartition de tous les Service
-        dont le MefService porte cette discipline (dédupliquées, voir _dedup_shared_reduced_repartitions) ;
-        les moyens viennent des Teacher rattachés à la discipline via TeacherDiscipline, répartis
-        en définitifs/provisoires selon is_temporary_support (voir teacher.py, Volet D). Les
-        propriétés calculées de Teacher (discipline_duration_minutes, are_duration_minutes, ...)
-        sont lues sous le contexte ambiant db.filter_discipline_id (voir teacher.py, architecture.md
-        §15.G) pour ne compter que l'apport de CETTE discipline.
+        Une ligne par établissement et par discipline, pour les seules disciplines qui ont, dans cet
+        établissement, un besoin, un enseignant ou une ventilation (`TrmdBudget`) — sans quoi chaque
+        établissement listerait toutes les disciplines de la base, la plupart vides. Le besoin d'un
+        établissement vient des services de ses MEF (`Mef.school_id`) : les ServiceRepartition de
+        tous les Service dont le MefService porte la discipline (dédupliquées, voir
+        _dedup_shared_reduced_repartitions) ; ses moyens, des Teacher qui y sont rattachés
+        (« Établissement principal ») et à la discipline via TeacherDiscipline, répartis en
+        définitifs/provisoires selon is_temporary_support (voir teacher.py, Volet D). La part de
+        CETTE discipline dans les volumes de chaque professeur (heures dans la discipline, ARE, ARA,
+        missions, heures données ailleurs) vient de `Teacher.durations_for_discipline` (les champs
+        stockés du même nom totalisent toutes ses disciplines). Filtres reconnus : `school_id`, `id`.
+        L'identifiant d'une ligne est stable (établissement × 100 000 + discipline).
         """
         from backend.app.modules.base_school.models.discipline import Discipline
-        from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
-        from backend.app.modules.base_school.models.mef import MefService
+        from backend.app.modules.base_school.models.mef import Mef, MefService
+        from backend.app.modules.base_school.models.school import School
         from backend.app.modules.base_school.models.service import Service
+        from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
         from backend.app.modules.timetable_preparation.models.service_planning import ServiceRepartition
         from backend.app.modules.timetable_preparation.models.trmd_budget import TrmdBudget
 
-        allocated_hsa_by_discipline: dict[int, float] = {}
-        for budget in db.query(TrmdBudget).all():
-            allocated_hsa_by_discipline[budget.discipline_id] = allocated_hsa_by_discipline.get(budget.discipline_id, 0.0) + (budget.allocated_hsa or 0.0)
+        wanted_schools = cls._wanted(domain, "school_id")
+        wanted_ids = cls._wanted(domain, "id")
+        schools = db.query(School).order_by(School.id).all()
+        if wanted_schools is not None:
+            schools = [school for school in schools if school.id in wanted_schools]
 
         results = []
-        counter = 1
-        for discipline in db.query(Discipline).all():
-            teacher_ids = [
-                row[0] for row in db.query(TeacherDiscipline.teacher_id)
-                .filter(TeacherDiscipline.discipline_id == discipline.id).distinct().all()
-            ]
-            teachers = db.query(Teacher).filter(Teacher.id.in_(teacher_ids)).all() if teacher_ids else []
-            def_teachers = [t for t in teachers if not t.is_temporary_support]
-            temp_teachers = [t for t in teachers if t.is_temporary_support]
-
-            need_rows = _dedup_shared_reduced_repartitions(
-                db.query(ServiceRepartition)
-                .join(Service, ServiceRepartition.service_id == Service.id)
-                .join(MefService, Service.mef_service_id == MefService.id)
-                .filter(MefService.discipline_id == discipline.id)
-                .all()
-            )
-            need_raw_duration_minutes = sum(r.raw_need_weekly_duration_minutes for r in need_rows)
-            need_weighted_duration_minutes = sum(r.weighted_need_weekly_duration_minutes for r in need_rows)
-
-            db.filter_discipline_id = discipline.id
-            try:
-                are_duration_minutes = sum(t.are_duration_minutes for t in teachers)
-                imp_duration_minutes = sum(t.particular_mission_duration_minutes for t in teachers)
-
-                def_teached_duration_minutes = sum(t.discipline_duration_minutes - t.ara_duration_minutes for t in def_teachers)
-                def_given_duration_minutes = sum(t.other_school_duration_minutes for t in def_teachers)
-
-                temp_teached_duration_minutes = sum(t.discipline_duration_minutes - t.ara_duration_minutes for t in temp_teachers)
-                temp_given_duration_minutes = sum(t.other_school_duration_minutes for t in temp_teachers)
-            finally:
-                db.filter_discipline_id = None
-
-            total_needs = need_weighted_duration_minutes + are_duration_minutes
-            def_gap_duration_minutes = def_teached_duration_minutes - def_given_duration_minutes - total_needs
-            total_ressource_duration_minutes = (
-                (def_teached_duration_minutes - def_given_duration_minutes)
-                + (temp_teached_duration_minutes - temp_given_duration_minutes)
-            )
-            total_gap_duration_minutes = max(0, total_ressource_duration_minutes - total_needs)
-            total_hsa_duration_minutes = max(0, total_needs - total_ressource_duration_minutes)
-
-            results.append(cls(
-                id=counter,
-                discipline_id=discipline.id,
-                need_ids=[r.id for r in need_rows],
-                def_teacher_ids=[t.id for t in def_teachers],
-                temp_teacher_ids=[t.id for t in temp_teachers],
-                need_raw_duration_minutes=need_raw_duration_minutes,
-                need_weighted_duration_minutes=need_weighted_duration_minutes,
-                are_duration_minutes=are_duration_minutes,
-                total_needs=total_needs,
-                def_teacher_count=len(def_teachers),
-                def_teached_duration_minutes=def_teached_duration_minutes,
-                def_given_duration_minutes=def_given_duration_minutes,
-                def_gap_duration_minutes=def_gap_duration_minutes,
-                temp_teacher_count=len(temp_teachers),
-                temp_teached_duration_minutes=temp_teached_duration_minutes,
-                temp_given_duration_minutes=temp_given_duration_minutes,
-                total_ressource_duration_minutes=total_ressource_duration_minutes,
-                total_gap_duration_minutes=total_gap_duration_minutes,
-                total_hsa_duration_minutes=total_hsa_duration_minutes,
-                imp_duration_minutes=imp_duration_minutes,
-                allocated_hsa_duration_minutes=round(allocated_hsa_by_discipline.get(discipline.id, 0.0) * 60),
-            ))
-            counter += 1
-
+        disciplines = db.query(Discipline).order_by(Discipline.id).all()
+        for school in schools:
+            budgets = {b.discipline_id: b for b in db.query(TrmdBudget).filter(TrmdBudget.school_id == school.id).all()}
+            for discipline in disciplines:
+                row_id = school.id * 100000 + discipline.id
+                if wanted_ids is not None and row_id not in wanted_ids:
+                    continue
+                teachers = (
+                    db.query(Teacher).join(TeacherDiscipline, TeacherDiscipline.teacher_id == Teacher.id)
+                    .filter(TeacherDiscipline.discipline_id == discipline.id, Teacher.school_id == school.id)
+                    .distinct().all()
+                )
+                need_rows = _dedup_shared_reduced_repartitions(
+                    db.query(ServiceRepartition)
+                    .join(Service, ServiceRepartition.service_id == Service.id)
+                    .join(MefService, Service.mef_service_id == MefService.id)
+                    .join(Mef, MefService.mef_id == Mef.id)
+                    .filter(MefService.discipline_id == discipline.id, Mef.school_id == school.id)
+                    .all()
+                )
+                budget = budgets.get(discipline.id)
+                if not (teachers or need_rows or budget):
+                    continue
+                results.append(cls._line(row_id, school.id, discipline.id, need_rows, teachers,
+                                         round((budget.allocated_hsa or 0.0) * 60) if budget else 0))
         return results
+
+    @classmethod
+    def _line(cls, row_id: int, school_id: int, discipline_id: int, need_rows: list, teachers: list, allocated_hsa_minutes: int) -> "TrmdLine":
+        def_teachers = [t for t in teachers if not t.is_temporary_support]
+        temp_teachers = [t for t in teachers if t.is_temporary_support]
+        need_raw_duration_minutes = sum(r.raw_need_weekly_duration_minutes for r in need_rows)
+        need_weighted_duration_minutes = sum(r.weighted_need_weekly_duration_minutes for r in need_rows)
+
+        share = {t.id: t.durations_for_discipline(discipline_id) for t in teachers}
+        are_duration_minutes = sum(share[t.id]["are_duration_minutes"] for t in teachers)
+        imp_duration_minutes = sum(share[t.id]["particular_mission_duration_minutes"] for t in teachers)
+
+        def_teached_duration_minutes = sum(share[t.id]["discipline_duration_minutes"] - share[t.id]["ara_duration_minutes"] for t in def_teachers)
+        def_given_duration_minutes = sum(share[t.id]["other_school_duration_minutes"] for t in def_teachers)
+
+        temp_teached_duration_minutes = sum(share[t.id]["discipline_duration_minutes"] - share[t.id]["ara_duration_minutes"] for t in temp_teachers)
+        temp_given_duration_minutes = sum(share[t.id]["other_school_duration_minutes"] for t in temp_teachers)
+
+        total_needs = need_weighted_duration_minutes + are_duration_minutes
+        def_gap_duration_minutes = def_teached_duration_minutes - def_given_duration_minutes - total_needs
+        total_ressource_duration_minutes = (
+            (def_teached_duration_minutes - def_given_duration_minutes)
+            + (temp_teached_duration_minutes - temp_given_duration_minutes)
+        )
+        total_gap_duration_minutes = max(0, total_ressource_duration_minutes - total_needs)
+        total_hsa_duration_minutes = max(0, total_needs - total_ressource_duration_minutes)
+
+        return cls(
+            id=row_id,
+            school_id=school_id,
+            discipline_id=discipline_id,
+            need_ids=[r.id for r in need_rows],
+            def_teacher_ids=[t.id for t in def_teachers],
+            temp_teacher_ids=[t.id for t in temp_teachers],
+            need_raw_duration_minutes=need_raw_duration_minutes,
+            need_weighted_duration_minutes=need_weighted_duration_minutes,
+            are_duration_minutes=are_duration_minutes,
+            total_needs=total_needs,
+            def_teacher_count=len(def_teachers),
+            def_teached_duration_minutes=def_teached_duration_minutes,
+            def_given_duration_minutes=def_given_duration_minutes,
+            def_gap_duration_minutes=def_gap_duration_minutes,
+            temp_teacher_count=len(temp_teachers),
+            temp_teached_duration_minutes=temp_teached_duration_minutes,
+            temp_given_duration_minutes=temp_given_duration_minutes,
+            total_ressource_duration_minutes=total_ressource_duration_minutes,
+            total_gap_duration_minutes=total_gap_duration_minutes,
+            total_hsa_duration_minutes=total_hsa_duration_minutes,
+            imp_duration_minutes=imp_duration_minutes,
+            allocated_hsa_duration_minutes=allocated_hsa_minutes,
+        )

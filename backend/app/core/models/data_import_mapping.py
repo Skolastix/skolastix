@@ -12,7 +12,7 @@ import json
 import re
 import unicodedata
 
-from sqlalchemy import String, Text, UniqueConstraint
+from sqlalchemy import String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.core.i18n import N_
@@ -31,13 +31,13 @@ def _resource_title(resource: str) -> str:
     """Libellé lisible d'une ressource : le titre du premier écran qui la montre en liste (arbre des
     écrans assemblé, traduit), « Enseignants » pour `teachers` ; à défaut, son nom technique."""
     from backend.app.core.i18n import translate_detail
-    from backend.app.core.modules.ui import assembled_ui
+    from backend.app.core.modules.ui import assembled_ui, iter_panels
 
     def walk(nodes):
         for node in nodes or []:
             if not isinstance(node, dict):
                 continue
-            if any(isinstance(p, dict) and p.get("resourceKey") == resource for p in node.get("panels") or []):
+            if any(p.get("resourceKey") == resource for p in iter_panels(node.get("panels"))):
                 if node.get("title"):
                     return node["title"]
             found = walk(node.get("children"))
@@ -47,7 +47,7 @@ def _resource_title(resource: str) -> str:
 
     try:
         title = walk(assembled_ui())
-    except Exception:  # arbre indisponible (tests sans modules, démarrage) : le nom technique suffit
+    except Exception:  # noqa: BLE001 — arbre indisponible (tests sans modules, démarrage) : le nom technique suffit
         title = None
     return translate_detail(title) if title else resource
 
@@ -56,11 +56,14 @@ class DataImportMapping(Base):
     __tablename__ = "data_import_mappings"
     # Jamais dupliqué seul (architecture.md § 15.AM) : correspondance technique, une par fichier reconnu.
     __copyable__ = False
-    __table_args__ = (UniqueConstraint("resource", "signature", name="uq_data_import_mapping_resource_signature"),)
+    _unique = [
+        ("uq_data_import_mapping_resource_signature", ("resource", "signature"),
+         N_("Une correspondance de colonnes est déjà enregistrée pour ce fichier sur cette liste.")),
+    ]
     __exclusive_mode_exempt__ = True
     __importable__ = False
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     resource: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": N_("Ressource")})
     signature: Mapped[str] = mapped_column(String(64), nullable=False, info={"label": N_("Empreinte de l'en-tête")})
     # Liste JSON alignée sur les colonnes du fichier : un chemin de champ, ou null (colonne ignorée).

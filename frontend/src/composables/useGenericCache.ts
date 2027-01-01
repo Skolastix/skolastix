@@ -1,6 +1,6 @@
 import { computed, unref, type ComputedRef, type Ref } from 'vue';
 import { useQuery, type UseQueryReturnType, type QueryKey } from '@tanstack/vue-query';
-import { fetchAllGenericItems } from '../services/api';
+import { fetchAllGenericItems, type GenericRecord } from '../services/api';
 
 // Clé canonique partagée par toute l'app pour une collection generic/<resource> :
 // ['genericList', resource] sans filtre, ['genericList', resource, filters] avec — exactement la
@@ -15,21 +15,22 @@ import { fetchAllGenericItems } from '../services/api';
 // réellement renvoyée à l'exécution (toujours 2 ou 3 éléments selon le cas) : App.vue s'appuie
 // explicitement sur cette longueur exacte (voir invalidateFkCache, `key.length !== 2`) pour
 // distinguer une clé "sans filtre" d'une clé "avec filtre" — ne jamais l'uniformiser à 3 éléments.
-export function genericCacheKey(resourceName: string, filters?: Record<string, any> | null): QueryKey {
+export function genericCacheKey(resourceName: string, filters?: Record<string, unknown> | null): QueryKey {
   return filters && Object.keys(filters).length > 0
     ? (['genericList', resourceName, filters] as const)
     : (['genericList', resourceName] as const);
 }
 
-export function useGenericCache(
+export function useGenericCache<T = GenericRecord>(
   resourceName: string | Ref<string> | ComputedRef<string>,
-  filters?: Ref<Record<string, any> | null | undefined> | ComputedRef<Record<string, any> | null | undefined>,
+  filters?: Ref<Record<string, unknown> | null | undefined> | ComputedRef<Record<string, unknown> | null | undefined>,
   enabled?: Ref<boolean> | (() => boolean)
-): { items: ComputedRef<any[]>; query: UseQueryReturnType<{ total: number; items: any[] }, Error> } {
+): { items: ComputedRef<T[]>; query: UseQueryReturnType<{ total: number; items: T[] }, Error> } {
   const queryKey = computed(() => genericCacheKey(unref(resourceName), filters?.value));
   const query = useQuery({
     queryKey,
-    queryFn: () => fetchAllGenericItems(unref(resourceName), undefined, filters?.value || undefined),
+    // `signal` : la requête abandonnée (composant démonté, autre ressource) interrompt ses pages.
+    queryFn: ({ signal }) => fetchAllGenericItems<T>(unref(resourceName), undefined, filters?.value || undefined, { signal }),
     ...(enabled !== undefined ? { enabled } : {}),
   });
   const items = computed(() => query.data.value?.items || []);

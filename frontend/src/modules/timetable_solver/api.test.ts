@@ -1,7 +1,7 @@
 // Appels aux routes du module timetable_solver : messages d'erreur. Le réseau est simulé.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-function mockResponse(status: number, body: any) {
+function mockResponse(status: number, body: unknown) {
   return { ok: status >= 200 && status < 300, status, headers: new Headers(), clone() { return this; }, json: async () => body } as Response;
 }
 
@@ -20,7 +20,16 @@ describe('stopTimetable', () => {
     vi.resetModules();
     const api = await import('./api');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse(500, { detail: { code: 'X' } })));
-    await expect(api.stopTimetable()).rejects.toThrow("Erreur lors de l'interruption du solveur");
+    await expect(api.stopTimetable()).rejects.toMatchObject({ code: 'X', message: 'La requête a échoué (500).' });
+  });
+
+  it('un moteur périmé annonce la nouvelle version, quel que soit l’appel', async () => {
+    vi.resetModules();
+    const api = await import('./api');
+    const version = await import('../../services/appVersion');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse(409, { code: 'SOLVER_ENGINE_OUTDATED', message: 'Rechargez.', details: {} })));
+    await expect(api.claimSolve('COURSE_PLACEMENT', 'ancien')).rejects.toMatchObject({ code: 'SOLVER_ENGINE_OUTDATED' });
+    expect(version.newVersionAvailable.value).toBe(true);
   });
 });
 

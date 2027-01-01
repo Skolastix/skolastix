@@ -1,15 +1,29 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional, cast
 
-from sqlalchemy import Boolean, ForeignKey, Integer, false as sa_false
-from sqlalchemy.orm import mapped_column, relationship
+from sqlalchemy import Boolean, ForeignKey, Integer
+from sqlalchemy import false as sa_false
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import exposed
-from backend.app.modules.timetable_base.models.course import Course, CourseWeekType
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import exposed
+from backend.app.core.modules import ModelExtension
+from backend.app.modules.timetable_base.models.course import Course, CourseWeekType
+
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    # Vu avec ce qu'y ajoute timetable_preparation, dont ce module dépend (weighting_coefficient_ref…).
+    from backend.app.modules.timetable_french.models.division import DivisionSts
+    from backend.app.modules.timetable_french.models.sts_compliance import ModalitySts
+    from backend.app.modules.timetable_french.models.subject import SubjectSts
+    from backend.app.modules.timetable_preparation.models.course import CoursePlanning
+
+    _CourseExtension = CoursePlanning
+else:
+    _CourseExtension = ModelExtension
 
 
-class CourseSts(ModelExtension):
+class CourseSts(_CourseExtension):
     __extends__ = Course
 
     # Exclusion de la remontée STS portée par le cours lui-même — le niveau le plus fin des trois.
@@ -19,6 +33,12 @@ class CourseSts(ModelExtension):
     is_excluded_from_sts = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Exclure de la remontée STS"), "after": "alternation_id"})
     election_method_id = mapped_column(Integer, ForeignKey("ref_election_methods.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Mode d'élection"), "after": "is_excluded_from_sts"})
     election_method = relationship("RefElectionMethod", info={"after": None})
+
+    if TYPE_CHECKING:
+        # Relations du cours, vues avec ce que ce module ajoute à leurs cibles (« Typage »,
+        # core/modules/extension.py) ; pour mypy seulement.
+        subject_relation: Mapped[Optional[SubjectSts]]
+        modality: Mapped[Optional[ModalitySts]]
 
     @property
     def is_in_sts_scope(self) -> bool:
@@ -44,11 +64,14 @@ class CourseSts(ModelExtension):
             return False
         if self.subject_relation is not None and self.subject_relation.is_excluded_from_sts:
             return False
-        if any(d.is_excluded_from_sts for d in self.divisions):
+        # `Course.divisions` est une liste de `Division` (invariante : non redéclarable en
+        # `list[DivisionSts]`) ; les classes portent bien `is_excluded_from_sts` (DivisionSts).
+        if any(d.is_excluded_from_sts for d in cast("list[DivisionSts]", self.divisions)):
             return False
         return True
 
-    @exposed(info={"label": N_("Remonté vers STS"), "readOnly": True, "after": "has_heterogeneous_weighting"})
+    @exposed(info={"label": N_("Remonté vers STS"), "readOnly": True, "after": "has_heterogeneous_weighting"},
+             depends=("subject_relation", "divisions", "weighting_coefficient_ref", "modality", "election_method"))
     @property
     def is_exported_to_sts(self) -> bool:
         """

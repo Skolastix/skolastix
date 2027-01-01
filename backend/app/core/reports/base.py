@@ -15,21 +15,32 @@ document — avec deux écarts délibérés :
    collecte des données de leur mise en forme est donc une contrainte de sécurité ici, pas
    seulement une bonne pratique — et c'est aussi ce qui rend un rapport testable sans PDF.
 """
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Optional
-
-import re
+from typing import TYPE_CHECKING, Callable, Optional
 
 from jinja2 import BaseLoader, Environment, TemplateNotFound, select_autoescape
 from sqlalchemy.orm import Session
 
-from backend.app.core.i18n import _, format_datetime, get_language, ngettext, normalize, set_request_language, use_language
+from backend.app.core.i18n import (
+    _,
+    format_datetime,
+    get_language,
+    ngettext,
+    normalize,
+    set_request_language,
+    use_language,
+)
 from backend.app.core.pdf import get_engine
+
 # Réexporté : la garde a déménagé avec le moteur (voir core/pdf/weasyprint_engine.py), mais les
 # tests et d'éventuels rapports qui appellent WeasyPrint directement la cherchent encore ici.
 from backend.app.core.pdf.weasyprint_engine import weasyprint_gc_guard  # noqa: F401
+
+if TYPE_CHECKING:
+    from backend.app.core.models.base import CRUDMixin
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
@@ -53,7 +64,7 @@ class ReportDef:
     """
     name: str
     label: str
-    model: type
+    model: "type[CRUDMixin]"  # un modèle SQL (texte : la dataclass ne l'évalue pas)
     template: str
     get_values: Callable[[Session, list, dict], dict]
     filename: Callable[[Session, list], str]
@@ -128,8 +139,9 @@ def template_layers(inactive: frozenset = frozenset()) -> list:
     return [TEMPLATES_DIR, *module_template_dirs(inactive)]
 
 
-def _stylesheet(name: str, inactive: frozenset = frozenset()) -> str:
-    """Feuille de style d'un rapport : la version la plus haute parmi les couches de gabarits."""
+def report_stylesheet(name: str, inactive: frozenset = frozenset()) -> str:
+    """Feuille de style d'un rapport : la version la plus haute parmi les couches de gabarits.
+    Publique (les tests d'un module relisent la feuille de leurs rapports, audit MOD-4)."""
     _, path = LayeredTemplateLoader(template_layers(inactive)).resolve(name)
     return path.read_text(encoding="utf-8")
 
@@ -226,9 +238,9 @@ def render_html(report: ReportDef, db: Session, ids: list, params: dict) -> str:
         set_request_language(language or printer_language)
         return ""
 
-    stylesheet = _stylesheet("base.css", inactive)
+    stylesheet = report_stylesheet("base.css", inactive)
     if report.extra_css:
-        stylesheet += "\n" + _stylesheet(report.extra_css, inactive)
+        stylesheet += "\n" + report_stylesheet(report.extra_css, inactive)
     stylesheet += "\n" + PAPERFORMATS[report.paperformat]
     stylesheet += "\n" + _page_chrome_css(printed_on, per_page_label)
 

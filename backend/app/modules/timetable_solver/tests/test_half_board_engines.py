@@ -84,9 +84,13 @@ def _services(db, days=(1, 2, 3, 4, 5), teachers_only_third=False):
 
 def _explain(engine: str, db: Session) -> dict:
     if engine == "solverforge":
-        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+            SOLVERFORGE_COURSE_PLACEMENT as eng,
+        )
     else:
-        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+            TIMEFOLD_COURSE_PLACEMENT as eng,
+        )
     school = db.query(School).first()
     return eng.explain(db, school.id)
 
@@ -257,7 +261,9 @@ def test_une_vraie_resolution_laisse_un_service_libre(db):
     libre (et la pause n'est pas comptée comme un trou)."""
     from backend.app.modules.timetable_solver.models.config import solver_config
     from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
-    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+        SOLVERFORGE_COURSE_PLACEMENT,
+    )
     _services(db)
     b = _Builder(db)
     division = b.division()
@@ -312,10 +318,12 @@ class TestRegle2Capacite:
         assert _hard(explanation, "Half board capacity") == -60_000
 
     def test_scenario_12_une_classe_libre_aux_deux_services(self, db, engine):
-        self._services_with_capacity(db)
+        # Effectif d'une classe : 50 au plus (borne déclarée de `Division.student_count`) ; 2 × 40
+        # élèves dépassent les 60 places d'un service, 40 y tiennent.
+        self._services_with_capacity(db, capacity=60)
         b = _Builder(db)
         set_half_board_setting(db, "CLASS_EVALUATION_MODE", "division")
-        first, second = self._class(b, "6A", 60), self._class(b, "6B", 60)
+        first, second = self._class(b, "6A", 40), self._class(b, "6B", 40)
         b.course(MON, H12_30, H13_30, division_ids=[first.id])  # 6A : seulement le 1er service
         b.course(MON, H08, H11_30, division_ids=[second.id])     # 6B : libre aux deux
         assert _hard(_explain(engine, db), "Half board capacity") == 0
@@ -366,7 +374,7 @@ class TestEquilibrage:
     def _two_classes_busy_at_second_service(self, db):
         b = _Builder(db)
         for code in ("6A", "6B"):
-            b.course(MON, H12_30, H13_30, division_ids=[self._class(b, code, 60).id])
+            b.course(MON, H12_30, H13_30, division_ids=[self._class(b, code, 50).id])
         return b
 
     def test_desactive_aucune_penalite(self, db, engine):
@@ -378,15 +386,15 @@ class TestEquilibrage:
         set_half_board_setting(db, "HALF_BOARD_BALANCE", "true")
         _services(db)
         self._two_classes_busy_at_second_service(db)
-        # 120 élèves au 1er service, 0 au 2e : 60 élèves au-delà de l'équilibre (60 / 60).
-        assert _medium(_explain(engine, db), "Half board balance") == -120
+        # 100 élèves au 1er service, 0 au 2e : 50 élèves au-delà de l'équilibre (50 / 50).
+        assert _medium(_explain(engine, db), "Half board balance") == -100
 
     def test_une_classe_par_service(self, db, engine):
         set_half_board_setting(db, "HALF_BOARD_BALANCE", "true")
         _services(db)
         b = _Builder(db)
-        b.course(MON, H12_30, H13_30, division_ids=[self._class(b, "6A", 60).id])
-        b.course(MON, H11_30, H12_30, division_ids=[self._class(b, "6B", 60).id])
+        b.course(MON, H12_30, H13_30, division_ids=[self._class(b, "6A", 50).id])
+        b.course(MON, H11_30, H12_30, division_ids=[self._class(b, "6B", 50).id])
         assert _medium(_explain(engine, db), "Half board balance") == 0
 
     def test_classes_entieres_25_26_27(self, db, engine):
@@ -405,11 +413,11 @@ class TestEquilibrage:
         set_half_board_setting(db, "HALF_BOARD_BALANCE", "true")
         for name, start in (("1er service", H11_30), ("2e service", H12_30)):
             HalfBoardService.create(db, {"name": name, "start_minutes_after_midnight": start, "duration_minutes": 60,
-                                         "days_of_week": [1, 2, 3, 4, 5], "capacity": 100})
+                                         "days_of_week": [1, 2, 3, 4, 5], "capacity": 80})
         db.commit()
         self._two_classes_busy_at_second_service(db)
-        # 120 élèves libres au seul 1er service (100 places) : 20 sans place (règle 2) ; le 1er
-        # service plein à 100 contre 60 à l'équilibre : 40 élèves d'écart.
+        # 100 élèves libres au seul 1er service (80 places) : 20 sans place (règle 2) ; le 1er
+        # service plein à 80 contre 50 à l'équilibre : 30 élèves d'écart.
         explanation = _explain(engine, db)
         assert _hard(explanation, "Half board capacity") == -20_000
-        assert _medium(explanation, "Half board balance") == -80
+        assert _medium(explanation, "Half board balance") == -60

@@ -1,9 +1,10 @@
-from typing import Optional
+from sqlalchemy import Boolean, Integer, String
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Integer, String, Boolean, false as sa_false
+
+from backend.app.core.i18n import N_
 from backend.app.core.models.base import Base, mark_as_copy
 from backend.app.modules.base_school_french.models.sts_compliance import StsComplianceMixin
-from backend.app.core.i18n import N_
 
 
 class RefElectionMethod(StsComplianceMixin, Base):
@@ -13,7 +14,7 @@ class RefElectionMethod(StsComplianceMixin, Base):
     """
     __tablename__ = "ref_election_methods"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la méthode"), "placeholder": N_("ex: STS")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de la méthode"), "placeholder": N_("ex: STSWEB")})
     export_code: Mapped[str] = mapped_column(String(20), nullable=False, info={"label": N_("Code d'export")})

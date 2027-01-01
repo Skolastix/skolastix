@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import QuickCourseDialog from './QuickCourseDialog.vue';
+import type { Timeslot } from '../types';
 
 const CREATION = {
   timeslotId: 5, durationMinutes: 120,
@@ -15,7 +16,7 @@ const CREATION = {
 function monter() {
   return mount(QuickCourseDialog, {
     props: {
-      creation: CREATION, timeslots: [{ id: 5, day_of_week: 1, minutes_from_midnight: 600 }] as any,
+      creation: CREATION, timeslots: [{ id: 5, day_of_week: 1, minutes_from_midnight: 600 }] as unknown as Timeslot[],
       subjects: [{ id: 3, name: 'Technologie' }], divisions: [{ id: 1, display_name: '6A' }], teachers: [],
     },
     global: { stubs: {

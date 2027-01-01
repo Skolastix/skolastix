@@ -16,12 +16,18 @@ Module **pur** : il lit la base et renvoie des dictionnaires, il n'écrit rien e
 aucun XML. L'export (`sts_export.py`) l'appelle avant de sérialiser, l'écran d'audit l'appelle
 seul.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy.orm import Session
+
+from backend.app.core.i18n import N_, _
 
 BLOCKING = "BLOCKING"
 WARNING = "WARNING"
 
-SEVERITY_LABELS = {BLOCKING: "Bloquant", WARNING: "Avertissement"}
+# Libellés marqués ici (N_), traduits à chaque audit (`_anomalie`). Les messages des contrôles sont
+# traduits dans la langue de l'utilisateur qui lance l'audit : rien n'est enregistré.
+SEVERITY_LABELS = {BLOCKING: N_("Bloquant"), WARNING: N_("Avertissement")}
 
 # Au-delà, on ne liste plus chaque occurrence : le compte total reste annoncé. Une base entière
 # mal paramétrée produirait sinon des milliers de lignes illisibles.
@@ -32,14 +38,14 @@ def _libelle_cours(course) -> str:
     """Course n'a pas de display_name : on compose un libellé lisible pour le rapport."""
     matiere = course.subject_relation.short_name if course.subject_relation else "?"
     publics = [d.code for d in course.divisions] + [g.name for g in course.groups]
-    return f"{matiere} — {', '.join(publics) or 'sans public'}"
+    return f"{matiere} — {', '.join(publics) or _('sans public')}"
 
 
 def _anomalie(code, severity, message, resource=None, record_id=None, label=None):
     return {
         "code": code,
         "severity": severity,
-        "severity_label": SEVERITY_LABELS[severity],
+        "severity_label": _(SEVERITY_LABELS[severity]),
         "message": message,
         "resource": resource,
         "record_id": record_id,
@@ -81,7 +87,11 @@ def _courses_a_remonter(db: Session, school) -> list:
     _modes_election_non_conformes), pour que l'échec soit signalé et non silencieux.
     Les cours composés parents sont écartés : ce sont leurs enfants qui portent les séances.
     """
-    from backend.app.modules.timetable_base.models.course import Course
+    if TYPE_CHECKING:
+        # Vu avec les champs qu'y ajoute ce module (core/modules/extension.py, « Typage »).
+        from backend.app.modules.timetable_french.models.course import CourseSts as Course
+    else:
+        from backend.app.modules.timetable_base.models.course import Course
     return [
         c for c in db.query(Course).filter(Course.school_id == school.id).all()
         if not c.is_composed and c.is_exported_to_sts
@@ -97,10 +107,10 @@ def _cours_non_places(db, school):
     fautifs = [c for c in _courses_a_remonter(db, school) if c.timeslot_id is None]
     return [
         _anomalie("COURSE_NOT_PLACED", BLOCKING,
-                  "Ce cours n'est placé sur aucun créneau : il n'aurait ni jour ni heure dans le fichier.",
+                  _("Ce cours n'est placé sur aucun créneau : il n'aurait ni jour ni heure dans le fichier."),
                   "courses", c.id, _libelle_cours(c))
         for c in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("COURSE_NOT_PLACED", BLOCKING, fautifs, "cours non placés")
+    ] + _reste("COURSE_NOT_PLACED", BLOCKING, fautifs, N_("cours non placés"))
 
 
 def _cours_sans_public(db, school):
@@ -111,10 +121,10 @@ def _cours_sans_public(db, school):
     ]
     return [
         _anomalie("COURSE_NO_AUDIENCE", BLOCKING,
-                  "Ce cours n'a aucun public : ni classe, ni groupe, ni partie de classe.",
+                  _("Ce cours n'a aucun public : ni classe, ni groupe, ni partie de classe."),
                   "courses", c.id, _libelle_cours(c))
         for c in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("COURSE_NO_AUDIENCE", BLOCKING, fautifs, "cours sans public")
+    ] + _reste("COURSE_NO_AUDIENCE", BLOCKING, fautifs, N_("cours sans public"))
 
 
 def _cours_composes_non_precises(db, school):
@@ -127,10 +137,10 @@ def _cours_composes_non_precises(db, school):
     ]
     return [
         _anomalie("COMPOSED_NOT_VENTILATED", BLOCKING,
-                  "Ce cours composé n'est pas entièrement décomposé : STS-web refuse un cours complexe non précisé.",
+                  _("Ce cours composé n'est pas entièrement décomposé : STS-web refuse un cours complexe non précisé."),
                   "courses", c.id, _libelle_cours(c))
         for c in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("COMPOSED_NOT_VENTILATED", BLOCKING, fautifs, "cours composés non décomposés")
+    ] + _reste("COMPOSED_NOT_VENTILATED", BLOCKING, fautifs, N_("cours composés non décomposés"))
 
 
 def _co_enseignement_non_declare(db, school):
@@ -141,10 +151,10 @@ def _co_enseignement_non_declare(db, school):
     fautifs = [c for c in _courses_a_remonter(db, school) if len(c.teachers) > 1 and not c.is_co_teaching]
     return [
         _anomalie("CO_TEACHING_NOT_DECLARED", BLOCKING,
-                  f"Ce cours a {len(c.teachers)} enseignants sans être déclaré en co-enseignement.",
+                  _("Ce cours a {count} enseignants sans être déclaré en co-enseignement.", count=len(c.teachers)),
                   "courses", c.id, _libelle_cours(c))
         for c in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("CO_TEACHING_NOT_DECLARED", BLOCKING, fautifs, "cours à plusieurs enseignants non déclarés en co-enseignement")
+    ] + _reste("CO_TEACHING_NOT_DECLARED", BLOCKING, fautifs, N_("cours à plusieurs enseignants non déclarés en co-enseignement"))
 
 
 def _enseignants_sans_epp(db, school):
@@ -164,14 +174,14 @@ def _enseignants_sans_epp(db, school):
 
     def _message(teacher):
         if not teacher.epp_id:
-            return "Cet enseignant intervient sur un cours à remonter mais n'a pas d'identifiant EPP."
-        return (f"L'identifiant EPP de cet enseignant n'est pas numérique "
-                f"({teacher.epp_id}) : STS-web ne pourra pas l'apparier.")
+            return _("Cet enseignant intervient sur un cours à remonter mais n'a pas d'identifiant EPP.")
+        return _("L'identifiant EPP de cet enseignant n'est pas numérique ({epp_id}) : STS-web ne pourra pas l'apparier.",
+                 epp_id=teacher.epp_id)
 
     return [
         _anomalie("TEACHER_NO_EPP", BLOCKING, _message(t), "teachers", t.id, t.display_name)
         for t in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("TEACHER_NO_EPP", BLOCKING, fautifs, "enseignants sans identifiant EPP")
+    ] + _reste("TEACHER_NO_EPP", BLOCKING, fautifs, N_("enseignants sans identifiant EPP"))
 
 
 def _matieres_sans_code_national(db, school):
@@ -193,12 +203,12 @@ def _matieres_sans_code_national(db, school):
     fautifs = sorted(concernes, key=lambda s: s.id)
     return [
         _anomalie("SUBJECT_NO_NATIONAL_CODE", BLOCKING,
-                  f"Le code nomenclature de cette matière est absent ou mal formé "
-                  f"({s.code_nomenclature or 'vide'}) : STS-web attend six caractères en chiffres "
-                  f"et majuscules, et ne saura pas de quel enseignement il s'agit.",
+                  _("Le code nomenclature de cette matière est absent ou mal formé ({code}) : STS-web "
+                    "attend six caractères en chiffres et majuscules, et ne saura pas de quel "
+                    "enseignement il s'agit.", code=s.code_nomenclature or _("vide")),
                   "subjects", s.id, s.name)
         for s in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("SUBJECT_NO_NATIONAL_CODE", BLOCKING, fautifs, "matières sans code national")
+    ] + _reste("SUBJECT_NO_NATIONAL_CODE", BLOCKING, fautifs, N_("matières sans code national"))
 
 
 def _groupes_sans_division(db, school):
@@ -217,11 +227,11 @@ def _groupes_sans_division(db, school):
     fautifs = sorted(concernes, key=lambda g: g.id)
     return [
         _anomalie("GROUP_NO_DIVISION", BLOCKING,
-                  "Ce groupe n'est rattaché à aucune classe par ses parties de classe : le fichier "
-                  "ne pourrait pas dire à quelles divisions il emprunte ses élèves.",
+                  _("Ce groupe n'est rattaché à aucune classe par ses parties de classe : le fichier "
+                    "ne pourrait pas dire à quelles divisions il emprunte ses élèves."),
                   "groups", g.id, g.long_name or g.name)
         for g in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("GROUP_NO_DIVISION", BLOCKING, fautifs, "groupes sans division d'appartenance")
+    ] + _reste("GROUP_NO_DIVISION", BLOCKING, fautifs, N_("groupes sans division d'appartenance"))
 
 
 def _groupes_sans_effectif(db, school):
@@ -231,10 +241,10 @@ def _groupes_sans_effectif(db, school):
     fautifs = sorted(concernes, key=lambda g: g.id)
     return [
         _anomalie("GROUP_NO_HEADCOUNT", BLOCKING,
-                  "Ce groupe est utilisé par un cours à remonter mais son effectif déclaré est nul.",
+                  _("Ce groupe est utilisé par un cours à remonter mais son effectif déclaré est nul."),
                   "groups", g.id, g.long_name or g.name)
         for g in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("GROUP_NO_HEADCOUNT", BLOCKING, fautifs, "groupes à effectif nul")
+    ] + _reste("GROUP_NO_HEADCOUNT", BLOCKING, fautifs, N_("groupes à effectif nul"))
 
 
 def _classes_sans_mef(db, school):
@@ -247,10 +257,10 @@ def _classes_sans_mef(db, school):
     ]
     return [
         _anomalie("DIVISION_NO_MEF", BLOCKING,
-                  "Cette classe n'est rattachée à aucun MEF.",
+                  _("Cette classe n'est rattachée à aucun MEF."),
                   "divisions", d.id, d.name)
         for d in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("DIVISION_NO_MEF", BLOCKING, fautifs, "classes sans MEF")
+    ] + _reste("DIVISION_NO_MEF", BLOCKING, fautifs, N_("classes sans MEF"))
 
 
 def _alternances_manquantes(db, school):
@@ -277,8 +287,8 @@ def _alternances_manquantes(db, school):
     if db.query(WeekCalendar).count() == 0:
         return [_anomalie(
             "NO_WEEK_CALENDAR", BLOCKING,
-            f"Le calendrier des semaines est vide : les {len(a_remonter)} séances à remonter "
-            f"partiraient sans aucune semaine. Engendrez-le depuis « Calendrier des semaines ».",
+            _("Le calendrier des semaines est vide : les {count} séances à remonter partiraient sans "
+              "aucune semaine. Engendrez-le depuis « Calendrier des semaines ».", count=len(a_remonter)),
             "week_calendars", None, "",
         )]
 
@@ -287,18 +297,18 @@ def _alternances_manquantes(db, school):
 
     resultat = [
         _anomalie("COURSE_NO_ALTERNATION", BLOCKING,
-                  "Ce cours n'a aucune alternance : impossible de dire quelles semaines il occupe.",
+                  _("Ce cours n'a aucune alternance : impossible de dire quelles semaines il occupe."),
                   "courses", c.id, _libelle_cours(c))
         for c in sans_alternance[:MAX_PAR_CONTROLE]
-    ] + _reste("COURSE_NO_ALTERNATION", BLOCKING, sans_alternance, "cours sans alternance")
+    ] + _reste("COURSE_NO_ALTERNATION", BLOCKING, sans_alternance, N_("cours sans alternance"))
 
     resultat += [
         _anomalie("ALTERNATION_NO_WEEK", BLOCKING,
-                  f"L'alternance « {c.alternation.name} » de ce cours ne couvre aucune semaine : "
-                  f"il partirait comme n'ayant lieu aucune semaine de l'année.",
+                  _("L'alternance « {name} » de ce cours ne couvre aucune semaine : il partirait comme "
+                    "n'ayant lieu aucune semaine de l'année.", name=c.alternation.name),
                   "courses", c.id, _libelle_cours(c))
         for c in vides[:MAX_PAR_CONTROLE]
-    ] + _reste("ALTERNATION_NO_WEEK", BLOCKING, vides, "cours dont l'alternance est vide")
+    ] + _reste("ALTERNATION_NO_WEEK", BLOCKING, vides, N_("cours dont l'alternance est vide"))
     return resultat
 
 
@@ -323,12 +333,12 @@ def _quinzaines_non_tranchees(db, school):
     ]
     return [
         _anomalie("COURSE_UNDECIDED_FORTNIGHT", BLOCKING,
-                  "La quinzaine de ce cours n'est pas tranchée (semaine A ou B) : il n'a donc "
-                  "aucune alternance et ne peut pas être remonté. Lancez la résolution ou "
-                  "choisissez le côté à la main.",
+                  _("La quinzaine de ce cours n'est pas tranchée (semaine A ou B) : il n'a donc "
+                    "aucune alternance et ne peut pas être remonté. Lancez la résolution ou "
+                    "choisissez le côté à la main."),
                   "courses", c.id, _libelle_cours(c))
         for c in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("COURSE_UNDECIDED_FORTNIGHT", BLOCKING, fautifs, "cours en quinzaine non tranchée")
+    ] + _reste("COURSE_UNDECIDED_FORTNIGHT", BLOCKING, fautifs, N_("cours en quinzaine non tranchée"))
 
 
 def _ref_non_conforme(ref) -> bool:
@@ -368,23 +378,24 @@ def _ponderations_non_conformes(db, school):
         segments = []
         ref = c.weighting_coefficient_ref
         if not ref or not ref.weighting_coefficient:
-            segments.append("sa pondération est nulle : STS-web ne prend pas en compte les cours "
-                             "pondérés à zéro — si c'est voulu, excluez ce cours explicitement "
-                             "plutôt que de le laisser à zéro")
+            segments.append(_("sa pondération est nulle : STS-web ne prend pas en compte les cours "
+                              "pondérés à zéro — si c'est voulu, excluez ce cours explicitement "
+                              "plutôt que de le laisser à zéro"))
         elif not ref.is_sts_compliant:
-            segments.append(f"sa pondération {ref.weighting_coefficient:g} n'appartient pas à la "
-                             f"nomenclature STS-web reconnue")
+            segments.append(_("sa pondération {value} n'appartient pas à la nomenclature STS-web reconnue",
+                              value=format(ref.weighting_coefficient, "g")))
         for ligne in c.teacher_weightings:
             if _ref_non_conforme(ligne.weighting_coefficient_ref):
                 valeur = ligne.weighting_coefficient_ref.weighting_coefficient if ligne.weighting_coefficient_ref else None
-                segments.append(f"la pondération de {ligne.teacher.display_name if ligne.teacher else 'un intervenant'} "
-                                 f"({valeur if valeur is not None else 'nulle'}) n'appartient pas à la nomenclature")
-        return "Ce cours ne peut pas être remonté : " + " ; ".join(segments) + "."
+                segments.append(_("la pondération de {teacher} ({value}) n'appartient pas à la nomenclature",
+                                  teacher=ligne.teacher.display_name if ligne.teacher else _("un intervenant"),
+                                  value=valeur if valeur is not None else _("nulle")))
+        return _("Ce cours ne peut pas être remonté : {reasons}.", reasons=" ; ".join(segments))
 
     return [
         _anomalie("COURSE_WEIGHTING_NOT_COMPLIANT", BLOCKING, _message(c), "courses", c.id, _libelle_cours(c))
         for c in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("COURSE_WEIGHTING_NOT_COMPLIANT", BLOCKING, fautifs, "cours à pondération nulle ou non conforme")
+    ] + _reste("COURSE_WEIGHTING_NOT_COMPLIANT", BLOCKING, fautifs, N_("cours à pondération nulle ou non conforme"))
 
 
 def _modalites_non_conformes(db, school):
@@ -398,11 +409,11 @@ def _modalites_non_conformes(db, school):
     ]
     return [
         _anomalie("COURSE_MODALITY_NOT_COMPLIANT", BLOCKING,
-                  f"La modalité « {c.modality.code} » de ce cours n'appartient pas à la "
-                  f"nomenclature STS-web reconnue.",
+                  _("La modalité « {code} » de ce cours n'appartient pas à la nomenclature STS-web reconnue.",
+                    code=c.modality.code),
                   "courses", c.id, _libelle_cours(c))
         for c in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("COURSE_MODALITY_NOT_COMPLIANT", BLOCKING, fautifs, "cours à modalité non conforme")
+    ] + _reste("COURSE_MODALITY_NOT_COMPLIANT", BLOCKING, fautifs, N_("cours à modalité non conforme"))
 
 
 def _modes_election_non_conformes(db, school):
@@ -421,11 +432,11 @@ def _modes_election_non_conformes(db, school):
     ]
     return [
         _anomalie("COURSE_ELECTION_METHOD_NOT_COMPLIANT", BLOCKING,
-                  f"Le mode d'élection « {c.election_method.code} » de ce cours n'appartient pas à "
-                  f"la nomenclature STS-web reconnue.",
+                  _("Le mode d'élection « {code} » de ce cours n'appartient pas à la nomenclature STS-web reconnue.",
+                    code=c.election_method.code),
                   "courses", c.id, _libelle_cours(c))
         for c in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("COURSE_ELECTION_METHOD_NOT_COMPLIANT", BLOCKING, fautifs, "cours à mode d'élection non conforme")
+    ] + _reste("COURSE_ELECTION_METHOD_NOT_COMPLIANT", BLOCKING, fautifs, N_("cours à mode d'élection non conforme"))
 
 
 # --------------------------------------------------------------------------------------------
@@ -440,11 +451,11 @@ def _ponderations_heterogenes(db, school):
     fautifs = [c for c in _courses_a_remonter(db, school) if c.has_heterogeneous_weighting]
     return [
         _anomalie("HETEROGENEOUS_WEIGHTING", WARNING,
-                  "Les intervenants de ce cours n'ont pas tous la même pondération ; STS-web n'en "
-                  "accepte qu'une par service, c'est celle du cours qui sera retenue.",
+                  _("Les intervenants de ce cours n'ont pas tous la même pondération ; STS-web n'en "
+                    "accepte qu'une par service, c'est celle du cours qui sera retenue."),
                   "courses", c.id, _libelle_cours(c))
         for c in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("HETEROGENEOUS_WEIGHTING", WARNING, fautifs, "cours à pondérations hétérogènes")
+    ] + _reste("HETEROGENEOUS_WEIGHTING", WARNING, fautifs, N_("cours à pondérations hétérogènes"))
 
 
 def _services_non_consommes(db, school):
@@ -459,8 +470,8 @@ def _services_non_consommes(db, school):
     services de la même matière sur la même classe seraient agrégés — mais elle est fidèle dans
     l'écrasante majorité des cas et n'exige aucune colonne supplémentaire.
     """
-    from backend.app.modules.base_school.models.service import Service
     from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.service import Service
 
     divisions = {d.id: d for d in db.query(Division).filter(Division.school_id == school.id).all()}
     if not divisions:
@@ -484,12 +495,12 @@ def _services_non_consommes(db, school):
 
     return [
         _anomalie("SERVICE_NOT_CONSUMED", WARNING,
-                  "Les cours placés pour cette classe et cette matière ne couvrent pas le volume "
-                  "horaire déclaré au service.",
+                  _("Les cours placés pour cette classe et cette matière ne couvrent pas le volume "
+                    "horaire déclaré au service."),
                   "services", s.id,
                   f"{divisions[s.division_id].code} — {s.subject.short_name if s.subject else '?'}")
         for s in fautifs[:MAX_PAR_CONTROLE]
-    ] + _reste("SERVICE_NOT_CONSUMED", WARNING, fautifs, "services non consommés")
+    ] + _reste("SERVICE_NOT_CONSUMED", WARNING, fautifs, N_("services non consommés"))
 
 
 def _reste(code, severity, fautifs, libelle):
@@ -498,4 +509,4 @@ def _reste(code, severity, fautifs, libelle):
     surplus = len(fautifs) - MAX_PAR_CONTROLE
     if surplus <= 0:
         return []
-    return [_anomalie(code, severity, f"… et {surplus} autres {libelle}.", None, None, "")]
+    return [_anomalie(code, severity, _("… et {count} autres {label}.", count=surplus, label=_(libelle)), None, None, "")]

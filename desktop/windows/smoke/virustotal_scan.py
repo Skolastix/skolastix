@@ -119,7 +119,7 @@ def main(argv: list) -> int:
     for path in files:
         try:
             digest, stats, flagged = scan(path, key)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — fichier en erreur (réseau, quota…) signalé, les autres analysés
             error = True
             print(f"::warning::VirusTotal, {path.name} : {exc}")
             lines.append(f"| {path.name} | erreur : {exc} | | |")

@@ -11,10 +11,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.main import app
-from backend.app.core.database import get_db, current_db_user
+from backend.app.core.database import current_db_user, get_db
 from backend.app.core.models.base import Base
-from backend.tests.db_test_utils import make_test_engine, make_admin_user_override
+from backend.app.main import app
+from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french")
 
@@ -48,9 +48,17 @@ client = TestClient(app)
 
 @pytest.fixture
 def project_with_link():
-    from backend.app.core.models import Division, Mef, MefDivision, NonTeachingStaff, RefGrade, School, Student
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
     from backend.app.modules.base_school.models.ref_accompaniment_project_type import RefAccompanimentProjectType
-    from backend.app.modules.base_school.models.student import StudentAccompanimentProject, StudentAccompanimentStaffLink
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.student import (
+        Student,
+        StudentAccompanimentProject,
+        StudentAccompanimentStaffLink,
+    )
 
     Base.metadata.create_all(bind=test_engine)
     db = TestSessionLocal()
@@ -76,7 +84,7 @@ def test_sans_reponses_409_avec_les_effets(project_with_link):
     project_id, link_id = project_with_link
     response = client.patch(f"/api/generic/student_accompaniment_projects/{project_id}", json={"end_date": "2027-03-01"})
     assert response.status_code == 409
-    spec = response.json()["detail"]["confirmation_required"]
+    spec = response.json()["details"]["confirmation_required"]
     assert [item["key"] for item in spec["items"]] == [f"staff:{link_id}"]
     assert spec["items"][0]["default"] == "shrink"
 

@@ -8,23 +8,39 @@ HTTP (format du corps, confirmation, refus d'un fichier qui n'en est pas un), pa
 — déjà couverte manuellement (voir test_instance_admin.py, docstring du module).
 """
 import base64
+
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.main import app
 from backend.app.core import db_admin_ops, db_registry
 from backend.app.core.instance_admin import require_admin_of
 from backend.app.core.instance_session import InstanceSession
+from backend.app.main import app
 
 SQLITE_HEADER = b"SQLite format 3\x00" + b"reste du fichier"
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
+    """
+    Après la restauration (substituée), la route vérifie la base restaurée
+    (`upgrade.ensure_database_ready`), ce qui ouvre une connexion : sous SQLite, le fichier
+    `college-a.db` était alors créé, vide, dans le dossier des bases de la configuration — la racine
+    du dépôt en développement. Le dossier des bases est donc un dossier temporaire du test, et
+    l'état mémorisé de la base (moteur, vérification) est oublié avant et après.
+    """
+    from backend.app.core.config import settings
+    from backend.app.core.modules import upgrade
+
+    monkeypatch.setattr(settings.database, "directory", str(tmp_path))
+    for forget in (db_registry.dispose, upgrade.forget):
+        forget("college-a")
     app.dependency_overrides[require_admin_of] = lambda: InstanceSession(provider_key="educonnect", subject="admin")
     monkeypatch.setattr(db_registry, "is_known_slug", lambda slug: slug == "college-a")
     yield TestClient(app)
     app.dependency_overrides.pop(require_admin_of, None)
+    for forget in (db_registry.dispose, upgrade.forget):
+        forget("college-a")
 
 
 @pytest.fixture

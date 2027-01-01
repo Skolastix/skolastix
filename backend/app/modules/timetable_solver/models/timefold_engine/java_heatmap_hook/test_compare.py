@@ -1,14 +1,18 @@
-import sys
-import os
 from backend.app.core.database import SessionLocal
+
 
 def test_api():
     db = SessionLocal()
     course_id = 1
     school_id = None
 
-    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem, _get_solver_factory
-    from backend.app.modules.timetable_solver.models.timefold_engine.java_heatmap_hook.heatmap_proxy import calculate_heatmap_java
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+        _build_course_placement_problem,
+        _get_solver_factory,
+    )
+    from backend.app.modules.timetable_solver.models.timefold_engine.java_heatmap_hook.heatmap_proxy import (
+        calculate_heatmap_java,
+    )
 
     problem = _build_course_placement_problem(db, school_id)
     solver_factory = _get_solver_factory()
@@ -27,8 +31,6 @@ def test_api():
     print("Python TS1 score:", sc2.hard_score if hasattr(sc2, 'hard_score') else 0)
     
     from _jpyinterpreter import convert_to_java_python_like_object
-    import jpype
-    import time
     
     java_problem = convert_to_java_python_like_object(problem)
     
@@ -43,8 +45,6 @@ def test_api():
     fast_sd.setWorkingSolution(java_problem)
     
     # Test incremental in Python via Java proxy mutation
-    t0 = time.time()
-    
     fast_sd.beforeVariableChanged(java_target, "timeslot")
     java_target.setTimeslot(None)
     fast_sd.afterVariableChanged(java_target, "timeslot")

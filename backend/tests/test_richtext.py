@@ -13,7 +13,11 @@ from backend.app.core.api.generic import make_pydantic_model
 from backend.app.core.data_exchange.export import _leaf_values
 from backend.app.core.data_exchange.fields import resolve_path
 from backend.app.core.richtext import (
-    RichText, escape_search_term, html_to_text, migrate_column_to_richtext, sanitize_richtext,
+    RichText,
+    escape_search_term,
+    html_to_text,
+    migrate_column_to_richtext,
+    sanitize_richtext,
 )
 from backend.app.modules.base_school.models.student import StudentAccompanimentProject
 from backend.app.modules.timetable_base.models.course import Course

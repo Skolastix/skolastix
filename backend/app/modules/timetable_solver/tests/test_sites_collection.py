@@ -27,7 +27,11 @@ from backend.app.modules.timetable_base.models.site import Site, SiteTravelTime
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data
 from backend.app.modules.timetable_solver.models.sites_collection import (
-    RESOURCE_STAFF, RESOURCE_TEACHER, RESOURCE_UNIT, SiteTravelData, travel_between,
+    RESOURCE_STAFF,
+    RESOURCE_TEACHER,
+    RESOURCE_UNIT,
+    SiteTravelData,
+    travel_between,
 )
 from backend.tests.db_test_utils import make_test_engine
 

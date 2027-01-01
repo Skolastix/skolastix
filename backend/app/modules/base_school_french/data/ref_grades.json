@@ -5,31 +5,38 @@
   "records": [
     {
       "name": "6EME",
-      "specialty_choice_limit": null
+      "specialty_choice_limit": null,
+      "sequence": 10
     },
     {
       "name": "5EME",
-      "specialty_choice_limit": null
+      "specialty_choice_limit": null,
+      "sequence": 20
     },
     {
       "name": "4EME",
-      "specialty_choice_limit": null
+      "specialty_choice_limit": null,
+      "sequence": 30
     },
     {
       "name": "3EME",
-      "specialty_choice_limit": null
+      "specialty_choice_limit": null,
+      "sequence": 40
     },
     {
       "name": "2NDE",
-      "specialty_choice_limit": null
+      "specialty_choice_limit": null,
+      "sequence": 50
     },
     {
       "name": "1ERE",
-      "specialty_choice_limit": 3
+      "specialty_choice_limit": 3,
+      "sequence": 60
     },
     {
       "name": "TERMINALE",
-      "specialty_choice_limit": 2
+      "specialty_choice_limit": 2,
+      "sequence": 70
     }
   ]
 }

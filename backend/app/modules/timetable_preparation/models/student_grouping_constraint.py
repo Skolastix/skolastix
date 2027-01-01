@@ -1,10 +1,14 @@
 import enum
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Integer, String, Enum, ForeignKey, Table, Column
-from backend.app.core.models.base import Base, constrains
-from backend.app.core.i18n import _, N_
+from typing import TYPE_CHECKING, Optional
 
+from sqlalchemy import Column, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, constrains
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.student import Student
 
 student_grouping_constraint_members = Table(
     "student_grouping_constraint_members",
@@ -36,7 +40,7 @@ class StudentGroupingConstraint(Base):
     """
     __tablename__ = "student_grouping_constraints"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom")})
     constraint_type: Mapped[StudentGroupingConstraintType] = mapped_column(
         Enum(StudentGroupingConstraintType, name="student_grouping_constraint_type_enum"), nullable=False,

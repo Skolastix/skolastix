@@ -1,14 +1,33 @@
 from datetime import date
-from typing import Optional
-from sqlalchemy import JSON, Integer, String, Boolean, Date, ForeignKey, Enum, false as sa_false
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.orm import Session
-from backend.app.modules.base_school.models.gender import Gender, gender_field_info
-from backend.app.core.models.base import Base, constrains, exposed
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import JSON, Boolean, Date, Enum, ForeignKey, Integer, String
+from sqlalchemy import false as sa_false
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, constrains
 from backend.app.core.models.user import HasUserAccount
-from backend.app.core.i18n import _, N_
 from backend.app.core.richtext import RichText
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
+from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.group import ClassPart
+    from backend.app.modules.base_school.models.mef import Mef
+    from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+    from backend.app.modules.base_school.models.parent import Parent
+    from backend.app.modules.base_school.models.ref_accompaniment_project_type import RefAccompanimentProjectType
+    from backend.app.modules.base_school.models.ref_city import RefCity
+    from backend.app.modules.base_school.models.ref_exit_reason import RefExitReason
+    from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
+    from backend.app.modules.base_school.models.ref_legal_guardian import RefLegalGuardian
+    from backend.app.modules.base_school.models.ref_regime import RefRegime
+    from backend.app.modules.base_school.models.ref_relative_link import RefRelativeLink
+    from backend.app.modules.base_school.models.subject import Subject
+    from backend.app.modules.base_school.models.teacher import Teacher
 
 
 class Student(HasUserAccount, HasDocumentLanguage, Base):
@@ -17,10 +36,10 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     # pas de colonne `name`, le nom d'usage est calculé.
     _rec_names_search = ["last_name", "first_name"]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})
     last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom")})
-    gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
+    gender: Mapped[Optional[Gender]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
     # Facultative : à la pré-rentrée, un élève est connu (importé de SIECLE avec son MEF) avant
     # d'être affecté à une classe par l'assistant « Affecter les élèves aux classes » (spec.md §6ter,
     # « Élève sans classe »). Supprimer une classe rend ses élèves « sans classe » (SET NULL) au
@@ -65,7 +84,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     exit_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de sortie")})
     exit_reason_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("ref_exit_reasons.id", ondelete="SET NULL"), nullable=True,
-        info={"label": N_("Motif de sortie"), "readOnlyExpr": "!model.exit_date"},
+        info={"label": N_("Motif de sortie"), "readOnlyExpr": [["exit_date", "=", False]]},
     )
 
     # Scolarité l'an dernier (SCOLARITE_AN_DERNIER) : CODE_STRUCTURE n'a pas de référentiel propre
@@ -161,7 +180,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
                 "columns": [
                     # Un responsable créé depuis la fiche de l'élève (« Créer et modifier… ») prend
                     # son nom de famille (`context` d'Odoo, utils/fieldExpressions.ts).
-                    {"key": "parent_id", "label": N_("Responsable"), "context": {"default_last_name": {"expr": "parent.last_name"}}},
+                    {"key": "parent_id", "label": N_("Responsable"), "context": {"default_last_name": {"field": "parent.last_name"}}},
                     {"key": "relative_link_id", "label": N_("Lien de parenté"), "resource": "ref_relative_links"},
                     {"key": "legal_guardian_id", "label": N_("Responsabilité légale"), "resource": "ref_legal_guardians"},
                     {"key": "is_contact", "label": N_("Contact")},
@@ -198,14 +217,20 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
         tard (ils n'ont jamais eu cours). Cascade en mode système, comme toute contrainte.
         """
         from datetime import timedelta
-        from backend.app.modules.base_school.models.group import ClassPart
+
+        from backend.app.modules.base_school.models.group import ClassPart, Partition
         today = date.today()
         open_links = db.query(StudentClassPartLink).join(ClassPart, ClassPart.id == StudentClassPartLink.class_part_id).filter(
             StudentClassPartLink.student_id == self.id,
             StudentClassPartLink.end_date.is_(None),
         )
         if self.division_id is not None:
-            open_links = open_links.filter(ClassPart.division_id != self.division_id)
+            # La classe d'une partie est celle de sa partition. `ClassPart.division_id` est un champ
+            # lié (une propriété Python, pas une colonne) : comparé sur la classe, il valait `True`
+            # et le filtre ne filtrait rien (bogue relevé par mypy, 2026-12-31).
+            open_links = open_links.join(Partition, Partition.id == ClassPart.partition_id).filter(
+                Partition.division_id != self.division_id,
+            )
         for link in open_links.all():
             if link.begin_date >= today:
                 link.delete(db)
@@ -239,8 +264,12 @@ class StudentSpecialtyChoice(Base):
     __tablename__ = "student_specialty_choices"
     # Jamais dupliqué seul (architecture.md § 15.AM) : un seul vœu par spécialité et par élève.
     __copyable__ = False
+    _unique = [
+        ("uq_student_specialty_choices_student_subject", ("student_id", "subject_id"),
+         N_("Cet élève a déjà un vœu pour cette spécialité.")),
+    ]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Matière")})
     rank: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Rang"), "min": 1, "max": 10})
@@ -265,15 +294,6 @@ class StudentSpecialtyChoice(Base):
         if count > limit:
             raise ValueError(_("L'élève a déjà {limit} vœu(x) de spécialité, le plafond pour son niveau.", limit=limit))
 
-    @constrains()
-    def _check_unique_student_subject(self, db: Session):
-        duplicate = db.query(StudentSpecialtyChoice).filter(
-            StudentSpecialtyChoice.student_id == self.student_id,
-            StudentSpecialtyChoice.subject_id == self.subject_id,
-            StudentSpecialtyChoice.id != self.id,
-        ).first()
-        if duplicate:
-            raise ValueError(_("Cet élève a déjà un vœu pour cette spécialité."))
 
 
 class StudentAccompanimentProject(Base):
@@ -285,8 +305,10 @@ class StudentAccompanimentProject(Base):
     même logique que StudentSpecialtyChoice ci-dessus.
     """
     __tablename__ = "student_accompaniment_projects"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("project_type", "student")
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     project_type_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_accompaniment_project_types.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Dispositif")})
     start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début")})
@@ -356,7 +378,11 @@ class StudentAccompanimentProject(Base):
     def update(self, db: Session, vals: dict, **kwargs):
         """Applique les choix confirmés (`_save_confirmation_answers`, posé par l'appel générique)
         APRÈS la mise à jour du projet, puis vérifie qu'aucune ligne ne sort plus de ses dates."""
-        from backend.app.modules.base_school.models.dated_periods import apply_period_change, outside_lines, period_change_items
+        from backend.app.modules.base_school.models.dated_periods import (
+            apply_period_change,
+            outside_lines,
+            period_change_items,
+        )
         if "start_date" not in vals and "end_date" not in vals:
             return super().update(db, vals, **kwargs)
         old_begin, old_end = self.start_date, self.end_date
@@ -401,8 +427,10 @@ class StudentAccompanimentStaffLink(Base):
     StudentClassPartLink, un lien clos est de l'historique.
     """
     __tablename__ = "student_accompaniment_staff_links"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("non_teaching_staff", "project.project_type", "project.student")
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     project_id: Mapped[int] = mapped_column(Integer, ForeignKey("student_accompaniment_projects.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Projet d'accompagnement")})
     non_teaching_staff_id: Mapped[int] = mapped_column(Integer, ForeignKey("non_teaching_staffs.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Accompagnant")})
     begin_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début"), "help": N_("Vide : celle du projet.")})
@@ -453,8 +481,12 @@ class StudentParentLink(Base):
     __tablename__ = "student_parent_links"
     # Jamais dupliqué seul (architecture.md § 15.AM) : un responsable n'est rattaché qu'une fois à un élève (recopié avec son élève).
     __copyable__ = False
+    _unique = [
+        ("uq_student_parent_links_student_parent", ("student_id", "parent_id"),
+         N_("Ce responsable est déjà rattaché à cet élève.")),
+    ]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     parent_id: Mapped[int] = mapped_column(Integer, ForeignKey("parents.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Responsable")})
     # SIECLE CODE_PARENTE : nomenclature non fermée, complétée dynamiquement à l'import.
@@ -474,15 +506,6 @@ class StudentParentLink(Base):
     relative_link: Mapped[Optional["RefRelativeLink"]] = relationship("RefRelativeLink")
     legal_guardian: Mapped[Optional["RefLegalGuardian"]] = relationship("RefLegalGuardian")
 
-    @constrains()
-    def _check_unique_student_parent(self, db: Session):
-        duplicate = db.query(StudentParentLink).filter(
-            StudentParentLink.student_id == self.student_id,
-            StudentParentLink.parent_id == self.parent_id,
-            StudentParentLink.id != (self.id or 0),
-        ).first()
-        if duplicate:
-            raise ValueError(_("Ce responsable est déjà rattaché à cet élève."))
 
 
 class StudentClassPartLink(Base):
@@ -501,8 +524,12 @@ class StudentClassPartLink(Base):
     __tablename__ = "student_class_part_links"
     # Jamais dupliqué seul (architecture.md § 15.AM) : un rattachement par élève, partie de classe et date (recopié avec son élève).
     __copyable__ = False
+    _unique = [
+        ("uq_student_class_part_links_part_student_begin", ("class_part_id", "student_id", "begin_date"),
+         N_("Cet élève a déjà un rattachement à cette partie de classe commençant à la même date.")),
+    ]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     class_part_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe")})
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     begin_date: Mapped[date] = mapped_column(Date, nullable=False, info={"label": N_("Date de début")})
@@ -515,22 +542,6 @@ class StudentClassPartLink(Base):
     def _check_exit_date_after_begin_date(self, db: Session):
         if self.end_date and self.end_date < self.begin_date:
             raise ValueError(_("La date de fin doit être postérieure ou égale à la date de début."))
-
-    @constrains()
-    def _check_unique_triplet(self, db: Session):
-        """Unicité (class_part_id, student_id, begin_date) — vérifiée en Python plutôt que par une
-        contrainte SQL pour produire un message exploitable (même patron que
-        StudentParentLink._check_unique_student_parent), pas une IntegrityError brute."""
-        duplicate = db.query(StudentClassPartLink).filter(
-            StudentClassPartLink.class_part_id == self.class_part_id,
-            StudentClassPartLink.student_id == self.student_id,
-            StudentClassPartLink.begin_date == self.begin_date,
-            StudentClassPartLink.id != (self.id or 0),
-        ).first()
-        if duplicate:
-            raise ValueError(
-                _("Cet élève a déjà un rattachement à cette partie de classe commençant à la même date.")
-            )
 
     @constrains("class_part_id", "student_id", "end_date")
     def _check_no_two_open_links(self, db: Session):
@@ -586,3 +597,47 @@ class StudentClassPartLink(Base):
                 raise ValueError(
                     _("L'élève {first_name} {last_name} ne peut pas appartenir à deux parties de la même partition.", first_name=student.first_name, last_name=student.last_name)
                 )
+
+    @classmethod
+    def create(cls, db: Session, vals: dict):
+        record = super().create(db, vals)
+        record._ensure_class_part_links(db)
+        return record
+
+    def update(self, db: Session, vals: dict):
+        result = super().update(db, vals)
+        self._ensure_class_part_links(db)
+        return result
+
+    def _ensure_class_part_links(self, db: Session) -> None:
+        """
+        **Le lien suit les élèves** (proposition_pre_rentree.md, P10, lot 5) : un élève inscrit dans
+        cette partie et dans une autre partie de sa classe (forcément d'une autre partition, voir
+        _check_coherence_when_active) a ses deux parties liées — le lien est recréé, « créé
+        automatiquement », s'il avait été ôté. Sans cela, ôter des liens deviendrait dangereux.
+        Écrit après l'enregistrement, pas dans le @constrains, qui ne fait que vérifier.
+        """
+        if self.end_date is not None:
+            return
+        from sqlalchemy import and_, or_
+
+        from backend.app.modules.base_school.models.group import ClassPart, ClassPartLink
+        part = db.get(ClassPart, self.class_part_id)
+        if part is None:
+            return
+        others = [
+            other for other in db.query(ClassPart).join(StudentClassPartLink, StudentClassPartLink.class_part_id == ClassPart.id)
+            .filter(StudentClassPartLink.student_id == self.student_id, StudentClassPartLink.end_date.is_(None),
+                    ClassPart.id != part.id).all()
+            if other.division_id == part.division_id and other.partition_id != part.partition_id
+        ]
+        if not others:
+            return
+        pairs = {(min(part.id, other.id), max(part.id, other.id)) for other in others}
+        existing = {
+            (link.class_part_a_id, link.class_part_b_id) for link in db.query(ClassPartLink).filter(or_(*[
+                and_(ClassPartLink.class_part_a_id == a, ClassPartLink.class_part_b_id == b) for a, b in pairs
+            ])).all()
+        }
+        for a, b in sorted(pairs - existing):
+            ClassPartLink.create(db, {"class_part_a_id": a, "class_part_b_id": b, "_system_write": True})

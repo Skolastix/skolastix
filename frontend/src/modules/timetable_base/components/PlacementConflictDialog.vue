@@ -57,7 +57,7 @@ import { computed, ref, watch } from 'vue';
 import BaseModal from '../../../components/BaseModal.vue';
 import BaseButton from '../../../components/BaseButton.vue';
 import BaseIcon from '../../../components/BaseIcon.vue';
-import type { Course, Timeslot } from '../../../types';
+import type { Course, Timeslot } from '../types';
 import type { PendingConflict } from '../timetable';
 import { dayOfWeekLabel } from '../../../utils/date';
 import { formatTime } from '../../../utils/format';
@@ -82,6 +82,7 @@ const RESOURCE_ICONS: Record<string, string> = {
   non_teaching_staff: 'briefcase',
   classroom: 'building',
   division: 'users',
+  class_part: 'users',
   detached_student: 'user',
 };
 
@@ -90,7 +91,7 @@ const replaceAutomatically = ref(true);
 watch(() => props.conflict?.courseId, () => { replaceAutomatically.value = true; });
 
 const movingCourse = computed(() => props.courses.find(c => c.id === props.conflict?.courseId) || null);
-const courseName = computed(() => (movingCourse.value as any)?.display_name || '');
+const courseName = computed(() => movingCourse.value?.display_name || props.conflict?.courseName || '');
 
 function slotLabel(timeslotId: number | null, durationMinutes: number): string {
   const ts = props.timeslots.find(t => t.id === timeslotId);

@@ -1,9 +1,10 @@
 import argparse
 import json
-from datetime import date
-from sqlalchemy import text
+from typing import Optional
+
 from sqlalchemy.orm import Session
-from backend.app.core.database import engine, SessionLocal
+
+from backend.app.core.database import SessionLocal, engine
 
 
 def _all_transient_model_subclasses(cls):
@@ -25,9 +26,9 @@ def _all_tablenames() -> list:
     synthèse TRMD) dès que le filtrage par droits du menu est devenu actif — les deux reposent sur
     un TransientModel (WizardCourseGeneration/TrmdLine), jamais une vraie table.
     """
-    from backend.app.core.modules import load_modules
-    from backend.app.core.models.base import Base, TransientModel
     import backend.app.core.models  # noqa: F401
+    from backend.app.core.models.base import Base, TransientModel
+    from backend.app.core.modules import load_modules
 
     # Tous les modèles, extensions et assistants des modules de l'instance (voir core/modules/) :
     # ce sont les __init__.py des modules qui disent quoi importer, comme pour l'API générique.
@@ -98,7 +99,28 @@ def seed_readonly_access(db: Session):
     db.commit()
 
 
-def init_prod_data(slug: str = None):
+def drop_existing_tables(target_engine) -> None:
+    """
+    Supprime toutes les tables de la base, y compris celles qu'aucun modèle ne déclare plus :
+    restes d'anciens schémas (`student_class_parts`, `course_classrooms`, `missions`…, trouvés dans
+    une base de développement le 2026-12-30). `Base.metadata.drop_all()` seul ne supprime que les
+    tables des modèles ; une table orpheline qui référence encore l'une d'elles en cascade
+    (`students`, `courses`…) faisait alors échouer sa suppression, et la réinitialisation s'arrêtait au milieu,
+    base à moitié vidée. Les tables sont lues par réflexion et supprimées dans l'ordre de leurs clés
+    étrangères ; `Base.metadata.drop_all()` passe ensuite pour ce que la réflexion ne voit pas (types
+    énumérés de PostgreSQL).
+    """
+    from sqlalchemy import MetaData
+
+    from backend.app.core.models.base import Base
+
+    existing = MetaData()
+    existing.reflect(bind=target_engine)
+    existing.drop_all(bind=target_engine)
+    Base.metadata.drop_all(bind=target_engine)
+
+
+def init_prod_data(slug: Optional[str] = None):
     """
     Initialise le schéma et les données de référence communes à TOUTE base de production
     Skolastix : réglages système globaux (system_settings) et tables de référence RH en texte
@@ -114,7 +136,6 @@ def init_prod_data(slug: str = None):
     """
     print(f"[INIT DB] Initialisation du schéma et des données de référence de production{f' (base {slug})' if slug else ''}...")
     from backend.app.core.models.base import Base
-    import backend.app.core.models
 
     if slug:
         from backend.app.core import db_registry
@@ -125,7 +146,7 @@ def init_prod_data(slug: str = None):
         target_session_local = SessionLocal
 
     # Recréer toutes les tables pour repartir à blanc
-    Base.metadata.drop_all(bind=target_engine)
+    drop_existing_tables(target_engine)
     Base.metadata.create_all(bind=target_engine)
 
     # Installation de tous les modules de l'instance dans cette base neuve (voir

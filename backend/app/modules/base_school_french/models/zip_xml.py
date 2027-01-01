@@ -8,9 +8,15 @@ nu) et reste inchangé : ce module est propre au nouveau wizard.
 """
 import io
 import zipfile
+import zlib
 
-from backend.app.core.upload_limits import assert_within_limit
+from backend.app.core.config import settings
 from backend.app.core.i18n import _
+
+_MB = 1024 * 1024
+# Taille des morceaux lus dans le membre décompressé : assez gros pour ne pas multiplier les appels,
+# assez petit pour que le dépassement soit vu avant d'avoir alloué beaucoup plus que la limite.
+_READ_CHUNK_BYTES = 256 * 1024
 
 ZIP_MAGIC = b"PK\x03\x04"
 # Défense contre un .zip à des milliers d'entrées minuscules (l'équivalent, pour une archive, du
@@ -26,8 +32,11 @@ def extract_xml(data: bytes, filename_hint: str, label: str) -> bytes:
     l'unique membre .xml du zip s'il n'y en a qu'un. Sinon, `data` est retourné tel quel (déjà du
     XML brut).
 
-    Chaque membre extrait repasse par `assert_within_limit` : la taille déclarée par le zip n'est
-    pas une garantie, seuls les octets réellement lus comptent — comme pour tout fichier déposé.
+    Le membre est lu **par morceaux**, en comptant les octets décompressés (`_read_member`) : une
+    « bombe ZIP » (quelques Mo compressés, des Go une fois décompressés) est arrêtée dès que le compte
+    dépasse `server.max_upload_mb`, sans jamais tenir le membre entier en mémoire. La taille
+    annoncée par l'archive (`file_size`) permet un refus immédiat, mais elle peut mentir : le
+    comptage reste la vraie garde (audit d'architecture du 2026-12-29, SEC-5).
     """
     if data[:4] != ZIP_MAGIC:
         return data
@@ -52,4 +61,31 @@ def extract_xml(data: bytes, filename_hint: str, label: str) -> bytes:
             )
         cible = membres[0]
 
-    return assert_within_limit(archive.read(cible), label)
+    return _read_member(archive, cible, label)
+
+
+def _too_large(label: str) -> ValueError:
+    return ValueError(
+        _("{label} dépasse la taille maximale autorisée ({max_upload_mb} Mo, voir server.max_upload_mb).", label=label, max_upload_mb=settings.server.max_upload_mb)
+    )
+
+
+def _read_member(archive: zipfile.ZipFile, member: zipfile.ZipInfo, label: str) -> bytes:
+    """Lit `member` par morceaux et s'arrête dès que les octets décompressés dépassent la limite.
+
+    Même message que `assert_within_limit` (upload_limits.py), le contrôle de confort des fichiers
+    déposés : pour l'utilisateur, un XML trop gros reste un fichier trop gros, zippé ou non."""
+    limit = settings.server.max_upload_mb * _MB
+    if member.file_size > limit:
+        raise _too_large(label)
+    buffer = bytearray()
+    try:
+        with archive.open(member) as stream:
+            while chunk := stream.read(_READ_CHUNK_BYTES):
+                buffer += chunk
+                if len(buffer) > limit:
+                    raise _too_large(label)
+    except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
+        # Taille annoncée fausse (CRC ou longueur incohérents) ou flux tronqué.
+        raise ValueError(_("{label} : le fichier .zip est illisible.", label=label)) from exc
+    return bytes(buffer)

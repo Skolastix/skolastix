@@ -19,12 +19,12 @@ from pathlib import Path
 import pytest
 import yaml
 from sqlalchemy import ForeignKey, Integer, String, create_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from backend.app.core.models.base import CRUDMixin, constrains, exposed
 from backend.app.core.modules import ModelExtension, ModuleError, ordered_names, resolve_order
 from backend.app.core.modules.manifest import read_manifest
 from backend.app.core.modules.ui import assemble, clean_for_output
-from backend.app.core.models.base import CRUDMixin, constrains, exposed
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "module_fixtures"
@@ -237,7 +237,7 @@ BASE_TREE = [{"path": "$", "insert": [
             {"id": "teachers_form", "component": "GenericForm", "resourceKey": "teachers",
              "formConfig": {"fields": [
                  "code",
-                 {"id": "group_contact", "type": "group", "string": "Contact", "children": [{"key": "email"}, "phone"]},
+                 {"id": "group_contact", "type": "group", "label": "Contact", "children": [{"key": "email"}, "phone"]},
              ]}},
             {"id": "rooms_form", "component": "GenericForm", "resourceKey": "rooms"},
         ]},
@@ -426,9 +426,9 @@ class TestDefaultInstance:
         """Sans module supplémentaire, rien ne change : seules les extensions des modules chargés
         par l'instance s'appliquent (jamais celles des modules de test)."""
         import backend.app.core.models  # noqa: F401
+        from backend.app.core.models.base import Base
         from backend.app.core.modules import loaded_modules
         from backend.app.core.modules.extension import APPLIED
-        from backend.app.core.models.base import Base
 
         mapped = {mapper.class_ for mapper in Base.registry.mappers}
         loaded = {m.name for m in loaded_modules()}
@@ -616,8 +616,8 @@ class TestSystemSettingDeclarations:
 
     def test_order_follows_declared_places_across_modules(self):
         import backend.app.core.models  # noqa: F401
-        from backend.app.core.modules import loaded_modules
         from backend.app.core.models.system_setting import declared_settings
+        from backend.app.core.modules import loaded_modules
 
         all_keys = [d.key for d in declared_settings()]
         loaded = {m.name for m in loaded_modules()}
@@ -634,7 +634,8 @@ class TestSystemSettingDeclarations:
             assert all_keys[-len(llm_keys):] == llm_keys
         if {"base_school_french", "timetable_preparation"} <= loaded:
             # Même ordre que l'ancienne énumération fermée du socle, plus les deux paramètres de la
-            # demi-pension (timetable_base), placés après ceux de la grille horaire.
+            # demi-pension (timetable_base), placés après ceux de la grille horaire, et l'effectif
+            # par défaut d'un groupe de spécialité (timetable_preparation), après la mutualisation.
             assert keys == [
                 "STANDARD_TIMESLOT_DURATION", "FIRST_DAY_OF_THE_WEEK",
                 "HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT", "HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT",
@@ -642,7 +643,8 @@ class TestSystemSettingDeclarations:
                 "DIVISION_PART_NAME_HAS_DIV_CODE", "DIVISION_PART_NAME_HAS_SUBJECT_CODE",
                 "DIVISION_PART_NAME_SEPARATOR", "DIVISION_PART_NAME_NUMBER_FORMAT", "GROUP_NAME_HAS_DIV_CODE",
                 "GROUP_NAME_HAS_SUBJECT_CODE", "GROUP_NAME_SEPARATOR", "GROUP_NAME_NUMBER_FORMAT",
-                "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT", "SCHOOL_YEAR", "SIECLE_GROUP_EXPORT_SEQ",
+                "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT", "SPECIALTY_GROUP_DEFAULT_MAX_STUDENTS", "SCHOOL_YEAR",
+                "SIECLE_GROUP_EXPORT_SEQ",
             ]
         assert "SCHOOL_YEAR" in keys  # base_school
         if "timetable_base" in loaded:
@@ -650,6 +652,7 @@ class TestSystemSettingDeclarations:
 
     def test_undeclared_key_is_refused(self):
         from sqlalchemy.orm import sessionmaker
+
         from backend.app.core.models.base import Base
         from backend.app.core.models.system_setting import SystemSetting
         from backend.tests.db_test_utils import make_test_engine
@@ -688,19 +691,29 @@ class TestReviewRegressions:
 
     def test_rebuild_sqlite_table_keeps_foreign_keys_of_other_tables(self, tmp_path):
         from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, create_engine, inspect, text
+
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
         from backend.app.core.modules.schema import rebuild_sqlite_table
 
         engine = create_engine(f"sqlite:///{tmp_path / 'fk.db'}")
         metadata = MetaData()
         parent = Table("parent", metadata, Column("id", Integer, primary_key=True), Column("name", String(10)))
-        Table("child", metadata, Column("id", Integer, primary_key=True), Column("parent_id", ForeignKey("parent.id")))
+        Table("child", metadata, Column("id", Integer, primary_key=True), Column("parent_id", ForeignKey("parent.id", ondelete="CASCADE")))
         metadata.create_all(engine)
         with engine.begin() as c:
             c.execute(text("INSERT INTO parent (id, name) VALUES (1, 'p')"))
+            c.execute(text("INSERT INTO child (id, parent_id) VALUES (1, 1)"))
+        # Clés étrangères appliquées (audit BACK-7) : recréer la table effacerait les enfants par
+        # leur ON DELETE CASCADE — refusé, plutôt qu'une perte silencieuse.
+        with engine.begin() as c, pytest.raises(RuntimeError, match="sqlite_foreign_keys_suspended"):
+            rebuild_sqlite_table(c, parent)
+        with sqlite_foreign_keys_suspended(engine) as c, c.begin():
             rebuild_sqlite_table(c, parent)
         with engine.connect() as c:
             assert [fk["referred_table"] for fk in inspect(c).get_foreign_keys("child")] == ["parent"]
             assert c.execute(text("SELECT name FROM parent")).scalar() == "p"
+            assert c.execute(text("SELECT parent_id FROM child")).scalar() == 1
+            assert c.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1  # rétablies en rendant la connexion
 
 
 class TestEnsureConfigFormats:

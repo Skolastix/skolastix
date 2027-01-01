@@ -1,23 +1,17 @@
 import logging
 import threading
 import time
+from typing import Optional
 
-from backend.app.core import db_registry
-from backend.app.core.database import DEFAULT_DB_NAME
-from backend.app.core.exclusive_mode import exit_exclusive_mode_and_rotate_token, clear_exclusive_mode
+from backend.app.core.exclusive_mode import clear_exclusive_mode, exit_exclusive_mode_and_rotate_token
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
 
 logger = logging.getLogger(__name__)
 
-# Nom du moteur de résolution actif, toutes bases confondues — lu depuis solver_config.engine
-# (instance.yaml, voir config.py) plutôt que codé en dur ici (ancien état, corrigé) : ce fichier
-# reste 100% générique, il ne connaît ni domaine ni moteur (voir plan_migration_multi_solver.md
-# §0, principe d'injection de dépendance). Chacun des 3 fichiers d'entrée (course_placement_
-# solver.py, classroom_assignment_solver.py, optimize_pipeline_solver.py) lit cette constante et
-# la résout dans SON PROPRE registre via resolve_engine(). Capturée une fois au chargement du
-# module, même moment que `solver_config` lui-même — ni l'un ni l'autre ne change en cours de process.
-SOLVER_ENGINE = solver_config.engine
+# Le moteur de résolution actif (`solver_config.engine`) n'est plus lu ici : chaque point d'entrée
+# le résout dans le registre unique des moteurs (engine_protocol.resolve_engine, audit
+# d'architecture MOD-3). Ce fichier reste 100 % générique : il ne connaît ni domaine ni moteur.
 
 # Mode d'exécution ("server"/"client") pour les actions portables en WASM (plan_migration_multi_
 # solver.md §5.1) — lu depuis solver_config.execution_mode. Consommé par GET /api/solver/mode
@@ -53,6 +47,16 @@ def assert_consistent_solver_configuration() -> None:
             f'"solverforge", ou execution_mode à "server", dans la section timetable_solver '
             f'd\'instance.yaml (anciens noms : SOLVER_ENGINE, SOLVER_EXECUTION_MODE).'
         )
+    # Puis le moteur choisi inscrit pour chaque domaine, et installé (Timefold : paquet `timefold`) —
+    # vérifié sans rien charger (audit d'architecture, MOD-3).
+    from backend.app.modules.timetable_solver.models.engine_protocol import (
+        EngineUnavailableError,
+        assert_engine_available,
+    )
+    try:
+        assert_engine_available(solver_config.engine)
+    except EngineUnavailableError as error:
+        raise SolverConfigurationError(str(error)) from error
     # Instance de démonstration ouverte à tous (specs/architecture.md §27.I) : le calcul tourne dans
     # le navigateur du visiteur. En mode serveur, chaque visiteur occuperait le processeur de la
     # machine pendant toute la durée du calcul, et quelques-uns suffiraient à la saturer.
@@ -138,7 +142,7 @@ class SolverState:
         return cls._states[slug]
 
     @classmethod
-    def enqueue(cls, slug: str, kind: str = None, pipeline_total_steps: int = 1):
+    def enqueue(cls, slug: str, kind: Optional[str] = None, pipeline_total_steps: int = 1):
         """
         Place `slug` en file d'attente — appelé par l'exécuteur dès qu'il apprend une demande
         (`wake`, ou reprise au démarrage). Idempotent : `_queue_order` n'accumule jamais deux fois
@@ -190,8 +194,8 @@ class SolverState:
             return position, len(cls._queue_order)
 
     @classmethod
-    def set_solving(cls, slug: str, solver, time_limit_seconds=None, kind: str = None, pipeline_step: int = 1,
-                    pipeline_total_steps: int = None, stop_rule: dict = None):
+    def set_solving(cls, slug: str, solver, time_limit_seconds=None, kind: Optional[str] = None, pipeline_step: int = 1,
+                    pipeline_total_steps: Optional[int] = None, stop_rule: Optional[dict] = None):
         """
         `solver` : le handle annulable remonté par `on_started` depuis `SolverEngine.run_solve`
         (voir engine_protocol.py) — pour Timefold, l'objet solveur natif lui-même (expose déjà
@@ -236,7 +240,7 @@ class SolverState:
         if stop_already_requested and solver is not None:
             try:
                 solver.terminate_early()
-            except Exception:
+            except Exception:  # noqa: BLE001 — arrêt au mieux : le calcul a pu finir entre-temps
                 pass
 
     @classmethod
@@ -356,7 +360,7 @@ class SolverState:
             if state.active_solver:
                 try:
                     state.active_solver.terminate_early()
-                except Exception:
+                except Exception:  # noqa: BLE001 — arrêt au mieux : le calcul a pu finir entre-temps
                     pass
 
     @classmethod
@@ -540,7 +544,7 @@ def _run_job_phases(db, db_session, school_id, slug, kind, phases, state=None):
         state.mark_failed(slug)
         try:
             clear_exclusive_mode(db, outcome="failed")
-        except Exception:
+        except Exception:  # noqa: BLE001 — nettoyage après échec : l'erreur d'origine est re-levée juste après
             db.rollback()
         raise e
     finally:

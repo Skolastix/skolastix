@@ -9,7 +9,7 @@
  * - Ctrl+C copie les lignes sélectionnées en texte séparé par des tabulations.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 const whoami = vi.fn();
@@ -17,20 +17,21 @@ const downloadExport = vi.fn();
 const fetchImportWizard = vi.fn();
 
 vi.mock('../services/api', async (importOriginal) => {
-  const original: any = await importOriginal();
+  const original = await importOriginal<typeof import('../services/api')>();
   return {
     ...original,
     fetchWhoAmICached: () => whoami(),
     fetchGenericActions: async () => [],
     fetchAllGenericItems: async () => ({ items: [], total: 0 }),
-    downloadExport: (...args: any[]) => downloadExport(...args),
-    fetchImportWizard: (...args: any[]) => fetchImportWizard(...args),
+    downloadExport: (...args: unknown[]) => downloadExport(...args),
+    fetchImportWizard: (...args: unknown[]) => fetchImportWizard(...args),
   };
 });
 
 import GenericList from './GenericList.vue';
+import type { FieldDef } from '../types/ui';
 
-const FIELDS = [
+const FIELDS: FieldDef[] = [
   { key: 'last_name', label: 'Nom', type: 'text' },
   { key: 'first_name', label: 'Prénom', type: 'text' },
 ];
@@ -48,7 +49,7 @@ async function mountList(capabilities: { export: boolean; import: boolean }, tit
   setActivePinia(createPinia());
   whoami.mockResolvedValue({ id: 7, capabilities });
   const wrapper = mount(GenericList, {
-    props: { title, columns: COLUMNS, fields: FIELDS as any, items: ITEMS },
+    props: { title, columns: COLUMNS, fields: FIELDS, items: ITEMS },
     attachTo: document.body,
     global: { stubs: { GenericWizard: true, DataExportDialog: true, BaseModal: { template: '<div><slot /></div>' } } },
   });
@@ -58,7 +59,7 @@ async function mountList(capabilities: { export: boolean; import: boolean }, tit
 
 // Ouvre le menu « Actions » et rend l'intitulé de la section export / import, ou undefined si le
 // menu ou la section est absent.
-async function dataSection(wrapper: any): Promise<string | undefined> {
+async function dataSection(wrapper: VueWrapper): Promise<string | undefined> {
   const menu = wrapper.find('.list-actions-menu');
   if (!menu.exists()) return undefined;
   await menu.find('button').trigger('click');
@@ -67,7 +68,7 @@ async function dataSection(wrapper: any): Promise<string | undefined> {
     .find((label) => /Importer|Exporter/.test(label));
 }
 
-async function openMenu(wrapper: any) {
+async function openMenu(wrapper: VueWrapper) {
   await wrapper.find('.list-actions-menu button').trigger('click');
 }
 
@@ -168,8 +169,7 @@ describe('lot 3 : choix des colonnes et Ctrl+V', () => {
     const wrapper = await mountList({ export: false, import: true });
     const rows = wrapper.findAll('tr.body-tr');
     rows[0].element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    const event = new Event('paste', { bubbles: true }) as any;
-    event.clipboardData = { getData: () => 'Martin\tLéa\r\nPetit\tJean' };
+    const event = Object.assign(new Event('paste', { bubbles: true }), { clipboardData: { getData: () => 'Martin\tLéa\r\nPetit\tJean' } });
     document.dispatchEvent(event);
     await flushPromises();
     expect(fetchImportWizard).toHaveBeenCalledWith('teachers');
@@ -181,8 +181,7 @@ describe('lot 3 : choix des colonnes et Ctrl+V', () => {
   it("Ctrl+V ne fait rien sans la capacité d'import", async () => {
     const wrapper = await mountList({ export: true, import: false });
     wrapper.findAll('tr.body-tr')[0].element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    const event = new Event('paste', { bubbles: true }) as any;
-    event.clipboardData = { getData: () => 'Martin\tLéa' };
+    const event = Object.assign(new Event('paste', { bubbles: true }), { clipboardData: { getData: () => 'Martin\tLéa' } });
     document.dispatchEvent(event);
     await flushPromises();
     expect(fetchImportWizard).not.toHaveBeenCalled();

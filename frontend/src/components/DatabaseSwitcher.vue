@@ -91,6 +91,8 @@ import BaseIcon from './BaseIcon.vue';
 import { $gettext } from '../i18n';
 import { confirmLeave } from '../composables/useUnsavedChanges';
 import { getSelectedDatabase, setSelectedDatabase } from '../services/dbSession';
+import { currentQueryClient } from '../composables/currentQueryClient';
+import { invalidateGenericActions } from '../services/genericActions';
 import {
   databaseDetail, databaseInitials, fetchMyDatabases, groupDatabases, matchesDatabase, schoolsLabel, schoolYearLabel,
   type DatabaseSummary,
@@ -141,11 +143,16 @@ function focusFirstEntry(event: KeyboardEvent) {
   panel?.querySelector<HTMLElement>('.database-switcher-entry')?.focus({ preventScroll: true });
 }
 
+const queryClient = currentQueryClient();
+
 async function switchTo(slug: string, close: (restoreFocus?: boolean) => void) {
   close(true);
   if (slug === currentSlug) return;
   if (!(await confirmLeave())) return;
   setSelectedDatabase(slug);
+  // Les actions des modèles dépendent de la base (modules activés) : relues après le changement, même
+  // si le rechargement de la page qui suit vide aujourd'hui tous les caches (services/genericActions.ts).
+  void invalidateGenericActions(queryClient);
   // Même écran (le chemin de l'adresse désigne l'entrée du menu), sans la fiche ouverte.
   window.location.href = window.location.pathname;
 }

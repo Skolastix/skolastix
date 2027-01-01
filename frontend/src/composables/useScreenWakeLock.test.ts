@@ -33,8 +33,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  delete (navigator as any).wakeLock;
-  delete (document as any).visibilityState;
+  Reflect.deleteProperty(navigator, 'wakeLock');
+  Reflect.deleteProperty(document, 'visibilityState');
 });
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -96,7 +96,7 @@ describe('useScreenWakeLock', () => {
   });
 
   it('est sans effet quand l\'API manque', async () => {
-    delete (navigator as any).wakeLock;
+    Reflect.deleteProperty(navigator, 'wakeLock');
     expect(isScreenWakeLockSupported()).toBe(false);
     const lock = useScreenWakeLock();
     await expect(lock.acquire()).resolves.toBeUndefined();

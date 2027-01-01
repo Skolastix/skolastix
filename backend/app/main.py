@@ -1,18 +1,21 @@
 import logging
 from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
+
 from backend.app.core.config import settings
-from backend.app.core.database import check_write_token, current_db_user
-from backend.app.core.log_context import attach_to_handlers, DbSlugContextMiddleware
-from backend.app.core.route_guard import assert_all_routes_scoped, system_scoped
-from backend.app.core.error_handlers import register_exception_handlers
-from backend.app.core.startup_checks import assert_safe_configuration
 from backend.app.core.csrf import OriginCheckMiddleware
-from backend.app.core.security_headers import SecurityHeadersMiddleware
-from backend.app.core.upload_limits import ContentLengthLimitMiddleware
+from backend.app.core.database import check_write_token, current_db_user
+from backend.app.core.error_handlers import register_exception_handlers
 from backend.app.core.instance_session import cookies_secure
+from backend.app.core.log_context import DbSlugContextMiddleware, attach_to_handlers
+from backend.app.core.route_guard import assert_all_routes_scoped, assert_unique_routes, system_scoped
+from backend.app.core.secret_key import instance_secret_key
+from backend.app.core.security_headers import SecurityHeadersMiddleware
+from backend.app.core.startup_checks import assert_safe_configuration
+from backend.app.core.upload_limits import ContentLengthLimitMiddleware
 
 # Logs applicatifs contextualisés par base (voir architecture.md, "Architecture de routage HTTP",
 # core/log_context.py::attach_to_handlers pour le détail du piège évité). Les logs d'accès uvicorn
@@ -59,6 +62,9 @@ async def lifespan(app: FastAPI):
     # elle répond en mode système avec toutes les données). Ici plutôt qu'au niveau module : les
     # include_router() ont déjà tous été exécutés à l'import, l'inventaire des routes est complet.
     assert_all_routes_scoped(app)
+    # Deux routes de même méthode et même chemin (deux modules sous le même préfixe) : FastAPI ne
+    # servirait que la première, sans rien dire. Refus au démarrage (audit MOD-4).
+    assert_unique_routes(app)
 
     # Même esprit que la ligne ci-dessus, appliqué à la configuration plutôt qu'aux routes : une
     # instance exposée avec la clé de signature de démonstration (ou sans https) ne doit pas
@@ -72,11 +78,20 @@ async def lifespan(app: FastAPI):
     # une base qui échoue reste indisponible, avec son motif, sans empêcher les autres de servir.
     from backend.app.core import db_registry
     from backend.app.core.modules.upgrade import DatabaseUnavailable, ensure_database_ready
+    ready: list[str] = []
     for slug in sorted(db_registry.known_slugs()):
         try:
             ensure_database_ready(slug)
+            ready.append(slug)
         except DatabaseUnavailable as unavailable:
             logging.getLogger(__name__).error(unavailable.message)
+
+    # Sessions révoquées dont la session aurait de toute façon expiré : retirées de la liste de
+    # chaque base prête, avec la règle de la déconnexion (core/session_revocation.py::purge_expired).
+    # Ici seulement, pas dans l'exécuteur à part : c'est le site qui lit et écrit cette liste.
+    # Plusieurs workers la passent chacun : sans danger, elle est idempotente.
+    from backend.app.core.session_revocation import purge_at_startup
+    purge_at_startup(ready)
 
     # Points d'entrée de démarrage des modules (hooks.py::on_startup), dans l'ordre des dépendances
     # — voir core/modules/, architecture.md § 28.
@@ -123,14 +138,15 @@ app.add_middleware(
     # pas. Listé par précaution pour le jour où l'IHM serait servie depuis une origine distincte de
     # l'API, une forme de déploiement que `allowed_origins` prévoit explicitement : le symptôme
     # serait alors un nom de fichier générique, sans aucune erreur visible.
-    expose_headers=["X-Write-Token", "X-Skolastix-Database", "Content-Disposition"],
+    # X-Skolastix-Build : identifiant de la compilation de l'interface servie (core/build_id.py).
+    expose_headers=["X-Write-Token", "X-Skolastix-Database", "X-Skolastix-Build", "Content-Disposition"],
 )
 
 # Session Starlette dédiée à Authlib (state/nonce OIDC, voir core/oidc.py) — un cookie distinct de
 # skolastix_session (notre propre session instance, voir core/instance_session.py) : celui-ci ne
 # sert qu'à sécuriser l'aller-retour vers le fournisseur d'identité, pas à authentifier l'usager.
 app.add_middleware(
-    SessionMiddleware, secret_key=settings.secret_key, same_site="lax",
+    SessionMiddleware, secret_key=instance_secret_key(), same_site="lax",
     # Même règle que nos propres cookies (voir instance_session.py::cookies_secure) : ce cookie
     # porte le `state`/`nonce` OIDC, dont l'interception permettrait de rejouer l'aller-retour
     # d'authentification.
@@ -140,6 +156,12 @@ app.add_middleware(
 # Plafond de taille des corps de requête (voir core/upload_limits.py) — avant tout le reste : un
 # corps hors gabarit doit être refusé sans être lu.
 app.add_middleware(ContentLengthLimitMiddleware)
+
+# Identifiant de la compilation de l'interface sur chaque réponse d'API (voir core/build_id.py) :
+# l'interface le compare au sien et propose de recharger après une mise à jour.
+from backend.app.core.build_id import BuildIdHeaderMiddleware
+
+app.add_middleware(BuildIdHeaderMiddleware)
 
 # En-têtes de sécurité sur chaque réponse (voir core/security_headers.py — portée limitée aux
 # réponses d'API, la CSP qui protège l'IHM se configure là où index.html est servi, §20.C).
@@ -158,6 +180,7 @@ app.add_middleware(DbSlugContextMiddleware)
 # Langue de la requête (voir core/i18n) : celle du navigateur avant la connexion, celle du compte
 # ensuite (posée par current_db_user).
 from backend.app.core.i18n import LanguageMiddleware
+
 app.add_middleware(LanguageMiddleware)
 
 # Un refus du moteur de droits doit être un 403 partout, y compris sur les chemins qu'aucun
@@ -180,12 +203,13 @@ def _health_payload():
 def read_health():
     return _health_payload()
 
-from backend.app.core.api.generic import router as generic_router
-from backend.app.core.api.ui_endpoints import router as ui_router
-from backend.app.core.api.instance_endpoints import router as instance_router
 from backend.app.core.api.auth_endpoints import router as auth_router
-from backend.app.core.api.report import router as report_router
+from backend.app.core.api.avatar_endpoints import router as avatar_router
+from backend.app.core.api.generic import router as generic_router
+from backend.app.core.api.instance_endpoints import router as instance_router
 from backend.app.core.api.push_endpoints import router as push_router
+from backend.app.core.api.report import router as report_router
+from backend.app.core.api.ui_endpoints import router as ui_router
 
 # current_db_user exige une session instance valide (Depends(require_instance_session)) ET résout/
 # crée le User de la base courante ; check_write_token exige l'en-tête X-Skolastix-Database (via
@@ -203,15 +227,27 @@ app.include_router(auth_router)
 # Notifications Web Push (architecture.md § 32.E) : routes du compte connecté (current_db_user posé
 # par le routeur lui-même), pas de jeton d'écriture — un abonnement n'est pas une donnée de la base.
 app.include_router(push_router)
+# Avatar d'un enregistrement (vignette de sa photo, architecture.md § 15.AR) : `current_db_user`
+# posé par la route elle-même, base lue dans l'adresse (une balise <img> n'envoie pas d'en-tête),
+# pas de jeton d'écriture — route allégée, lue une fois par photo et par navigateur.
+app.include_router(avatar_router)
+# Bail d'un calcul fait dans le navigateur marqué échu à la fermeture de la page (`sendBeacon`, sans
+# en-têtes personnalisés : la base est dans le corps) — voir core/api/exclusive_mode_endpoints.py.
+from backend.app.core.api.exclusive_mode_endpoints import router as exclusive_mode_router
+
+app.include_router(exclusive_mode_router)
 
 # Routes particulières des modules (routes.py, voir core/modules/) : mêmes dépendances que les
 # routes applicatives ci-dessus. Le garde-fou de portée (route_guard) s'applique aussi à elles.
 from backend.app.core.modules import include_module_routes
+
 include_module_routes(app, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 
 # IHM compilée servie par ce process, dans tous les déploiements compilés (voir core/spa.py et
 # server.frontend_dist) — montée EN DERNIER : toutes les routes d'API ci-dessus sont essayées avant
 # le repli SPA.
 from pathlib import Path
+
 from backend.app.core.spa import SpaStaticFiles
+
 app.mount("/", SpaStaticFiles(Path(settings.server.frontend_dist), settings.API_V1_STR), name="spa")

@@ -1,3 +1,7 @@
+# ruff: noqa: I001
+# Ordre des imports voulu, à ne pas trier : `Base` et les modèles du socle d'abord, puis les modules
+# à effets de bord (paramètres système, tables hors ORM, écouteurs), puis le chargement des modules
+# de l'instance (`load_modules`), qui s'appuie sur tout ce qui précède.
 from backend.app.core.models.base import Base
 from backend.app.core.models.user import User, UserIdentityProvider
 from backend.app.core.models.password_reset_token import PasswordResetToken
@@ -6,6 +10,13 @@ from backend.app.core.models.custom_filter import CustomFilter
 from backend.app.core.models.system_setting import SystemSetting
 from backend.app.core.models.export_template import ExportTemplate
 from backend.app.core.models.data_import_mapping import DataImportMapping
+
+# Modèles du socle, donnés par ce paquet (`from backend.app.core.models import User`).
+__all__ = [
+    "Base", "User", "UserIdentityProvider", "PasswordResetToken", "ResGroup", "IrModelAccess",
+    "CustomFilter", "SystemSetting", "ExportTemplate", "DataImportMapping",
+]
+
 # Paramètre système de l'import générique (plafond de lignes), déclaré avant la publication du schéma.
 import backend.app.core.data_exchange.settings  # noqa: E402,F401
 # Nom de la base (paramètre système) et résumé d'une base pour le sélecteur, que les modules complètent.
@@ -24,6 +35,11 @@ import backend.app.core.exclusive_mode  # noqa: E402,F401
 # mise à niveau des bases la créent.
 import backend.app.core.notifications  # noqa: E402,F401
 
+# Table revoked_sessions (sessions révoquées à la déconnexion, voir core/session_revocation.py) : PAS
+# un modèle ORM non plus, jamais exposée par l'API générique — importée tôt pour que create_all() et
+# la mise à niveau des bases la créent.
+import backend.app.core.session_revocation  # noqa: E402,F401
+
 # Table ir_modules (modules réellement présents dans une base, voir core/modules/state.py) : PAS un
 # modèle ORM, même raisonnement que ci-dessus — importée tôt pour que create_all() la crée.
 import backend.app.core.modules.state  # noqa: E402,F401
@@ -36,16 +52,21 @@ from backend.app.core.modules import load_modules  # noqa: E402
 load_modules()
 
 
-def __getattr__(name):
+def __getattr__(name: str) -> object:
     """
-    Compatibilité : une classe de modèle déplacée dans un module (voir architecture.md § 28) reste
-    importable depuis ce paquet — `from backend.app.core.models import RefWeightingCoefficient` —
-    pourvu que son module soit chargé par l'instance. Rien n'est importé d'avance : la recherche
-    se fait parmi les classes déjà enregistrées.
+    Ce paquet ne donne que les modèles **du socle** (importés ci-dessus). Un modèle métier s'importe
+    depuis son module (`from backend.app.modules.base_school.models.teacher import Teacher`) : le test
+    d'architecture (`test_architecture.py`) voit alors la dépendance et la compare aux manifestes
+    (audit MOD-4, architecture.md § 28.S). Demander ici un modèle métier lève une `ImportError` qui
+    donne le bon chemin — `ImportError` et non `AttributeError`, que `from … import …` remplacerait
+    par un message sans ce chemin.
     """
-    from backend.app.core.models.base import Base
-
     for mapper in Base.registry.mappers:
-        if mapper.class_.__name__ == name:
-            return mapper.class_
+        model = mapper.class_
+        if model.__name__ == name:
+            raise ImportError(
+                f"{name} est un modèle métier : l'importer depuis son module, "
+                f"« from {model.__module__} import {name} », et non depuis backend.app.core.models "
+                "(réservé aux modèles du socle)."
+            )
     raise AttributeError(f"module 'backend.app.core.models' has no attribute {name!r}")

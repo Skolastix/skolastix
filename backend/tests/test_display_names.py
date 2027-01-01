@@ -6,8 +6,9 @@ calculés des modèles où ce repli ne suffit pas.
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models import School, SystemSetting
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
+from backend.app.modules.base_school.models.school import School
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french")
@@ -56,8 +57,8 @@ class TestRepliGenerique:
         assert TeacherDiscipline._required_relation_keys() == ["teacher", "discipline"]
 
     def test_un_nom_repete_n_apparait_qu_une_fois(self):
-        from backend.app.modules.base_school.models.subject import Subject
         from backend.app.modules.base_school.models.ref_grade import RefGrade
+        from backend.app.modules.base_school.models.subject import Subject
         from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
         config = SpecialtyGroupConfig(subject=Subject(name="Latin"), ref_grade=RefGrade(name="Latin"))
         assert config.display_name == "Latin"

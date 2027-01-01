@@ -9,7 +9,7 @@ paragraphes répétait donc deux fois la même liste d'établissements. Les éta
 partagent un mode et une raison tiennent sur une ligne.
 
 HTML produit pour un champ `type: "html"` : toute valeur interpolée est échappée (`esc`), et la mise
-en forme passe par les classes partagées de GenericForm (`form-callout`, `form-callout-title`,
+en forme passe par les classes partagées du widget `html` de la fiche (HtmlField.vue : `form-callout`, `form-callout-title`,
 `is-warning` — architecture.md, « Encart ») et par `data-icon`, le nom d'une icône du jeu commun
 (frontend, icons.ts) que l'interface pose en tête de ligne : jamais un style ni un dessin écrits ici.
 """
@@ -21,13 +21,18 @@ from urllib.parse import quote
 from sqlalchemy.orm import Session
 
 from backend.app.modules.timetable_base.models.half_board import (
-    EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS, half_board_balance_enabled,
+    EVALUATION_MODE_DIVISION,
+    EVALUATION_MODE_STUDENTS,
+    half_board_balance_enabled,
 )
 from backend.app.modules.timetable_solver.models.half_board_collection import (
-    half_board_rules_triggered, resolve_half_board_mode_with_reason, students_without_regime_warning,
+    half_board_rules_triggered,
+    resolve_half_board_mode_with_reason,
+    students_without_regime_warning,
 )
 from backend.app.modules.timetable_solver.models.sites_collection import (
-    courses_without_site_ids, site_rules_triggered,
+    courses_without_site_ids,
+    site_rules_triggered,
 )
 
 

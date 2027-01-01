@@ -66,6 +66,17 @@
                 <span>{{ p.name }}</span>
               </label>
             </div>
+            <!-- Jours affichés (spec.md, « Filtres Cumulatifs » § 5) : une case par jour qui a des
+                 créneaux, au moins une cochée. -->
+            <div v-if="days.length > 1" class="gs-line gs-line-top">
+              <span class="gs-label" :id="`${panelId}-days`">{{ $gettext('Jours') }}</span>
+              <div class="gs-periods gs-days" role="group" :aria-labelledby="`${panelId}-days`">
+                <label v-for="d in days" :key="d.value" class="gs-check">
+                  <input type="checkbox" :checked="!hiddenDays.includes(d.value)" @change="onDayToggle(d.value, $event)" />
+                  <span>{{ d.label }}</span>
+                </label>
+              </div>
+            </div>
           </section>
 
           <section class="gs-section">
@@ -191,19 +202,22 @@ import { storeToRefs } from 'pinia';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import BaseToggle from '../../../components/BaseToggle.vue';
 import { useFloatingDropdown } from '../../../composables/useFloatingDropdown';
-import { useGridStore, GRID_PREFERENCE_DEFAULTS, type CourseColorMode, type GridLayoutMode, type UnplacedPanelMode } from '../../../stores/grid';
-import { useDataStore } from '../../../stores/data';
+import { useGridStore, GRID_PREFERENCE_DEFAULTS, type CourseColorMode, type GridLayoutMode, type UnplacedPanelMode } from '../stores/grid';
+import { useDataStore } from '../stores/data';
 import { $gettext } from '../../../i18n';
+import type { GridPeriod, NamedRecord } from '../types';
 
 const props = withDefaults(defineProps<{
   weekType?: 'W' | 'A' | 'B';
   periodTypeId?: number | null;
   periodIds?: number[];
   // Types de période et périodes déjà restreints à l'établissement choisi (GridFilterBar.vue).
-  periodTypes?: any[];
-  periods?: any[];
+  periodTypes?: NamedRecord[];
+  periods?: GridPeriod[];
   showAutoTargetToggle?: boolean;
   showPlacementAssistantToggle?: boolean;
+  // Jours de la grille (tous, masqués compris), dans l'ordre de la semaine de l'établissement.
+  days?: { value: number; label: string }[];
 }>(), {
   weekType: 'W',
   periodTypeId: null,
@@ -212,6 +226,7 @@ const props = withDefaults(defineProps<{
   periods: () => [],
   showAutoTargetToggle: true,
   showPlacementAssistantToggle: true,
+  days: () => [],
 });
 
 const emit = defineEmits<{
@@ -221,7 +236,7 @@ const emit = defineEmits<{
 }>();
 
 const gridStore = useGridStore();
-const { autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel, courseColorMode, showSiteOnCards, drawToCreate, resizeGestures } = storeToRefs(gridStore);
+const { autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel, courseColorMode, showSiteOnCards, drawToCreate, resizeGestures, hiddenDays } = storeToRefs(gridStore);
 const dataStore = useDataStore();
 const hasSeveralSites = computed(() => dataStore.sites.length >= 2);
 const colorChoices = computed<{ value: CourseColorMode; label: string }[]>(() => [
@@ -267,13 +282,13 @@ function toggleWeek(week: 'A' | 'B') {
 }
 
 // --- Période : type puis cases à cocher, au moins une période cochée.
-const periodsOfType = computed(() => props.periodTypeId ? props.periods.filter((p: any) => p.period_type_id === props.periodTypeId) : []);
+const periodsOfType = computed(() => props.periodTypeId ? props.periods.filter((p) => p.period_type_id === props.periodTypeId) : []);
 
 function onPeriodTypeSelect(event: Event) {
   const value = (event.target as HTMLSelectElement).value;
   const typeId = value ? Number(value) : null;
   emit('update:periodTypeId', typeId);
-  emit('update:periodIds', typeId ? props.periods.filter((p: any) => p.period_type_id === typeId).map((p: any) => p.id) : []);
+  emit('update:periodIds', typeId ? props.periods.filter((p) => p.period_type_id === typeId).map((p) => p.id) : []);
 }
 
 function onPeriodToggle(id: number, event: Event) {
@@ -287,6 +302,22 @@ function onPeriodToggle(id: number, event: Event) {
     return;
   }
   emit('update:periodIds', props.periodIds.filter(x => x !== id));
+}
+
+// --- Jours : une case par jour de la grille, au moins un jour affiché (décocher le dernier est sans
+// effet, comme pour les semaines et les périodes).
+function onDayToggle(day: number, event: Event) {
+  const input = event.target as HTMLInputElement;
+  if (input.checked) {
+    hiddenDays.value = hiddenDays.value.filter(d => d !== day);
+    return;
+  }
+  const shown = props.days.filter(d => !hiddenDays.value.includes(d.value));
+  if (shown.length <= 1) {
+    input.checked = true;
+    return;
+  }
+  hiddenDays.value = [...hiddenDays.value, day];
 }
 
 // --- Vignettes (dessins de 100 × 70) : l'effet de chaque choix, nom dessous, explication en
@@ -353,6 +384,7 @@ function onThumbsKeydown<T>(event: KeyboardEvent, choices: { value: T }[], curre
 const hasNonDefault = computed(() =>
   props.weekType !== 'W'
   || props.periodTypeId !== null
+  || props.days.some(d => hiddenDays.value.includes(d.value))
   || autoTarget.value !== GRID_PREFERENCE_DEFAULTS.autoTarget
   || layoutMode.value !== GRID_PREFERENCE_DEFAULTS.layoutMode
   || placementAssistantActive.value !== GRID_PREFERENCE_DEFAULTS.placementAssistantActive

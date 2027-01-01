@@ -3,13 +3,23 @@ Comptes et personnes (bloc provisoire ; base_school au lot 8) : l'objet-personne
 `User` (enseignant, personnel, élève, responsable) et les valeurs magiques correspondantes des
 domaines de droits (`user.teacher.id`…). Le socle ne connaît ni ces personnes ni ces valeurs.
 """
-from backend.app.core.access_control import register_magic_value
-from backend.app.core.modules import ModelExtension
-from backend.app.core.models.user import User
+from typing import TYPE_CHECKING
+
 from sqlalchemy.orm import relationship
 
+from backend.app.core.access_control import register_magic_value
+from backend.app.core.models.user import User
+from backend.app.core.modules import ModelExtension
 
-class UserPersons(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _UserExtension = User
+else:
+    _UserExtension = ModelExtension
+
+
+class UserPersons(_UserExtension):
     __extends__ = User
 
     # Réciproques de HasUserAccount.user (voir plus bas) — accès direct "quel Teacher/Student/...

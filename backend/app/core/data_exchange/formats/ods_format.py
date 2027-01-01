@@ -56,12 +56,13 @@ def _text_of(node) -> str:
 def read(content: bytes, sheet: Optional[str] = None) -> Table:
     from odf.namespaces import TABLENS
     from odf.opendocument import load
-    from odf.table import Table as OdfTable, TableCell, TableRow, CoveredTableCell
+    from odf.table import CoveredTableCell, TableCell, TableRow
+    from odf.table import Table as OdfTable
 
     check_archive(content)
     try:
         document = load(io.BytesIO(content))
-    except Exception as error:  # odfpy lève des erreurs de natures diverses sur un fichier abîmé
+    except Exception as error:  # noqa: BLE001 — odfpy lève des erreurs de natures diverses sur un fichier abîmé
         raise DataExchangeFormatError(_("Classeur LibreOffice illisible : {error}", error=error))
     tables = document.spreadsheet.getElementsByType(OdfTable)
     if not tables:
@@ -103,7 +104,8 @@ def read(content: bytes, sheet: Optional[str] = None) -> Table:
 def write(header: list[str], rows: list[list[Any]]) -> bytes:
     from odf.opendocument import OpenDocumentSpreadsheet
     from odf.style import Style, TextProperties
-    from odf.table import Table as OdfTable, TableCell, TableRow
+    from odf.table import Table as OdfTable
+    from odf.table import TableCell, TableRow
     from odf.text import P
 
     document = OpenDocumentSpreadsheet()

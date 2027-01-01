@@ -2,8 +2,8 @@ from sqlalchemy import String
 from sqlalchemy.orm import mapped_column
 
 from backend.app.core.i18n import _
-from backend.app.core.modules import ModelExtension
 from backend.app.core.models.base import constrains, exposed
+from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.material import Material
 
 

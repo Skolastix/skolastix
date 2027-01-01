@@ -9,18 +9,25 @@ correspondance ELEVE_ID -> élève.
 """
 import base64
 import pathlib
+
 import pytest
 from sqlalchemy.orm import sessionmaker
 
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Division, Mef, RefGrade, SystemSetting, Subject, Discipline, Student, Parent,
-    RefRegime, RefTitle, RefLegalGuardian, StudentParentLink,
-)
-from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
-from backend.app.modules.base_school.models.mef import MefDivision
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import Group
-from backend.app.modules.base_school.models.student import StudentSpecialtyChoice
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.parent import Parent
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.ref_legal_guardian import RefLegalGuardian
+from backend.app.modules.base_school.models.ref_regime import RefRegime
+from backend.app.modules.base_school.models.ref_title import RefTitle
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student, StudentParentLink, StudentSpecialtyChoice
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.modules.base_school_french.wizards.eleves_import import WizardElevesImport
 from backend.tests.db_test_utils import make_test_engine
 
@@ -325,8 +332,11 @@ class TestImportResponsables:
 class TestHomonymousCities:
     """Deux communes homonymes sans code postal, aux codes INSEE différents (les arrondissements de
     Paris, créés par l'import depuis le seul code INSEE de l'établissement d'origine), ne sont pas
-    des doublons ; le même code INSEE, si. Faisait échouer l'import des 500 élèves du jeu de
-    démonstration (architecture.md § 34.D)."""
+    des doublons. Faisait échouer l'import des 500 élèves du jeu de démonstration (architecture.md
+    § 34.D). Depuis l'unicité déclarative (audit GEN-6 point 2), la règle est celle de la base,
+    `uq_ref_cities_name_zip_code` : même nom et même code postal ; une ville sans code postal n'est
+    pas contrôlée (deux NULL sont distincts) — l'import cherche d'abord la commune par son code INSEE
+    (`_find_or_create_city_by_insee`), et ne crée donc pas de doublon."""
 
     def test_distinct_insee_codes_are_distinct_cities(self, db_session):
         from backend.app.modules.base_school.models.ref_city import RefCity
@@ -334,8 +344,8 @@ class TestHomonymousCities:
         RefCity.create(db_session, {"name": "PARIS", "insee_code": "75116"})
         assert db_session.query(RefCity).filter(RefCity.name == "PARIS").count() == 2
 
-    def test_same_insee_code_is_a_duplicate(self, db_session):
+    def test_same_name_and_zip_code_is_a_duplicate(self, db_session):
         from backend.app.modules.base_school.models.ref_city import RefCity
-        RefCity.create(db_session, {"name": "PARIS", "insee_code": "75101"})
-        with pytest.raises(ValueError, match="existe déjà"):
-            RefCity.create(db_session, {"name": "PARIS", "insee_code": "75101"})
+        RefCity.create(db_session, {"name": "PARIS", "zip_code": "75001", "insee_code": "75101"})
+        with pytest.raises(ValueError, match="Une ville du même nom avec le même code postal existe déjà."):
+            RefCity.create(db_session, {"name": "PARIS", "zip_code": "75001", "insee_code": "75101"})

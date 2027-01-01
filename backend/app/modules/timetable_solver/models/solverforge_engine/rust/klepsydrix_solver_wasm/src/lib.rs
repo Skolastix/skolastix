@@ -136,6 +136,31 @@ pub fn course_placement_heatmap(json: &str, course_id: usize, overrides_json: &s
         .map_err(|error| JsValue::from_str(&format!("échec de sérialisation de la heatmap : {error}")))
 }
 
+/// Score détaillé de l'emploi du temps (mode client, audit d'architecture BACK-1 ; architecture.md
+/// § 26.I) — relais direct vers `klepsydrix_solver_core::course_placement::score::score_detail`, LA
+/// MÊME fonction que le binding PyO3 serveur (`klepsydrix_solver_py::score_course_placement`, route
+/// `GET /api/solver/score`) : le score affiché est identique par construction. `json` et
+/// `overrides_json` : exactement ceux de `course_placement_heatmap` ci-dessus (le `Schedule` mis en
+/// cache par le Worker, et les déplacements confirmés depuis), appliqués par la même fonction
+/// (`heatmap::apply_overrides`). Renvoie le JSON de `ScoreDetail` : total, puis détail de chaque
+/// règle (`name`, `hard`, `medium`, `soft`, `count`), déclenchée ou non, triée par nom — le tri du
+/// plus grave au moins grave et le résumé sont faits par l'appelant (`localScore.ts`).
+#[wasm_bindgen]
+pub fn course_placement_score(json: &str, overrides_json: &str) -> Result<String, JsValue> {
+    install_panic_hook();
+    use klepsydrix_solver_core::course_placement::{heatmap::{apply_overrides, CourseOverride}, score::score_detail, Schedule};
+
+    let schedule: Schedule = serde_json::from_str(json)
+        .map_err(|error| JsValue::from_str(&format!("JSON d'entrée invalide : {error}")))?;
+    let overrides: Vec<CourseOverride> = serde_json::from_str(overrides_json)
+        .map_err(|error| JsValue::from_str(&format!("overrides JSON invalide : {error}")))?;
+
+    let detail = score_detail(&apply_overrides(&schedule, &overrides));
+
+    serde_json::to_string(&detail)
+        .map_err(|error| JsValue::from_str(&format!("échec de sérialisation du score : {error}")))
+}
+
 /// Voir `course_placement_schedule_from_raw` ci-dessus pour le rôle exact (même principe, domaine
 /// CLASSROOM_ASSIGNMENT).
 #[wasm_bindgen]
@@ -193,6 +218,14 @@ pub fn classroom_assignment_progress_metrics(json: &str) -> Result<String, JsVal
         .map_err(|error| JsValue::from_str(&format!("JSON d'entrée invalide : {error}")))?;
     serde_json::to_string(&progress_metrics(&schedule))
         .map_err(|error| JsValue::from_str(&format!("échec de sérialisation des chiffres : {error}")))
+}
+
+/// Version des règles du moteur (`klepsydrix_solver_core::RULES_VERSION`), envoyée au serveur à la
+/// prise du verrou et avec le résultat : un onglet resté sur un ancien moteur est refusé avant de
+/// calculer (audit d'architecture SEP-1 point 2).
+#[wasm_bindgen]
+pub fn rules_version() -> String {
+    klepsydrix_solver_core::RULES_VERSION.to_string()
 }
 
 #[wasm_bindgen]

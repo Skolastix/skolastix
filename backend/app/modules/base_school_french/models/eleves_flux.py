@@ -9,12 +9,14 @@ wizard_eleves_import.py. Chaque fichier est parsé indépendamment : ce sont deu
 distincts (`Exploitation > Exports standard`), pas deux sections d'un même document.
 """
 from dataclasses import dataclass, field
+from typing import Optional
+from xml.etree.ElementTree import ParseError
 
 from defusedxml import ElementTree as ET
 from defusedxml.common import DefusedXmlException
-from xml.etree.ElementTree import ParseError
 
-from backend.app.core.xml_text import text as _text, first_label as _first_label
+from backend.app.core.xml_text import first_label as _first_label
+from backend.app.core.xml_text import text as _text
 
 ELEVES_ROOT_TAG = "BEE_ELEVES"
 RESPONSABLES_ROOT_TAG = "BEE_RESPONSABLES"
@@ -36,13 +38,13 @@ class ElevesFluxError(ValueError):
 class ElevesFlux:
     """Contenu exploitable du fichier ÉlèvesAvecAdresses, sans résolution d'identifiant."""
 
-    uai: str = None
-    school_year: int = None
+    uai: Optional[str] = None
+    school_year: Optional[int] = None
     # Ni l'un ni l'autre n'est persisté (voir wizard_eleves_import.py) : affichés tels quels dans
     # l'écran d'analyse pour que l'utilisateur distingue deux exports faits à des dates
     # différentes — SIECLE ne les republie pas d'un export à l'autre.
-    date_export: str = None
-    horodatage: str = None
+    date_export: Optional[str] = None
+    horodatage: Optional[str] = None
     students: list = field(default_factory=list)
 
     def counts(self) -> dict:
@@ -53,10 +55,10 @@ class ElevesFlux:
 class ResponsablesFlux:
     """Contenu exploitable du fichier ResponsablesAvecAdresses, sans résolution d'identifiant."""
 
-    uai: str = None
-    school_year: int = None
-    date_export: str = None
-    horodatage: str = None
+    uai: Optional[str] = None
+    school_year: Optional[int] = None
+    date_export: Optional[str] = None
+    horodatage: Optional[str] = None
     # Indexés par identifiant SIECLE (PERSONNE_ID/ADRESSE_ID) : c'est ainsi que RESPONSABLE les
     # référence, une recherche O(1) évite de reparcourir la liste à chaque lien élève-responsable.
     persons: dict = field(default_factory=dict)
@@ -143,7 +145,7 @@ def parse_eleves(content: bytes) -> ElevesFlux:
             # FORMATS_JUSTIFICATION.md §2.7 — un élève rattaché à rien plutôt qu'un rejet.
         structures_par_eleve[eleve_id] = {"division_code": division_code, "group_codes": group_codes}
 
-    options_par_eleve = {}
+    options_par_eleve: dict[str, list[dict]] = {}
     for option in root.iter("OPTION"):
         eleve_id = (option.get("ELEVE_ID") or "").strip()
         if not eleve_id:

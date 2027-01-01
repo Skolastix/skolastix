@@ -4,16 +4,18 @@
 //
 // Aucun chiffre propre au menu : les tuiles sont celles des panneaux GenericDashboard du menu
 // (utils/tiles.ts::menuTiles), les états et nombres sortent des mêmes fonctions que le tableau de bord
-// (stepState, countMatching). Les ressources se chargent par le cache partagé avec les listes
-// (genericCacheKey/fetchAllGenericItems) et seulement tant qu'une rubrique guidée est visible ; comme
-// une liste, le menu suit donc toute invalidation de ce cache (resource:mutated, assistants).
+// (stepState). Les NOMBRES de lignes sont demandés au serveur (services/tileData.ts, audit SEP-5
+// temps 2 : plus de ressource entière téléchargée pour la compter), sous le préfixe de cache de leur
+// ressource, et seulement tant qu'une rubrique guidée est visible ; comme une liste, le menu suit donc
+// toute invalidation de ce cache (resource:mutated, assistants).
 import { computed, type Ref } from 'vue';
-import { useQueries } from '@tanstack/vue-query';
-import { fetchAllGenericItems } from '../services/api';
-import { genericCacheKey } from './useGenericCache';
+import { useQueries, useQueryClient } from '@tanstack/vue-query';
+import { countQueryOptions } from '../services/tileData';
+import { useResourceSchema } from '../services/resourceSchema';
+import type { DomainNode } from '../utils/domain';
 import {
-  countMatching, guidedPlan, menuTiles, screenBadge, stepState,
-  type CounterResult, type GuidedMenuNode, type GuidedPlan, type ScreenBadge, type StepState,
+  countKey, guidedPlan, menuTiles, screenBadge, stepState,
+  type CounterResult, type CountOf, type CountRequest, type GuidedMenuNode, type GuidedPlan, type ScreenBadge, type StepState,
 } from '../utils/tiles';
 
 export function useMenuGuidance(menu: Ref<GuidedMenuNode[]>, visibleRootIds: Ref<string[]>) {
@@ -22,36 +24,46 @@ export function useMenuGuidance(menu: Ref<GuidedMenuNode[]>, visibleRootIds: Ref
     return Object.fromEntries(menu.value.filter((root) => root.guided).map((root) => [root.id, guidedPlan(root, tiles)]));
   });
 
-  const resources = computed(() => [...new Set(visibleRootIds.value.flatMap((id) => plans.value[id]?.resources || []))]);
+  const queryClient = useQueryClient();
+  const resourceSchema = useResourceSchema();
 
-  const queries = useQueries({
-    queries: computed(() => resources.value.map((key) => ({
-      queryKey: genericCacheKey(key),
-      queryFn: () => fetchAllGenericItems(key),
-    }))),
+  // Comptages des rubriques visibles, sans doublon. Le schéma décide si le serveur sait compter : on
+  // attend qu'il soit chargé.
+  const requests = computed<CountRequest[]>(() => {
+    if (!resourceSchema.loaded.value) return [];
+    const byKey = new Map<string, CountRequest>();
+    for (const id of visibleRootIds.value) {
+      for (const request of plans.value[id]?.counts || []) byKey.set(countKey(request.resource, request.domain), request);
+    }
+    return [...byKey.values()];
   });
 
-  // Enregistrements des ressources chargées sans erreur ; une ressource absente d'ici (en cours de
-  // chargement, illisible) ne donne ni pastille ni compteur.
-  const records = computed<Record<string, any[]>>(() => {
-    const loaded: Record<string, any[]> = {};
-    resources.value.forEach((key, index) => {
+  const queries = useQueries({
+    queries: computed(() => requests.value.map((request) => countQueryOptions(queryClient, resourceSchema, request.resource, request.domain))),
+  });
+
+  // Nombres connus (chargés sans erreur) ; un nombre absent d'ici (en cours, illisible) ne donne ni
+  // pastille ni compteur.
+  const counts = computed<Record<string, number>>(() => {
+    const loaded: Record<string, number> = {};
+    requests.value.forEach((request, index) => {
       const query = queries.value[index];
-      if (query?.data && !query.isError) loaded[key] = query.data.items || [];
+      if (query && typeof query.data === 'number' && !query.isError) loaded[countKey(request.resource, request.domain)] = query.data;
     });
     return loaded;
   });
-
-  const isLoaded = (keys: (string | undefined)[]) => keys.every((key) => !!key && key in records.value);
+  const countOf: CountOf = (resource, domain) => counts.value[countKey(resource, domain)];
+  const isCounted = (resource: string | undefined, domains: Array<DomainNode | null | undefined>) => domains.every((domain) => countOf(resource, domain) !== undefined);
 
   const counterResults = computed<CounterResult[]>(() => {
     const seen = new Set<string>();
     const results: CounterResult[] = [];
     for (const id of visibleRootIds.value) {
       for (const tile of plans.value[id]?.counters || []) {
-        if (seen.has(tile.id) || !isLoaded([tile.resourceKey])) continue;
+        const count = countOf(tile.resourceKey, tile.domain);
+        if (seen.has(tile.id) || count === undefined) continue;
         seen.add(tile.id);
-        results.push({ tile, count: countMatching(records.value[tile.resourceKey as string], tile.domain) });
+        results.push({ tile, count });
       }
     }
     return results;
@@ -65,8 +77,8 @@ export function useMenuGuidance(menu: Ref<GuidedMenuNode[]>, visibleRootIds: Ref
       const plan = plans.value[id];
       for (const [groupId, step] of Object.entries(plan?.steps || {})) {
         const weighing = plan.counters.filter((tile) => tile.step === step.id && (tile.severity === 'blocking' || tile.severity === 'error'));
-        if (!isLoaded([step.resourceKey, ...weighing.map((tile) => tile.resourceKey)])) continue;
-        states[groupId] = stepState(step, records.value[step.resourceKey as string], counterResults.value);
+        if (!isCounted(step.resourceKey, [step.startedDomain]) || weighing.some((tile) => !isCounted(tile.resourceKey, [tile.domain]))) continue;
+        states[groupId] = stepState(step, countOf, counterResults.value);
       }
     }
     return states;

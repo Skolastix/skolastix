@@ -27,7 +27,7 @@
       >
         <BaseIcon class="group-toggle-arrow" :name="groupCtx.isNodeExpanded(node) ? 'chevron-down' : 'chevron-right'" />
         <span class="group-label-text">{{ node.label }}</span>
-        <span class="group-count">({{ node.directChildCount }})</span>
+        <span class="group-count">({{ node.count }})</span>
       </button>
     </td>
 
@@ -42,7 +42,7 @@
       :class="{ 'column-frozen': ctx.frozenLeftStyle(index + firstSummableVisibleIndex), 'column-frozen-last': ctx.isLastFrozenColumn(index + firstSummableVisibleIndex) }"
       :style="ctx.frozenLeftStyle(index + firstSummableVisibleIndex)"
     >
-      {{ groupCtx.isSummableColumn(col.key) ? groupCtx.formatSubtotal(col.key, node.subtotals[col.key] || 0) : '' }}
+      {{ col.key in node.subtotals ? groupCtx.formatSubtotal(col.key, node.subtotals[col.key] || 0) : '' }}
     </td>
     <td class="body-td actions-td"></td>
   </tr>
@@ -60,13 +60,27 @@
       </GenericListGroupHeaderRow>
     </template>
     <!-- Dernier niveau : lignes feuilles, même composant que le mode plat -->
-    <template v-else>
-      <GenericListRow v-for="row in node.rows" :key="row.id" :item="row">
+    <template v-else-if="node.rows">
+      <GenericListRow v-for="row in node.rows" :key="rowKey(row)" :item="row">
         <template v-for="slotName in forwardedSlotNames" #[slotName]="slotProps" :key="slotName">
           <slot :name="slotName" v-bind="slotProps" />
         </template>
       </GenericListRow>
+      <!-- Liste servie par le serveur : 80 lignes à la fois, comme Odoo. -->
+      <tr v-if="node.remaining" class="group-more-tr">
+        <td :colspan="totalColspan" class="body-td group-more-td" :style="{ paddingLeft: ((node.level + 1) * 20) + 'px' }">
+          <button type="button" class="group-more-btn" @click.stop="groupCtx.loadMore(node)">
+            {{ $gettext('Voir plus (%{count} autres lignes)', { count: node.remaining }) }}
+          </button>
+        </td>
+      </tr>
     </template>
+    <!-- Sous-groupes ou lignes en cours de chargement (liste servie par le serveur). -->
+    <tr v-if="node.loading" class="group-loading-tr">
+      <td :colspan="totalColspan" class="body-td group-loading-td" :style="{ paddingLeft: ((node.level + 1) * 20) + 'px' }">
+        {{ $gettext('Chargement en cours...') }}
+      </td>
+    </tr>
   </template>
 </template>
 
@@ -78,12 +92,19 @@ import BaseIcon from './BaseIcon.vue';
 // regroupement, GENERIC_LIST_GROUP_CONTEXT (isNodeExpanded/toggleNodeExpanded/isSummableColumn).
 import { computed, inject, useSlots } from 'vue';
 import GenericListRow from './GenericListRow.vue';
+import { $gettext } from '../i18n';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
 import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
+import type { ListGroupNode, ListRow } from '../composables/listData';
 
 defineOptions({ name: 'GenericListGroupHeaderRow' });
 
-const props = defineProps<{ node: any }>();
+defineProps<{ node: ListGroupNode }>();
+
+// Clé d'une ligne feuille : son identifiant (nombre, ou « new_… » d'un brouillon).
+function rowKey(row: ListRow): number | string | undefined {
+  return typeof row.id === 'number' || typeof row.id === 'string' ? row.id : undefined;
+}
 
 // Noms des slots à retransmettre tels quels lors de la récursion (voir template ci-dessous) —
 // capturés en string[] plutôt qu'itérés directement sur $slots dans le template : ce composant se
@@ -105,6 +126,9 @@ const firstSummableVisibleIndex = computed(() => {
 });
 
 const trailingColumns = computed(() => ctx.visibleColumns().slice(firstSummableVisibleIndex.value));
+
+// Toute la largeur de la table : case à cocher, colonne de l'arbre, colonnes, actions.
+const totalColspan = computed(() => ctx.visibleColumns().length + (ctx.isMultiSelectAllowed() ? 1 : 0) + (ctx.isTreeMode() ? 1 : 0) + 1);
 
 // Borne (en "cellules de ligne", case à cocher comprise si présente) de la zone à fusionner pour la
 // flèche/le libellé/le compteur — plancher à 1 colonne minimum (cas limite : la toute première
@@ -141,6 +165,16 @@ const mergeCells = computed(() => {
 </script>
 
 <style scoped>
+.group-loading-td { color: var(--color-text-muted); font-style: italic; }
+.group-more-btn {
+  border: none;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.group-more-btn:hover { text-decoration: underline; }
 /* Base .body-td/.actions-td/.column-frozen* reprise de GenericList.vue (voir ses commentaires
    "déplacée dans GenericListRow.vue / GenericListGroupHeaderRow.vue") — un style scoped Vue ne
    s'applique qu'aux éléments du template du composant qui le déclare ; ce composant rendant

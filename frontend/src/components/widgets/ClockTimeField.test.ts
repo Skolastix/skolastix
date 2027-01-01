@@ -19,7 +19,7 @@ function saisir(w: ReturnType<typeof monter>, value: string) {
   return input.setValue(value).then(() => input.trigger('change'));
 }
 
-function monter(props: any = {}) {
+function monter(props: Partial<InstanceType<typeof ClockTimeField>['$props']> = {}) {
   return mount(ClockTimeField, {
     props: { modelValue: 480, widgetParams: PARAMS, parentRecord: ROW, ...props },
   });

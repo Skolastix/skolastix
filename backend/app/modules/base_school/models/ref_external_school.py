@@ -1,8 +1,13 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import Integer, String, ForeignKey
-from backend.app.core.models.base import Base, mark_as_copy
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.ref_city import RefCity
 
 
 class RefExternalSchool(Base):
@@ -15,7 +20,7 @@ class RefExternalSchool(Base):
 
     __tablename__ = "ref_external_schools"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False, unique=True, info={"copy": mark_as_copy, "label": N_("Autre établissement")})
     long_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True, info={"label": N_("Dénomination complémentaire")})
     sigle: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, info={"label": N_("Sigle")})

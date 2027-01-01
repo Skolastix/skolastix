@@ -12,6 +12,7 @@ requête ici, et n'apparaît dans aucun journal.
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import time
 from dataclasses import dataclass
@@ -21,6 +22,9 @@ from urllib.parse import urlparse
 import httpx
 
 from backend.app.core.i18n import _
+from backend.app.core.outbound import AsyncGuardedTransport, BlockedDestination, host_allowed, url_host
+
+logger = logging.getLogger(__name__)
 
 # Délais : la réponse d'un grand modèle peut prendre plus d'une minute avec des outils.
 REQUEST_TIMEOUT_SECONDS = 120.0
@@ -55,7 +59,11 @@ class LlmConfig:
 def read_config(db) -> LlmConfig:
     from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.llm_base.models.settings import (
-        DEFAULT_DAILY_TOKEN_QUOTA, LLM_API_KEY, LLM_DAILY_TOKEN_QUOTA, LLM_ENDPOINT, LLM_MODEL,
+        DEFAULT_DAILY_TOKEN_QUOTA,
+        LLM_API_KEY,
+        LLM_DAILY_TOKEN_QUOTA,
+        LLM_ENDPOINT,
+        LLM_MODEL,
     )
 
     def value(key: str) -> str:
@@ -77,6 +85,28 @@ class ProviderError(Exception):
         self.provider_status = provider_status
 
 
+def endpoint_allowed(endpoint: str) -> bool:
+    """L'hôte de cette adresse figure-t-il dans `llm_base.allowed_hosts` (config.py) ?"""
+    from backend.app.modules.llm_base.config import llm_instance_config
+
+    host = url_host(endpoint)
+    return host is not None and host_allowed(host, llm_instance_config().allowed_hosts)
+
+
+def allowed_hosts_label() -> str:
+    from backend.app.modules.llm_base.config import llm_instance_config
+
+    return ", ".join(llm_instance_config().allowed_hosts) or "—"
+
+
+def _assert_endpoint_allowed(config: LlmConfig) -> None:
+    """Revérifié à chaque appel : une adresse enregistrée avant la liste blanche, ou retirée de
+    celle-ci depuis, n'est plus contactée."""
+    if not endpoint_allowed(config.endpoint):
+        logger.warning("Assistant : fournisseur hors de llm_base.allowed_hosts refusé (%s)", url_host(config.endpoint))
+        raise ProviderError(502, _("Ce fournisseur n'est pas autorisé sur cette instance : choisissez-en un autre dans les paramètres système de l'assistant."))
+
+
 # Un client par boucle d'événements (une seule en production, celle d'uvicorn) : un client httpx ne
 # peut pas servir dans une autre boucle que celle où il a ouvert ses connexions.
 _client: Optional[httpx.AsyncClient] = None
@@ -95,7 +125,12 @@ def _get_client() -> httpx.AsyncClient:
     global _client, _client_loop
     loop = asyncio.get_running_loop()
     if _client is None or _client_loop is not loop:
-        _client = httpx.AsyncClient(transport=_transport, timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS, connect=10.0))
+        # Transport gardé : connexion seulement vers une adresse publique, vérifiée après résolution
+        # DNS (core/outbound.py), sauf décision contraire du super-administrateur.
+        from backend.app.modules.llm_base.config import llm_instance_config
+
+        transport = _transport or AsyncGuardedTransport(allow_private=llm_instance_config().allow_private_addresses)
+        _client = httpx.AsyncClient(transport=transport, timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS, connect=10.0))
         _client_loop = loop
     return _client
 
@@ -155,7 +190,7 @@ def provider_reason(response: httpx.Response, config: LlmConfig) -> Optional[str
     return reason or None
 
 
-def _error_for_status(status: int, reason: Optional[str] = None) -> ProviderError:
+def _error_for_status(status: int) -> ProviderError:
     if status in (401, 403):
         error = ProviderError(502, _("Le fournisseur refuse la clé d'accès : vérifiez le paramètre système de la clé."), status)
     elif status == 404:
@@ -164,13 +199,12 @@ def _error_for_status(status: int, reason: Optional[str] = None) -> ProviderErro
         error = ProviderError(429, _("Le quota du fournisseur est atteint. Réessayez dans quelques minutes."), status)
     else:
         error = ProviderError(502, _("Le fournisseur a répondu par une erreur ({status}). Réessayez plus tard.", status=status), status)
-    if reason:
-        error.message = _("{message} Réponse du fournisseur : « {reason} »", message=error.message, reason=reason)
     return error
 
 
 async def chat_completion(config: LlmConfig, messages: list[dict], tools: Optional[list[dict]] = None) -> dict:
     """Une requête de complétion ; renvoie la réponse du fournisseur (format OpenAI)."""
+    _assert_endpoint_allowed(config)
     body: dict[str, Any] = {"model": config.model, "messages": messages}
     if tools:
         body["tools"] = tools
@@ -185,10 +219,18 @@ async def chat_completion(config: LlmConfig, messages: list[dict], tools: Option
             response = await _get_client().post(f"{config.endpoint}/chat/completions", json=body, headers=_headers(config))
     except httpx.TimeoutException:
         raise ProviderError(504, _("Le fournisseur n'a pas répondu à temps. Réessayez, ou posez une question plus simple."))
+    except BlockedDestination as error:
+        logger.warning("Assistant : connexion refusée vers %s (%s)", url_host(config.endpoint), error)
+        raise ProviderError(502, _("L'adresse du fournisseur mène à un réseau interne : connexion refusée."))
     except httpx.HTTPError:
         raise ProviderError(502, _("Le fournisseur est injoignable : vérifiez l'adresse dans les paramètres système de l'assistant."))
     if response.status_code >= 400:
-        raise _error_for_status(response.status_code, provider_reason(response, config))
+        # La raison donnée par le fournisseur part au journal, jamais dans le message affiché : il
+        # reprenait le texte de la réponse, ce qui faisait de l'assistant une sonde du réseau
+        # (SEC-4). Le journal, lui, la garde pour qui administre l'instance.
+        logger.warning("Assistant : le fournisseur %s a répondu %s : %s", url_host(config.endpoint),
+                       response.status_code, provider_reason(response, config) or "(sans motif lisible)")
+        raise _error_for_status(response.status_code)
     try:
         data = response.json()
         data["choices"][0]["message"]
@@ -209,6 +251,8 @@ async def context_window(config: LlmConfig) -> int:
     publie (mise en cache une heure), sinon une valeur prudente. Sert au budget de taille des
     résultats d'outils (spec §6.D).
     """
+    if not endpoint_allowed(config.endpoint):
+        return DEFAULT_CONTEXT_WINDOW
     key = (config.endpoint, config.model)
     cached = _context_cache.get(key)
     now = time.monotonic()

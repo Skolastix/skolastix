@@ -46,6 +46,7 @@ import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
 import { apiFetch } from '../services/api';
+import { nextFromLocation } from '../utils/safeNext';
 
 // Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
 setPageScreen($gettext('Changer mon mot de passe'));
@@ -71,15 +72,11 @@ async function submit() {
     // cette route est la SEULE de /api/auth/* qui exige une session applicative déjà ouverte (voir
     // auth_endpoints.py::password_change, Depends(current_db_user)) — elle a donc besoin de
     // l'en-tête X-Skolastix-Database qu'apiFetch attache automatiquement depuis le cookie de base.
-    const response = await apiFetch('/api/auth/password/change', {
+    await apiFetch('/api/auth/password/change', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ current_password: currentPassword.value, new_password: newPassword.value }),
     });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Impossible de changer le mot de passe.'));
-    }
     submitted.value = true;
   } catch (e) {
     error.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
@@ -91,7 +88,8 @@ async function submit() {
 onMounted(() => {
   const params = new URLSearchParams(window.location.search);
   forced.value = params.get('forced') === '1';
-  next.value = params.get('next') || '/';
+  // Contrôlée : `next` finit dans un lien (`javascript:` y exécuterait du code), voir utils/safeNext.ts.
+  next.value = nextFromLocation('/');
 });
 </script>
 

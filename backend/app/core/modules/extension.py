@@ -34,6 +34,36 @@ Règles imposées, contrôlées à la déclaration (une violation empêche le d�
    `info={"before": "<champ>"}` pour le premier champ d'un genre (aucun champ ne le précède) ;
 5. un module ne redéfinit pas un champ existant (pour un libellé ou un caractère obligatoire, il agit
    sur l'écran ou ajoute une règle `@constrains`).
+
+Typage (mypy, specs/architecture/09-tests.md § M). mypy ne voit pas ce que fait `apply_extension` :
+il ne connaît ni la fusion de deux classes, ni une classe de base calculée. Deux déclarations, vues
+de lui seul, le lui disent :
+
+- **dans l'extension**, sa classe de base est, pour mypy, la classe étendue — champs, méthodes et
+  `super()` de `Material` vus sur `self` et `cls` ; à l'exécution, rien ne change :
+
+      if TYPE_CHECKING:
+          _MaterialExtension = Material
+      else:
+          _MaterialExtension = ModelExtension
+
+      class MaterialSerial(_MaterialExtension):
+          __extends__ = Material
+
+  Une extension qui a besoin de ce qu'un module dont elle dépend a déjà ajouté prend pour base,
+  sous `TYPE_CHECKING`, l'extension de ce module (`SystemSettingSiecle` part de
+  `SystemSettingSchool`) : à l'exécution, l'ordre des dépendances garantit qu'elle est appliquée ;
+- **ailleurs**, un fichier qui lit un champ ajouté (`School.uai`) importe, pour mypy seulement,
+  l'extension sous le nom du modèle :
+
+      if TYPE_CHECKING:
+          from backend.app.modules.base_school_french.models.school import SchoolFrench as School
+      else:
+          from backend.app.modules.base_school.models.school import School
+
+  C'est exact : à l'exécution, `School` porte bien ces champs dès que le module est chargé.
+  Dans le fichier même de l'extension, où le nom du modèle désigne sa classe de base, un alias de
+  fin de fichier en tient lieu (`_PlannedService`, timetable_preparation/models/service_planning.py).
 """
 from __future__ import annotations
 
@@ -41,6 +71,7 @@ import inspect
 import types
 from typing import Any, Optional
 
+from backend.app.core.images import binary_field_companions
 from backend.app.core.modules.manifest import ModuleError
 
 # Attributs propres à toute classe Python : jamais traités comme des surcharges.
@@ -164,7 +195,7 @@ def _existing_field_names(target: type) -> set[str]:
         # `_props` et non `attrs` : `attrs` déclencherait la configuration des mappers, prématurée
         # tant que tous les modules ne sont pas chargés (relations encore incomplètes).
         names |= set(mapper._props.keys())
-        names |= {column.key for column in target.__table__.columns}
+        names |= {column.key for column in getattr(target, "__table__").columns}
     names |= set(getattr(target, "_fields", []) or [])
     names |= set(getattr(target, "_extra_fields", []) or [])
     return names
@@ -210,7 +241,8 @@ def _rebind_class_cell(value: Any, old: type, new: type) -> Any:
     if isinstance(value, staticmethod):
         return staticmethod(_rebind_class_cell(value.__func__, old, new))
     if isinstance(value, property):
-        return type(value)(*(_rebind_class_cell(f, old, new) if f else None for f in (value.fget, value.fset, value.fdel)), value.__doc__)
+        fget, fset, fdel = (_rebind_class_cell(f, old, new) if f else None for f in (value.fget, value.fset, value.fdel))
+        return type(value)(fget, fset, fdel, value.__doc__)
     if not isinstance(value, types.FunctionType):
         return value
     code = value.__code__
@@ -245,6 +277,13 @@ def apply_extension(target: type, extension: type) -> None:
     is_transient = isinstance(target, type) and issubclass(target, TransientModel)
     existing = _existing_field_names(target)
     owners = _FIELD_OWNERS.setdefault(target, {})
+    if "_unique" in extension.__dict__:
+        # Une contrainte en base vaut pour toute la base, alors qu'un module s'active base par base
+        # (core/modules/activation.py) : elle ne se retirerait pas avec lui. Un `@constrains` le peut.
+        raise ModuleError(
+            f"{label} : un module ne déclare pas de règle d'unicité (`_unique`) sur le modèle d'un autre ; "
+            "utiliser une règle `@constrains`."
+        )
 
     fields: dict[str, Any] = {}
     overrides: dict[str, Any] = {}
@@ -276,19 +315,35 @@ def apply_extension(target: type, extension: type) -> None:
     if is_transient:
         _extend_transient_fields(target, extension, label, owners, module)
 
+    # Champ calculé stocké (`@exposed(store=True)`, core/models/stored.py) : la propriété devient une
+    # colonne (non nulle, avec une valeur par défaut en base : règle 1), ajoutée comme les autres.
+    from backend.app.core.models.stored import declare_stored_field, is_stored_declaration
+
+    for name, value in list(fields.items()):
+        if not is_transient and is_stored_declaration(value):
+            fields[name] = declare_stored_field(target, name, value)
+
     after_map = dict(target.__dict__.get("__extension_field_after__", {}))
     for name, value in fields.items():
         delattr(extension, name)
+        # Champ binaire ajouté par un module : chargé à la demande, vignette d'une image (même
+        # préparation qu'à la définition d'un modèle, core/images.py).
+        companions = {} if is_transient else binary_field_companions(name, value)
         setattr(target, name, value)
+        for companion_name, companion in companions.items():
+            setattr(target, companion_name, companion)
+            owners[companion_name] = module
         owners[name] = module
         after_map[name] = field_place(_field_info(value))
         if _is_derived_field(value):
+            # `target` : un modèle SQL ou transitoire quelconque, d'où setattr (attributs de classe
+            # posés à l'exécution, comme le fait CRUDMixin.__init_subclass__).
             if getattr(value, "_is_related", False):
-                target._fields = list(target.__dict__.get("_fields", getattr(target, "_fields", []))) + [name]
+                setattr(target, "_fields", list(target.__dict__.get("_fields", getattr(target, "_fields", []))) + [name])
             else:
-                target._extra_fields = list(dict.fromkeys(list(getattr(target, "_extra_fields", [])) + [name]))
+                setattr(target, "_extra_fields", list(dict.fromkeys(list(getattr(target, "_extra_fields", [])) + [name])))
     if fields:
-        target.__extension_field_after__ = after_map
+        setattr(target, "__extension_field_after__", after_map)
 
     # --- Méthodes et attributs ---------------------------------------------------------------
     for name in overrides:
@@ -313,6 +368,12 @@ def apply_extension(target: type, extension: type) -> None:
     layer_of_extension = type(extension.__name__, (solid,), {})
     for name, value in namespace.items():
         type.__setattr__(layer_of_extension, name, _rebind_class_cell(value, extension, layer_of_extension))
+    for name in _ACTIVATION_GATED_METHODS & overrides.keys():
+        if callable(getattr(target, name, None)):
+            type.__setattr__(
+                layer_of_extension, name,
+                _gate_by_activation(layer_of_extension, name, layer_of_extension.__dict__[name], module),
+            )
     new_bases = [layer_of_extension]
     if moved:
         layer = type(f"{target.__name__}__before_{module}", (solid,), {"__module__": target.__module__})
@@ -323,6 +384,53 @@ def apply_extension(target: type, extension: type) -> None:
         new_bases.append(layer)
     target.__bases__ = tuple(new_bases) + target.__bases__
     APPLIED.setdefault(target, []).append((module, layer_of_extension))
+
+
+# Points d'entrée d'écriture dont la surcharge par un module se retire quand ce module est désactivé
+# dans la base de la session (audit d'architecture, MOD-1) : la surcharge passe alors directement la
+# main à la couche du dessous. Les contrôles `@constrains` suivent la même règle, dans
+# `CRUDMixin._run_constraints`. Les autres méthodes restent celles du module chargé : une base qui
+# le désactive n'en reçoit ni l'API, ni les écrans, ni les champs (core/modules/activation.py).
+_ACTIVATION_GATED_METHODS = frozenset({"create", "update", "delete", "copy", "default_get", "delete_confirmations"})
+
+
+def _module_inactive_in(module: str, db: Any) -> bool:
+    from sqlalchemy.orm import Session
+
+    from backend.app.core.modules.activation import inactive_modules
+
+    return isinstance(db, Session) and module in inactive_modules(db)
+
+
+def _gate_by_activation(layer: type, name: str, value: Any, module: str) -> Any:
+    """
+    Surcharge `name` de la couche `layer` (module `module`), qui s'efface quand le module est
+    désactivé dans la base de la session reçue en premier argument (`db`) : l'appel passe alors à
+    `super(layer, …)`, c'est-à-dire à la définition du dessous, comme si le module n'était pas là.
+    """
+    import functools
+
+    if isinstance(value, classmethod):
+        function = value.__func__
+
+        @functools.wraps(function)
+        def gated_classmethod(cls, *args, **kwargs):
+            db = args[0] if args else kwargs.get("db")
+            if _module_inactive_in(module, db):
+                return getattr(super(layer, cls), name)(*args, **kwargs)
+            return function(cls, *args, **kwargs)
+
+        return classmethod(gated_classmethod)
+    if isinstance(value, types.FunctionType):
+        @functools.wraps(value)
+        def gated_method(self, *args, **kwargs):
+            db = args[0] if args else kwargs.get("db")
+            if _module_inactive_in(module, db):
+                return getattr(super(layer, self), name)(*args, **kwargs)
+            return value(self, *args, **kwargs)
+
+        return gated_method
+    return value
 
 
 def _solid_parent(target: type) -> type:

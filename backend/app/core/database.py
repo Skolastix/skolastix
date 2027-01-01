@@ -4,11 +4,31 @@ from sqlalchemy.orm import Session
 from backend.app.core import db_registry
 from backend.app.core.config import settings
 from backend.app.core.db_registry import DEFAULT_DB_NAME
-from backend.app.core.instance_session import require_instance_session, InstanceSession
-from backend.app.core.i18n import _
+from backend.app.core.errors import WRITE_TOKEN_STALE, declare_error_code
+from backend.app.core.i18n import N_, _
+from backend.app.core.instance_session import InstanceSession, require_instance_session
+from backend.app.core.system_mode import ambient
 
-engine = db_registry.engine_for(DEFAULT_DB_NAME)
-SessionLocal = db_registry.sessionmaker_for(DEFAULT_DB_NAME)
+# Codes des refus d'identité (current_db_user) : l'interface redirige selon le code (services/api.ts).
+MASTER_IDENTITY_FORBIDDEN = declare_error_code(
+    "MASTER_IDENTITY_FORBIDDEN", 403, N_("Le mot de passe maître ne donne accès à aucune base : connectez-vous avec un compte."))
+WRONG_DATABASE_FOR_LOCAL_IDENTITY = declare_error_code(
+    "WRONG_DATABASE_FOR_LOCAL_IDENTITY", 403, N_("Votre connexion vaut pour une autre base : reconnectez-vous."))
+NOT_PROVISIONED = declare_error_code("NOT_PROVISIONED", 403, N_("Vous n'avez pas de compte dans cette base."))
+USER_INACTIVE = declare_error_code("USER_INACTIVE", 403, N_("Ce compte est désactivé."))
+PASSWORD_CHANGE_REQUIRED = declare_error_code(
+    "PASSWORD_CHANGE_REQUIRED", 403, N_("Vous devez changer votre mot de passe avant de continuer."))
+
+# Base par défaut des usages mono-base (scripts init_db/init_demo, application de bureau) : nom
+# constant, et base qui peut ne pas exister encore — ces scripts la créent en s'y connectant. Seul
+# appel légitime à `allow_missing` (voir db_registry.engine_for) ; une requête HTTP qui vise
+# `timetable` passe par resolve_database, qui exige que la base existe.
+engine = db_registry.engine_for(DEFAULT_DB_NAME, allow_missing=True)
+SessionLocal = db_registry.sessionmaker_for(DEFAULT_DB_NAME, allow_missing=True)
+
+
+# Nom du paramètre d'adresse qui porte la base, à la place de l'en-tête `X-Skolastix-Database`.
+DATABASE_PATH_PARAM = "db_slug"
 
 
 def resolve_database(request: Request, response: Response) -> str:
@@ -20,7 +40,10 @@ def resolve_database(request: Request, response: Response) -> str:
     §16.F) — une dépendance FastAPI synchrone comme celle-ci ne s'y prête pas (le `ContextVar` posé
     ici ne se propagerait pas aux dépendances/l'endpoint suivants).
     """
-    slug = request.headers.get("x-skolastix-database")
+    # Base portée par l'adresse (`{db_slug}`), pour les seules routes qu'appelle une balise du
+    # navigateur, qui ne sait pas envoyer d'en-tête : l'avatar d'un enregistrement
+    # (api/avatar_endpoints.py, `<img src>`). Même vérifications ensuite que pour l'en-tête.
+    slug = request.path_params.get(DATABASE_PATH_PARAM) or request.headers.get("x-skolastix-database")
     if not slug:
         raise HTTPException(status_code=428, detail={"code": "DATABASE_REQUIRED"})
     if not db_registry.is_known_slug(slug):
@@ -38,8 +61,15 @@ def resolve_database(request: Request, response: Response) -> str:
     return slug
 
 
-def get_db(slug: str = Depends(resolve_database)):
+# Confirmation de l'utilisateur : son écriture peut reprendre le bail échu d'un calcul fait dans
+# le navigateur, ce qui annule ce calcul (core/exclusive_mode.py, 409 `SOLVE_LEASE_STALE`).
+TAKE_OVER_SOLVE_HEADER = "x-skolastix-take-over-solve"
+
+
+def get_db(request: Request, slug: str = Depends(resolve_database)):
     db = db_registry.sessionmaker_for(slug)()
+    if request.headers.get(TAKE_OVER_SOLVE_HEADER) == "1":
+        db.info["take_over_stale_solve"] = True
     try:
         yield db
         db.commit()
@@ -90,8 +120,9 @@ def check_write_token(request: Request, response: Response, db: Session = Depend
     ):
         raise HTTPException(
             status_code=409,
-            detail=_("Les données ont été modifiées depuis votre dernier chargement "
-                   "(ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer."),
+            detail={"code": WRITE_TOKEN_STALE, "message": _(
+                "Les données ont été modifiées depuis votre dernier chargement "
+                "(ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer.")},
             headers={"X-Write-Token": current_token},
         )
 
@@ -114,7 +145,7 @@ def current_db_user(
     """
     Résout (ou crée) le `User` de la base courante pour l'identité déjà vérifiée au niveau
     instance (`require_instance_session`) — un `User` vit par base, une session instance non. Pose
-    le drapeau ambiant `db.skolastix_user_id` (même idiome que `db.filter_discipline_id`,
+    le drapeau ambiant `db.skolastix_user_id` (même idiome que les gardes `db._syncing_…`,
     architecture.md §15.V) : lu par le moteur de droits (lot suivant), absent = mode système. Un
     utilisateur inconnu de cette base est créé à la volée SANS aucun droit (voir
     UserIdentityProvider) — visible nulle part tant qu'aucun `ResGroup` ne lui est assigné.
@@ -148,19 +179,33 @@ def current_db_user(
     # second `Depends(resolve_database)` : c'est exactement la fonction qu'emploie `login_local`
     # pour sceller `db_slug` dans le cookie (auth_endpoints.py), donc les deux côtés de la
     # comparaison sont produits par le même mécanisme, et la vérification tient aussi quand
-    # `get_db` est surchargé (tests via dependency_overrides).
-    if session.provider_key == "local":
-        from backend.app.core import db_registry
-        if session.db_slug != db_registry.slug_for_session(db):
-            raise HTTPException(status_code=403, detail={"code": "WRONG_DATABASE_FOR_LOCAL_IDENTITY"})
+    # `get_db` est surchargé (tests via dependency_overrides). La règle elle-même est celle de la
+    # console d'instance : une seule fonction, `identity_valid_in` (SEC-1 de l'audit d'architecture).
+    from backend.app.core import db_registry
+    from backend.app.core.instance_session import identity_valid_in
+    if not identity_valid_in(session, db_registry.slug_for_session(db)):
+        raise HTTPException(status_code=403, detail={"code": "WRONG_DATABASE_FOR_LOCAL_IDENTITY"})
 
-    from backend.app.core.models.user import User, UserIdentityProvider
-    from datetime import datetime, timezone
+    from datetime import timezone
 
-    idp = db.query(UserIdentityProvider).filter(
-        UserIdentityProvider.provider_key == session.provider_key,
-        UserIdentityProvider.external_subject == session.subject,
-    ).first()
+    from sqlalchemy import func
+
+    from backend.app.core.models.user import User, UserIdentityProvider, normalize_email
+    from backend.app.core.session_revocation import is_listed, lookup_identity
+
+    # L'identité et son compte en une requête, avec la révocation de la session (liste des sessions
+    # révoquées de cette base, colonne `EXISTS` de la même requête, et `User.session_epoch`) — voir
+    # core/session_revocation.py. Les groupes du compte ne sont pas chargés ici : la résolution des
+    # droits les lit sur la session système (access_control.py::current_user), qui les charge
+    # niveau par niveau — les charger aussi dans cette session doublerait ces requêtes (audit
+    # d'architecture, BACK-8 point 3).
+    idp, revoked = lookup_identity(db, session)
+    # Session révoquée : « Se déconnecter » (le cookie recopié ne sert plus), « Me déconnecter de
+    # tous mes appareils » ou changement de mot de passe (`session_epoch`). Le cookie reste
+    # cryptographiquement valide — c'est bien pour ça qu'il faut ce contrôle. Refusé AVANT toute
+    # écriture (`last_login_at`, pré-appariement, création de compte).
+    if revoked:
+        raise HTTPException(status_code=401, detail={"code": "NOT_AUTHENTICATED"})
 
     if idp is None:
         # Pré-appariement par email (voir architecture.md §20, console d'administration —
@@ -181,11 +226,21 @@ def current_db_user(
         # Cas d'une instance 100 % locale : le chemin prévu reste la case "Envoyer un lien de
         # réinitialisation" à la création de la base (voir instance_endpoints.py::create_database),
         # où c'est le jeton à usage unique reçu par email qui prouve l'identité, pas une saisie.
+        # ⚠️ Et seulement une adresse que le fournisseur GARANTIT (`session.email_verified` :
+        # revendication `email_verified: true`, ou `trust_email: true` déclaré pour lui dans
+        # instance.yaml). Chez un fournisseur où l'on déclare son adresse sans la prouver,
+        # quiconque déclarait celle de l'administrateur désigné prenait sa place (audit
+        # d'architecture du 2026-12-29, SEC-5). Adresses comparées après normalisation (casse,
+        # espaces) : « Admin@Lycee.fr » saisi à la création reste la même personne.
+        # Identité inconnue de cette base : la liste des révoquées n'a pas encore été lue (la requête
+        # ci-dessus ne renvoie aucune ligne). Chemin rare, une requête de plus seulement ici.
+        if is_listed(db, session.session_id):
+            raise HTTPException(status_code=401, detail={"code": "NOT_AUTHENTICATED"})
         pending = None
-        if session.email and session.provider_key != "local":
+        if session.email and session.provider_key != "local" and session.email_verified:
             pending = db.query(UserIdentityProvider).filter(
                 UserIdentityProvider.provider_key == "pending",
-                UserIdentityProvider.external_subject == session.email,
+                func.lower(func.trim(UserIdentityProvider.external_subject)) == normalize_email(session.email),
             ).first()
 
         if pending:
@@ -234,21 +289,6 @@ def current_db_user(
     if not idp.user.active:
         raise HTTPException(status_code=403, detail={"code": "USER_INACTIVE"})
 
-    # Sessions révoquées avant cette date (voir User.session_epoch) : posée par tout changement de
-    # mot de passe. Le cookie reste cryptographiquement valide — c'est bien pour ça qu'il faut ce
-    # contrôle : sans état serveur, rien d'autre ne peut invalider une session déjà émise.
-    # Comparaison contre `logged_in_at`, l'instant du VRAI parcours de connexion, jamais recalculé
-    # par les réémissions de fenêtre glissante (voir instance_session.py) — une session ouverte
-    # avant le changement reste donc bien du mauvais côté de la frontière, même si son cookie a été
-    # réémis depuis. DateTime naïve en base, toujours écrite en UTC : tzinfo réattaché avant
-    # comparaison (même piège que last_login_at ci-dessus).
-    epoch = idp.user.session_epoch
-    if epoch is not None:
-        if epoch.tzinfo is None:
-            epoch = epoch.replace(tzinfo=timezone.utc)
-        if session.logged_in_at < epoch:
-            raise HTTPException(status_code=401, detail={"code": "NOT_AUTHENTICATED"})
-
     if (
         idp.provider_key == "local"
         and idp.must_change_password
@@ -256,10 +296,10 @@ def current_db_user(
     ):
         raise HTTPException(status_code=403, detail={"code": "PASSWORD_CHANGE_REQUIRED"})
 
-    db.skolastix_user_id = idp.user_id
+    ambient(db).skolastix_user_id = idp.user_id
     # Langue de la requête (voir core/i18n) : celle du compte, à défaut celle de l'instance — plus
     # celle du navigateur, posée par LanguageMiddleware pour les pages d'avant la connexion.
     from backend.app.core.i18n import set_request_language
-    db.klepsydrix_language = idp.user.language
+    ambient(db).klepsydrix_language = idp.user.language
     set_request_language(idp.user.language)
     return idp.user

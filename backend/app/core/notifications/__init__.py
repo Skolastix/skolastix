@@ -89,6 +89,14 @@ def _subject() -> str:
     return settings.push.subject or settings.server.public_base_url
 
 
+def endpoint_allowed(endpoint: str) -> bool:
+    """Adresse d'abonnement acceptable : https, vers un service de `push.allowed_hosts` (SEC-4)."""
+    from backend.app.core.outbound import host_allowed, url_host
+
+    host = url_host(endpoint)
+    return endpoint.startswith("https://") and host is not None and host_allowed(host, _config().push.allowed_hosts)
+
+
 def _disabled_by_default() -> list[str]:
     return [event.code for event in _EVENTS.values() if not event.default]
 

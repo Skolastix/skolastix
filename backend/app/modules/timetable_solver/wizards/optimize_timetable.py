@@ -9,11 +9,14 @@ SOLVER_TIME_LIMIT_SECONDS/SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS (voir
 optimize_pipeline_solver.py::start_optimize_pipeline_async) — pas exposés dans ce wizard
 volontairement simple.
 """
+from typing import Optional
+
 from sqlalchemy.orm import Session
+
+from backend.app.core import db_registry
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_solver.models.config import solver_config
-from backend.app.core import db_registry
-from backend.app.core.i18n import _, N_
 from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
 
 
@@ -49,7 +52,7 @@ class WizardOptimizeTimetable(TransientModel):
             {
                 # Pas de titre d'étape : il répétait le titre de la fenêtre (nom de l'action).
                 "id": "params",
-                "submitLabel": "Lancer l'optimisation",
+                "submitLabel": N_("Lancer l'optimisation"),
                 "isLast": True,
                 "startsBackgroundJob": True,
                 "rpc": "rpc_start_optimize",
@@ -67,7 +70,7 @@ class WizardOptimizeTimetable(TransientModel):
                     {"key": "half_board_html", "type": "html", "label": None},
                     # Les deux durées sont des réglages du moteur : repliées, avec leurs valeurs en
                     # résumé — combien de temps le calcul peut tourner reste lisible sans déplier.
-                    {"type": "group", "string": N_("Paramètres avancés"), "foldable": True, "col": 1,
+                    {"type": "group", "label": N_("Paramètres avancés"), "foldable": True, "col": 1,
                      "summary": N_("jusqu'à {max_compute_seconds}, arrêt après {max_no_progress_seconds} sans amélioration"),
                      "children": [
                          {"key": "max_compute_seconds", "label": N_("Durée de calcul maximale"), "type": "number",
@@ -90,7 +93,7 @@ class WizardOptimizeTimetable(TransientModel):
         self.replace_rooms_with_groups = replace_rooms_with_groups
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         return [cls(
             id=1,
             max_compute_seconds=solver_config.optimize_default_max_compute_seconds,

@@ -9,8 +9,10 @@ langue de l'utilisateur qui imprime.
 Partagé par les quatre modèles de personnes, comme `gender_field_info` : un seul endroit où changer
 le libellé, les choix ou le contrôle.
 """
+from typing import TYPE_CHECKING, Optional
+
 from sqlalchemy import String
-from sqlalchemy.orm import Session, mapped_column
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from backend.app.core.i18n import LANGUAGES, N_, _
 from backend.app.core.models.base import constrains
@@ -33,6 +35,11 @@ def document_language_column():
 
 class HasDocumentLanguage:
     """Contrôle de la langue pour les documents. À déclarer avant `Base`, comme `HasUserAccount`."""
+
+    if TYPE_CHECKING:
+        # Colonne déclarée par chaque modèle de personne (`document_language_column()`) ; nommée
+        # ici pour mypy seulement.
+        document_language: Mapped[Optional[str]]
 
     @constrains("document_language")
     def _check_document_language(self, db: Session):

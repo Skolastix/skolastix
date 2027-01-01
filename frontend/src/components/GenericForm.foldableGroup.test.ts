@@ -8,11 +8,12 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef, FormElement, LayoutNode } from '../types/ui';
 
-const DUREE = { key: 'duree', label: 'Durée maximale', type: 'number', unitLabel: 'min', unitFactor: 60, min: 1, max: 43200 };
-const ARRET = { key: 'arret', label: 'Arrêt sans amélioration', type: 'number', unitLabel: 's', min: 1 };
+const DUREE: FieldDef = { key: 'duree', label: 'Durée maximale', type: 'number', unitLabel: 'min', unitFactor: 60, min: 1, max: 43200 };
+const ARRET: FieldDef = { key: 'arret', label: 'Arrêt sans amélioration', type: 'number', unitLabel: 's', min: 1 };
 
-function monter(fields: any[], layout: any[], modelValue: Record<string, any>) {
+function monter(fields: FieldDef[], layout: FormElement[], modelValue: Record<string, unknown>) {
   setActivePinia(createPinia());
   return mount(GenericForm, {
     props: { title: 'Fiche', fields, modelValue: { id: 1, ...modelValue }, inline: true, formConfig: { fields: layout } },
@@ -21,8 +22,8 @@ function monter(fields: any[], layout: any[], modelValue: Record<string, any>) {
   });
 }
 
-function pli(children: any[], extra: any = {}) {
-  return { type: 'group', string: 'Paramètres avancés', foldable: true, col: 1, children, ...extra };
+function pli(children: FormElement[], extra: Partial<LayoutNode> = {}): LayoutNode {
+  return { type: 'group', label: 'Paramètres avancés', foldable: true, col: 1, children, ...extra };
 }
 
 describe('GenericForm — groupe repliable', () => {
@@ -54,7 +55,7 @@ describe('GenericForm — groupe repliable', () => {
   });
 
   it('n\'est pas affiché quand aucun de ses champs n\'est visible', () => {
-    const w = monter([ARRET], [pli([{ key: 'arret', invisibleExpr: '!model.selection' }])], { arret: 30 });
+    const w = monter([ARRET], [pli([{ key: 'arret', invisibleExpr: [['selection', '=', false]] }])], { arret: 30 });
     expect(w.find('.form-fold').exists()).toBe(false);
     w.unmount();
   });
@@ -95,7 +96,7 @@ describe('GenericForm — unité d\'un champ nombre', () => {
     expect(w.find('label.form-label').attributes('for')).toBe(input.attributes('id'));
 
     await input.setValue('15');
-    const emitted = w.emitted('update:modelValue') as any[][] | undefined;
+    const emitted = w.emitted<[Record<string, unknown>]>('update:modelValue');
     const last = emitted?.[emitted.length - 1]?.[0];
     expect(last?.duree).toBe(900);
     w.unmount();

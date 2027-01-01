@@ -1,8 +1,15 @@
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Integer, ForeignKey, UniqueConstraint
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import ForeignKey, Integer
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains
-from backend.app.core.i18n import _, N_
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.teacher import Teacher
+    from backend.app.modules.timetable_base.models.course import Course
+    from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
 
 
 class CourseTeacherWeighting(Base):
@@ -29,13 +36,16 @@ class CourseTeacherWeighting(Base):
     > l'emporte.
     """
     __tablename__ = "course_teacher_weightings"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("teacher", "course", "weighting_coefficient_ref")
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple cours/intervenant (recopiée avec son cours).
     __copyable__ = False
-    __table_args__ = (
-        UniqueConstraint("course_id", "teacher_id", name="uq_course_teacher_weighting"),
-    )
+    _unique = [
+        ("uq_course_teacher_weighting", ("course_id", "teacher_id"),
+         N_("Cet intervenant a déjà une pondération pour ce cours.")),
+    ]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Cours")})
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Enseignant"), "widget": "many2one_avatar"})
     # Même pointeur que Course.weighting_coefficient_id (voir sa docstring) : défaut id=1 = 1.0,

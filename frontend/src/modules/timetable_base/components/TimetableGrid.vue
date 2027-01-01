@@ -44,6 +44,8 @@
       :hideResourceSelectors="false"
       :hideSchoolSelector="false"
       :hideFilterBar="hideFilterBar"
+      :hiddenDays="hiddenDays"
+      :days="gridDays"
       :activeResources="activeResources"
       :resourceOptions="resourceOptions"
       :resourceNeighbors="resourceNeighbors"
@@ -169,20 +171,19 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import HeatmapTooltip, { type HeatmapTooltipInfo, type HeatmapTooltipReason } from './HeatmapTooltip.vue';
-import { useGridStore } from '../../../stores/grid';
-import { groupsList } from '../timetable';
+import { useGridStore } from '../stores/grid';
+import { groupsList, courseDivisionIds } from '../timetable';
 import { dayOfWeekLabel } from '../../../utils/date';
 import { formatDuration, formatTime } from '../../../utils/format';
 import { fetchResourceAccess } from '../../../services/access';
-import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../../types';
-import type { StudentTimetable } from '../../../services/api';
-import BaseGrid from '../../../components/BaseGrid.vue';
-import BaseTooltip from '../../../components/BaseTooltip.vue';
+import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom, type GridPeriod, type NamedRecord, type Subject } from '../types';
+import type { CourseHeatmap, HeatmapCell, HeatmapReason, TimetableScore } from '../../registry';
+import type { StudentTimetable } from '../api';
 import BaseButton from '../../../components/BaseButton.vue';
 import GridContainer from './GridContainer.vue';
 import Sidebar from './Sidebar.vue';
 import CourseCard from './CourseCard.vue';
-import { useTimeslotGrid, getTimeslotHour } from '../../../composables/useTimeslotGrid';
+import { useTimeslotGrid, getTimeslotHour } from '../composables/useTimeslotGrid';
 import { $gettext } from '../../../i18n';
 
 const props = defineProps<{
@@ -192,7 +193,7 @@ const props = defineProps<{
   nonTeachingStaffs: NonTeachingStaff[];
   divisions: Division[];
   classrooms: Classroom[];
-  subjects?: any[];
+  subjects?: Subject[];
   selectedTeacherIds: number[];
   selectedNonTeachingStaffIds: number[];
   selectedDivisionIds: number[];
@@ -206,23 +207,22 @@ const props = defineProps<{
   weekType?: 'W' | 'A' | 'B';
   loading: boolean;
   selectedCourseIds?: number[];
-  schools?: any[];
+  schools?: NamedRecord[];
   schoolId?: number | null;
-  scoreData?: any;
+  scoreData?: TimetableScore | null;
   // Score de l'emploi du temps : affiché seulement si un module le fournit (timetable_solver).
   showScore?: boolean;
-  periodTypes?: any[];
-  periods?: any[];
+  periodTypes?: NamedRecord[];
+  periods?: GridPeriod[];
   periodTypeId?: number | null;
   periodIds?: number[];
-  isDetailedView?: boolean;
   autoTarget?: boolean;
   layoutMode?: string;
   placementAssistantActive?: boolean;
   // Aide au placement (heatmap par créneau), fournie par un module (timetable_solver, voir
   // modules/timetable_solver/solver.ts) — absente sans lui : l'interrupteur « Placement assisté »
   // n'est alors pas proposé. Retourne `null` quand il n'y a rien à afficher.
-  fetchHeatmap?: (courseId: number) => Promise<Record<string, any> | null>;
+  fetchHeatmap?: (courseId: number) => Promise<CourseHeatmap | null>;
   // Placement automatique fourni par un module (bouton « Placer les N » du volet).
   canPlace?: boolean;
   // Ordre des ressources affichées (clés « type:id », timetable.ts::resourceOrder).
@@ -233,6 +233,9 @@ const props = defineProps<{
   selectedGroupIds?: number[];
   hideFilterBar?: boolean;
   limitPanelToSelection?: boolean;
+  // Jours masqués (réglage du visualiseur, spec.md « Filtres Cumulatifs » § 5) ; une fiche n'en
+  // passe pas et montre tous les jours.
+  hiddenDays?: number[];
 }>();
 
 // Cours composés compact/détaillé et volet des cours à placer : réglages mémorisés du store (le
@@ -264,13 +267,13 @@ const emit = defineEmits<{
   (e: 'update:periodTypeId', value: number | null): void;
   (e: 'update:periodIds', value: number[]): void;
   (e: 'update:schoolId', value: number | null): void;
-  (e: 'update:isDetailedView', value: boolean): void;
   (e: 'update:autoTarget', value: boolean): void;
   (e: 'update:layoutMode', value: string): void;
   (e: 'update:placementAssistantActive', value: boolean): void;
 }>();
 
-const { currentStandardDuration, getCellKey } = useTimeslotGrid();
+// `days` : tous les jours de la grille, pour le réglage « Jours » du visualiseur (GridContainer).
+const { currentStandardDuration, getCellKey, days: gridDays } = useTimeslotGrid(computed(() => props.timeslots));
 
 const activeResources = computed(() => {
   if (props.layoutMode !== 'resource_columns' && props.layoutMode !== 'resource_grids') return [];
@@ -348,7 +351,7 @@ const activeDragCells = ref<Record<string, boolean>>({});
 const draggedCourse = ref<Course | null>(null);
 const draggedCourseWeekType = computed(() => draggedCourse.value?.week_type || null);
 
-const heatmapData = ref<Record<string, any>>({});
+const heatmapData = ref<Record<string, HeatmapCell>>({});
 const isLoadingHeatmap = ref<boolean>(false);
 // Depuis la mise en cache du SolverFactory (voir backend/experimental_java_heatmap/README.md
 // § 5.1), la Heatmap répond typiquement en 100-500ms — trop court pour afficher un sablier sans
@@ -359,7 +362,7 @@ const HEATMAP_SPINNER_DELAY_MS = 300;
 let heatmapSpinnerTimer: ReturnType<typeof setTimeout> | null = null;
 
 import { watch } from 'vue';
-import { useDataStore } from '../../../stores/data';
+import { useDataStore } from '../stores/data';
 const dataStore = useDataStore();
 // Cours dont la carte de chaleur est affichée : celui qu'on glisse (même non sélectionné), sinon
 // l'unique cours sélectionné ; aucun sinon, et la grille reste blanche (spec.md, § 5).
@@ -383,7 +386,7 @@ watch(() => [props.placementAssistantActive, heatmapCourseId.value] as const, as
     try {
       const data = await props.fetchHeatmap(courseId);
       if (data) {
-        const mappedData: Record<string, any> = {};
+        const mappedData: Record<string, HeatmapCell> = {};
         for (const [tsIdStr, scoreInfo] of Object.entries(data)) {
           const tsId = parseInt(tsIdStr);
           const ts = dataStore.timeslotMap[tsId];
@@ -408,7 +411,7 @@ watch(() => [props.placementAssistantActive, heatmapCourseId.value] as const, as
   }
 });
 
-function getHeatmapStyle(scoreInfo: any) {
+function getHeatmapStyle(scoreInfo: HeatmapCell) {
   // `soft` ne porte plus que `stability_penalty` (pur départage, voir plan_migration_multi_solver.md) :
   // un score soft négatif n'est pas un problème à signaler à l'utilisateur, donc seuls hard/medium
   // pilotent la couleur.
@@ -432,12 +435,12 @@ const RESOURCE_ICONS: Record<string, string> = {
 
 // Raisons à présenter : les seules dont l'impact soft est non nul sont des occurrences de
 // `stability_penalty` (pur départage interne), pas des règles enfreintes.
-function visibleReasons(scoreInfo: any): any[] {
-  return (scoreInfo.reasons || []).filter((r: any) => r.impact_hard !== 0 || r.impact_medium !== 0);
+function visibleReasons(scoreInfo: HeatmapCell): HeatmapReason[] {
+  return (scoreInfo.reasons || []).filter((r) => r.impact_hard !== 0 || r.impact_medium !== 0);
 }
 
 // Icônes des types de ressource en conflit, posées dans les cases rouges (lisibles sans survol).
-function conflictIcons(scoreInfo: any): string[] {
+function conflictIcons(scoreInfo: HeatmapCell): string[] {
   const icons = new Set<string>();
   for (const r of visibleReasons(scoreInfo)) {
     if (r.impact_hard < 0 && r.resource && RESOURCE_ICONS[r.resource]) icons.add(RESOURCE_ICONS[r.resource]);
@@ -447,7 +450,9 @@ function conflictIcons(scoreInfo: any): string[] {
 
 function courseResourceIds(course: Course, resource: string): number[] {
   if (resource === 'classroom_ids') return dataStore.courseClassroomIdsMap[course.id] || [];
-  return ((course as any)[resource] as number[] | undefined) || [];
+  // Relation du cours nommée par la règle en cause (teacher_ids, division_ids…) : une liste d'identifiants.
+  const ids = (course as Record<string, unknown>)[resource];
+  return Array.isArray(ids) ? ids : [];
 }
 
 function resourceName(resource: string, id: number): string {
@@ -455,13 +460,12 @@ function resourceName(resource: string, id: number): string {
   if (resource === 'division_ids') return getDivisionName(id);
   if (resource === 'classroom_ids') return getClassroomName(id);
   if (resource === 'non_teaching_staff_ids') return _getNonTeachingStaffName(props.nonTeachingStaffs, id);
-  if (resource === 'group_ids') return groupsList.value.find((g: any) => g.id === id)?.display_name || String(id);
+  if (resource === 'group_ids') return groupsList.value.find((g) => g.id === id)?.display_name || String(id);
   return String(id);
 }
 
 function subjectName(course: Course): string {
-  const subject = (props.subjects || []).find((s: any) => s.id === course.subject_id);
-  return subject?.short_name || subject?.name || $gettext('Aucune matière');
+  return courseTitle(course, props.subjects);
 }
 
 // Public du cours (classes, sinon enseignants) : « avec 6B », « avec Prof X ».
@@ -508,7 +512,7 @@ function buildTooltipInfo(day: number, hour: number): HeatmapTooltipInfo | null 
   if (!scoreInfo || !course) return null;
   const startMinutes = Math.round(hour * 60);
   const endMinutes = startMinutes + (course.duration_minutes || currentStandardDuration.value);
-  const reasons: HeatmapTooltipReason[] = visibleReasons(scoreInfo).map((r: any) => ({
+  const reasons: HeatmapTooltipReason[] = visibleReasons(scoreInfo).map((r) => ({
     label: r.label || r.name,
     details: r.impact_hard < 0 && r.resource ? conflictDetails(course, day, hour, r.resource) : [],
     level: r.impact_hard < 0 ? 'hard' : 'medium',
@@ -602,7 +606,7 @@ const pendingCounts = computed(() => {
     if (c.timeslot_id !== null || c.parent_id) continue;
     add('teacher', c.teacher_ids);
     add('non_teaching_staff', c.non_teaching_staff_ids);
-    add('division', c.division_ids);
+    add('division', courseDivisionIds(c));
     add('classroom', dataStore.courseClassroomIdsMap[c.id]);
   }
   return counts;
@@ -730,7 +734,7 @@ const noSelection = computed(() => props.selectedTeacherIds.length === 0 && prop
 function matchesSelection(course: Course): boolean {
   const some = (ids: number[] | undefined, selected: number[] | undefined) => !!ids && !!selected && selected.length > 0 && ids.some(id => selected.includes(id));
   return some(course.teacher_ids, props.selectedTeacherIds)
-    || some(course.division_ids, props.selectedDivisionIds)
+    || some(courseDivisionIds(course), props.selectedDivisionIds)
     || some(dataStore.courseClassroomIdsMap[course.id], props.selectedClassroomIds)
     || some(course.non_teaching_staff_ids, props.selectedNonTeachingStaffIds)
     || some(course.group_ids, props.selectedGroupIds);
@@ -740,6 +744,13 @@ const parentIdsSet = computed(() => {
   return new Set(props.courses.map(c => c.parent_id).filter(id => id != null));
 });
 
+// Cours composés partiels (une ressource portée par aucune séance) : en vue détaillée, affichés d'un
+// bloc à la place de leurs séances, pour que rien de ce qu'ils réservent ne disparaisse de la grille
+// (proposition_decomposition_cours.md, D9).
+const partialParentIdsSet = computed(() => new Set(props.courses
+  .filter(c => parentIdsSet.value.has(c.id) && c.decomposition_status !== 'FULLY_VENTILATED')
+  .map(c => c.id)));
+
 const displayedCourses = computed(() => {
   const selectedWeek = props.weekType || 'W';
   return props.courses.filter(course => {
@@ -747,7 +758,9 @@ const displayedCourses = computed(() => {
 
     // Filtre de granularité
     if (isDetailedView.value) {
-      if (parentIdsSet.value.has(course.id)) return false; // detailed: exclut les parents
+      // detailed : les séances à la place de leur cours, sauf pour un cours composé partiel (D9)
+      if (parentIdsSet.value.has(course.id) && !partialParentIdsSet.value.has(course.id)) return false;
+      if (course.parent_id != null && partialParentIdsSet.value.has(course.parent_id)) return false;
     } else {
       if (course.parent_id !== null) return false; // compact: exclut les enfants
     }
@@ -784,7 +797,8 @@ const displayedItems = computed<Course[]>(() => {
 function belongsTo(c: Course, res: { type: string; id: number }): boolean {
   if (c.student_piece) return res.type === 'student' && c.student_piece.student_id === res.id;
   if (res.type === 'teacher') return !!c.teacher_ids && c.teacher_ids.includes(res.id);
-  if (res.type === 'division') return !!c.division_ids && c.division_ids.includes(res.id);
+  // Une classe montre aussi les cours de ses groupes et de ses parties (spec.md, « Ce que montre une classe »).
+  if (res.type === 'division') return courseDivisionIds(c).includes(res.id);
   if (res.type === 'classroom') return (dataStore.courseClassroomIdsMap[c.id] || []).includes(res.id);
   if (res.type === 'non_teaching_staff') return !!c.non_teaching_staff_ids && c.non_teaching_staff_ids.includes(res.id);
   if (res.type === 'group') return !!c.group_ids && c.group_ids.includes(res.id);
@@ -810,8 +824,10 @@ const timeslotMap = computed(() => {
 const overlapInfoMap = computed(() => {
   const info = new Map<string, { index: number, count: number }>();
   
-  const computeClusterInfo = (coursesSubset: any[], prefixKey: string) => {
-    const coursesByDay = new Map<number, any[]>();
+  // Cours d'un jour avec ses heures de début et de fin (en heures décimales).
+  type ClusterItem = { course: Course; start: number; end: number };
+  const computeClusterInfo = (coursesSubset: Course[], prefixKey: string) => {
+    const coursesByDay = new Map<number, ClusterItem[]>();
     coursesSubset.forEach(c => {
       const ts = timeslotMap.value.get(c.timeslot_id!);
       if (!ts) return;
@@ -826,12 +842,12 @@ const overlapInfoMap = computed(() => {
 
     for (const dayCourses of coursesByDay.values()) {
       dayCourses.sort((a, b) => a.start - b.start || b.end - a.end);
-      let currentCluster: any[] = [];
+      let currentCluster: ClusterItem[] = [];
       let clusterEnd = 0;
       
-      const processCluster = (cluster: any[]) => {
+      const processCluster = (cluster: ClusterItem[]) => {
         if (cluster.length === 0) return;
-        const columns: any[][] = [];
+        const columns: ClusterItem[][] = [];
         for (const item of cluster) {
           let placed = false;
           for (let i = 0; i < columns.length; i++) {
@@ -884,20 +900,35 @@ const overlapInfoMap = computed(() => {
   return info;
 });
 
-function getOverlapInfo(course: Course, resource?: { type: string, id: number }) {
+function getOverlapInfo(course: Course, resource?: { type: string, id: number } | null) {
   const prefix = (props.layoutMode === 'merged' || !resource) ? 'merged' : `${resource.type}_${resource.id}`;
   return overlapInfoMap.value.get(`${prefix}_${itemKey(course)}`) || { index: 0, count: 1 };
 }
 
-function getCoursesAt(day: number, hour: number, resource?: { type: string, id: number }): Course[] {
+// Cours affichés rangés par créneau (audit FRONT-5) : chaque cellule lit les cours de son créneau
+// au lieu de filtrer tous les cours affichés, soit O(cellules × cours) à chaque rendu — le coût
+// explosait en mode « une grille par ressource ». Recalculé seulement quand les cours affichés
+// changent.
+const coursesByTimeslot = computed(() => {
+  const byTimeslot = new Map<number, Course[]>();
+  for (const course of displayedItems.value) {
+    if (course.timeslot_id === null || course.timeslot_id === undefined) continue;
+    const list = byTimeslot.get(course.timeslot_id);
+    if (list) list.push(course);
+    else byTimeslot.set(course.timeslot_id, [course]);
+  }
+  return byTimeslot;
+});
+
+function getCoursesAt(day: number, hour: number, resource?: { type: string, id: number } | null): Course[] {
   const ts = getTimeslot(day, hour);
   if (!ts) return [];
-  
-  const result = displayedItems.value.filter(c => c.timeslot_id === ts.id);
+
+  const result = coursesByTimeslot.value.get(ts.id) ?? [];
   return resource ? result.filter(c => belongsTo(c, resource)) : result;
 }
 
-import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart } from '../../../utils/resourceFormatters';
+import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart, courseTitle } from '../resourceNames';
 import { $ngettext } from '../../../i18n';
 
 function getTeacherName(id: number) {

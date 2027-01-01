@@ -33,10 +33,12 @@
 import { computed, ref } from 'vue';
 import DropdownMenuButton, { type DropdownMenuItem } from '../DropdownMenuButton.vue';
 import { runReportAction } from '../../services/reportPrint';
+import type { ModelAction } from '../../services/genericActions';
 import { $gettext } from '../../i18n';
 
 const props = defineProps<{
-  actions: any[];
+  // Actions d'impression du modèle (`type: 'report'`, form/useFormActions.ts::reportActions).
+  actions: ModelAction[];
   resolveIds: () => number[];
   // Optionnels : badge du nombre de lignes sélectionnées + infobulle explicitant le comportement
   // "sélection sinon toute la liste".
@@ -51,15 +53,16 @@ const props = defineProps<{
 const pending = ref(false);
 
 const menuItems = computed<DropdownMenuItem[]>(() =>
-  props.actions.map((action: any) => ({ id: String(action.id), label: action.label || action.name }))
+  props.actions.map((action) => ({ id: String(action.id), label: (action.label || action.name) as string }))
 );
 
 async function runAction(item: DropdownMenuItem) {
-  const action = props.actions.find((candidate: any) => String(candidate.id) === item.id);
+  const action = props.actions.find((candidate) => String(candidate.id) === item.id);
   if (!action) return;
   pending.value = true;
   try {
-    await runReportAction(action, props.resolveIds());
+    // Une action d'impression nomme toujours son rapport (`report`).
+    await runReportAction(action as ModelAction & { report: string }, props.resolveIds());
   } finally {
     pending.value = false;
   }

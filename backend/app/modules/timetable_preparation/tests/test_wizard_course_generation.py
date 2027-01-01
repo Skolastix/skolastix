@@ -4,14 +4,25 @@ Service/ServiceRepartition/Alignment (voir backend/app/models/wizard_course_gene
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
+
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Discipline, Subject, Mef, MefDivision, Division, Teacher, Classroom,
-    Group, Service, ServiceRepartition, Alignment, SystemSetting, Course, Timeslot, RefGrade,
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import Group, Partition
+from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.modules.timetable_preparation.models.service_planning import Alignment, ServiceRepartition
+from backend.app.modules.timetable_preparation.wizards.course_generation import (
+    WizardCourseGeneration,
+    generate_courses_from_services,
 )
-from backend.app.modules.base_school.models.mef import MefService
-from backend.app.modules.base_school.models.group import Partition, ClassPart
-from backend.app.modules.timetable_preparation.wizards.course_generation import generate_courses_from_services, WizardCourseGeneration
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
@@ -258,3 +269,35 @@ class TestWizardCourseGeneration:
         # Lu par GenericWizard.vue à la fermeture pour rafraîchir le cache navigateur des Course
         # (voir advanceOrFinish) : la ressource propre du wizard n'est pas ce qui a été modifié.
         assert result["mutated_resources"] == ["courses"]
+
+    def _placed_course(self, db_session):
+        school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})
+        discipline = Discipline.create(db_session, {"code": "GEN", "name": "Général"})
+        subject = _make_subject(db_session, discipline, "MATH")
+        teacher = Teacher.create(db_session, {"code": "T7", "first_name": "A", "last_name": "B", "school_id": school.id})
+        timeslot = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+        Course.create(db_session, {"school_id": school.id, "subject_id": subject.id, "duration_minutes": 30, "teacher_ids": [teacher.id]})
+        return Course.create(db_session, {"school_id": school.id, "subject_id": subject.id, "duration_minutes": 30,
+                                          "teacher_ids": [teacher.id], "timeslot_id": timeslot.id})
+
+    def test_read_counts_and_names_placed_courses(self, db_session):
+        """P8 (proposition_pre_rentree.md) : les cours placés qui vont disparaître sont comptés et nommés."""
+        placed = self._placed_course(db_session)
+
+        wizard = WizardCourseGeneration.read(db_session)[0]
+
+        assert wizard.placed_count == 1
+        assert "Dont 1 cours déjà placé" in wizard.info_html
+        assert placed.display_name in wizard.info_html
+
+    def test_generation_refused_without_confirmation_when_courses_are_placed(self, db_session):
+        self._placed_course(db_session)
+        wizard = WizardCourseGeneration(id=1, info_html="")
+
+        with pytest.raises(ValueError, match="cochez la confirmation"):
+            wizard.rpc_generate_courses(db_session)
+        assert db_session.query(Course).count() == 2
+
+        result = wizard.rpc_generate_courses(db_session, confirm_placed=True)
+        assert "(2 supprimés)" in result["result_html"]
+        assert db_session.query(Course).count() == 0

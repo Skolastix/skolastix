@@ -5,14 +5,25 @@ avec MefService (gabarit réglementaire).
 import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
+
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Discipline, Subject, Mef, MefDivision, Division,
-    Group, Service, ServiceRepartition, Alignment, SystemSetting, RefGrade,
-    RefWeightingCoefficient,
-)
-from backend.app.modules.timetable_preparation.models.service_planning import RepartitionPeriodicity, RepartitionGroupType
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import Group
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.timetable_base.models.time_utils import minutes_to_hours
+from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
+from backend.app.modules.timetable_preparation.models.service_planning import (
+    Alignment,
+    RepartitionGroupType,
+    RepartitionPeriodicity,
+    ServiceRepartition,
+)
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
@@ -238,6 +249,9 @@ class TestServiceStructure:
     def test_service_rejects_both_structures(self, db_session):
         _, _, subject, mef, division, mef_division, mef_service, service = _base_fixtures(db_session)
         group = Group.create(db_session, {"name": "GRP1"})
+        # Le couple service MEF / lien MEF-classe est déjà pris par `service` : la règle d'unicité de
+        # la base (uq_services_mef_service_mef_division) refuserait avant ce contrôle-ci.
+        service.delete(db_session)
 
         with pytest.raises(ValueError, match="ne peut pas être rattaché"):
             Service.create(db_session, {
@@ -292,13 +306,12 @@ class TestServiceSyncIndicator:
         service.update(db_session, {"weighting_coefficient_id": _weighting_id(db_session, 1.1)})
         assert service.is_synced_with_mef_service is False
 
-        # Modifier le gabarit réécrase les champs miroirs de TOUS ses services (y compris déjà
-        # divergés) : le service perd son ajustement local (weighting_coefficient_id revient à
-        # celui de 1.0, la valeur du gabarit) et repasse synchronisé.
+        # Recopie champ par champ (spec.md § 4bis) : la durée modifiée sur le gabarit est recopiée,
+        # la pondération retouchée dans la classe est gardée — le service reste non conforme.
         mef_service.update(db_session, {"weekly_duration_full_class_minutes": 150})
         assert service.weekly_duration_full_class_minutes == 150
-        assert service.weighting_coefficient_ref.weighting_coefficient == 1.0
-        assert service.is_synced_with_mef_service is True
+        assert service.weighting_coefficient_ref.weighting_coefficient == 1.1
+        assert service.is_synced_with_mef_service is False
 
     def test_updating_mef_service_does_not_propagate_student_count(self, db_session):
         _, discipline, _, mef, division, mef_division, _, _ = _base_fixtures(db_session)
@@ -328,6 +341,134 @@ class TestServiceSyncIndicator:
 
         service.update(db_session, {"weekly_duration_full_class_minutes": 300})
         assert mef_service.weekly_duration_full_class_minutes == 120
+
+
+class TestFieldByFieldPropagation:
+    """Recopie du MEF champ par champ (spec.md § 4bis ; proposition_pre_rentree.md, décision 1)."""
+
+    def _second_division(self, db, school, mef, code="6B"):
+        division = Division.create(db, {"school_id": school.id, "code": code, "name": f"Classe {code}"})
+        return MefDivision.create(db, {"mef_id": mef.id, "division_id": division.id, "forecast_student_count": 28})
+
+    def _services(self, db, mef_service):
+        return db.query(Service).filter(Service.mef_service_id == mef_service.id).order_by(Service.id).all()
+
+    def test_retouched_field_is_kept_and_other_fields_follow(self, db_session):
+        school, discipline, _, mef, _, _, mef_service, service = _base_fixtures(db_session)
+        self._second_division(db_session, school, mef)
+        other_discipline = Discipline.create(db_session, {"code": "LM", "name": "Lettres modernes"})
+        retouched, untouched = self._services(db_session, mef_service)
+        retouched.update(db_session, {"discipline_id": other_discipline.id})
+
+        mef_service.update(db_session, {"weekly_duration_full_class_minutes": 270})
+
+        assert retouched.discipline_id == other_discipline.id
+        assert retouched.weekly_duration_full_class_minutes == 270
+        assert untouched.discipline_id == discipline.id
+        assert untouched.weekly_duration_full_class_minutes == 270
+
+    def test_retouched_duration_is_kept(self, db_session):
+        school, _, _, mef, _, _, mef_service, _ = _base_fixtures(db_session)
+        self._second_division(db_session, school, mef)
+        mef_service.update(db_session, {"weekly_duration_full_class_minutes": 240})
+        retouched, untouched = self._services(db_session, mef_service)
+        retouched.update(db_session, {"weekly_duration_full_class_minutes": 180})
+
+        mef_service.update(db_session, {"weekly_duration_full_class_minutes": 270})
+
+        assert retouched.weekly_duration_full_class_minutes == 180
+        assert untouched.weekly_duration_full_class_minutes == 270
+
+    def test_unrelated_change_keeps_a_retouched_split(self, db_session):
+        """C2 : modifier l'effectif attendu de la ligne ne régénère plus le découpage du service."""
+        _, _, _, _, _, _, mef_service, service = _base_fixtures(db_session)
+        mef_service.update(db_session, {"weekly_duration_full_class_minutes": 240})
+        rows = [r for r in service.repartitions if r.group_type == RepartitionGroupType.FULL_CLASS]
+        assert [(r.duration_minutes, r.occurrence_count) for r in rows] == [(60, 4)]
+        rows[0].update(db_session, {"duration_minutes": 120, "occurrence_count": 2})
+
+        mef_service.update(db_session, {"student_count": 30})
+
+        db_session.expire(service, ["repartitions"])
+        rows = [r for r in service.repartitions if r.group_type == RepartitionGroupType.FULL_CLASS]
+        assert [(r.duration_minutes, r.occurrence_count) for r in rows] == [(120, 2)]
+
+    def _aligned_pair(self, db):
+        school, _, _, mef, _, _, mef_service, _ = _base_fixtures(db)
+        self._second_division(db, school, mef)
+        mef_service.update(db, {"weekly_duration_full_class_minutes": 120})
+        first, second = self._services(db, mef_service)
+        Service.align_bulk(db, [first.id, second.id])
+        return school, mef, mef_service, first, second
+
+    def test_duration_reaches_a_whole_untouched_alignment(self, db_session):
+        _, _, mef_service, first, second = self._aligned_pair(db_session)
+
+        mef_service.update(db_session, {"weekly_duration_full_class_minutes": 180})
+
+        assert (first.weekly_duration_full_class_minutes, second.weekly_duration_full_class_minutes) == (180, 180)
+
+    def test_duration_skips_an_alignment_shared_with_another_mef_line(self, db_session):
+        """Un alignement qui compte un service d'une autre ligne de MEF ne reçoit pas la durée : cet
+        autre service ne changerait pas, et l'alignement perdrait son découpage commun."""
+        school, discipline, _, mef, division, mef_division, mef_service, service = _base_fixtures(db_session)
+        second_link = self._second_division(db_session, school, mef)
+        from backend.app.modules.base_school.models.mef import MefService
+        other_line = MefService.create(db_session, {"mef_id": mef.id, "subject_id": _extra_subject(db_session, discipline).id})
+        mef_service.update(db_session, {"weekly_duration_full_class_minutes": 120})
+        other_line.update(db_session, {"weekly_duration_full_class_minutes": 120})
+        other_service = db_session.query(Service).filter(Service.mef_service_id == other_line.id, Service.mef_division_id == mef_division.id).one()
+        Service.align_bulk(db_session, [service.id, other_service.id])
+        unaligned = db_session.query(Service).filter(Service.mef_service_id == mef_service.id, Service.mef_division_id == second_link.id).one()
+
+        mef_service.update(db_session, {"weekly_duration_full_class_minutes": 180})
+
+        assert service.weekly_duration_full_class_minutes == 120
+        assert other_service.weekly_duration_full_class_minutes == 120
+        assert unaligned.weekly_duration_full_class_minutes == 180
+
+    def test_revert_to_mef_restores_the_template_values(self, db_session):
+        school, discipline, _, mef, _, _, mef_service, service = _base_fixtures(db_session)
+        mef_service.update(db_session, {"weekly_duration_full_class_minutes": 240})
+        other_discipline = Discipline.create(db_session, {"code": "LM", "name": "Lettres modernes"})
+        service.update(db_session, {"discipline_id": other_discipline.id, "weekly_duration_full_class_minutes": 180})
+        assert mef_service.diverging_service_count == 1
+
+        result = Service.revert_to_mef_bulk(db_session, [service.id])
+
+        assert result == {"reverted_count": 1}
+        assert service.discipline_id == discipline.id
+        assert service.weekly_duration_full_class_minutes == 240
+        assert service.is_synced_with_mef_service is True
+        assert mef_service.diverging_service_count == 0
+
+    def test_line_without_class_services_generates_none(self, db_session):
+        school, discipline, _, mef, _, _, _, _ = _base_fixtures(db_session)
+        from backend.app.modules.base_school.models.mef import MefService
+        line = MefService.create(db_session, {"mef_id": mef.id, "subject_id": _extra_subject(db_session, discipline).id, "generates_class_services": False})
+        assert self._services(db_session, line) == []
+        # Une classe rattachée plus tard n'en reçoit pas non plus.
+        self._second_division(db_session, school, mef)
+        assert self._services(db_session, line) == []
+
+    def test_switching_a_line_off_sets_its_class_services_to_zero(self, db_session):
+        school, _, _, mef, _, _, mef_service, _ = _base_fixtures(db_session)
+        self._second_division(db_session, school, mef)
+        mef_service.update(db_session, {"weekly_duration_full_class_minutes": 240})
+
+        mef_service.update(db_session, {"generates_class_services": False})
+
+        services = self._services(db_session, mef_service)
+        assert len(services) == 2
+        assert all(s.total_weekly_duration_minutes == 0 for s in services)
+        assert all(not s.repartitions for s in services)
+        # Réversible : « Réinitialiser depuis le MEF » rend les heures du gabarit.
+        Service.revert_to_mef_bulk(db_session, [services[0].id])
+        assert services[0].weekly_duration_full_class_minutes == 240
+
+    def test_revert_to_mef_is_offered_on_services(self):
+        ids = [action["id"] for action in Service.__actions__]
+        assert ids[0] == "revert_to_mef_bulk" and "align_bulk" in ids
 
 
 class TestServiceRepartition:
@@ -737,7 +878,7 @@ class TestAlignment:
         alignment = Alignment.create(db_session, {"code": "AL4", "name": "Alignement Test 4"})
         # duration_minutes=60 (plutôt que 30) sur la ligne BIWEEKLY : la somme des 2 lignes FULL_CLASS
         # (120 + 30) doit rester un multiple du créneau standard (voir _recompute_service_weekly_durations).
-        r1_a = ServiceRepartition.create(db_session, {"service_id": s1.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
+        ServiceRepartition.create(db_session, {"service_id": s1.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
         r1_b = ServiceRepartition.create(db_session, {"service_id": s1.id, "occurrence_count": 1, "duration_minutes": 60, "periodicity": "BIWEEKLY"})
         ServiceRepartition.create(db_session, {"service_id": s2.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
         ServiceRepartition.create(db_session, {"service_id": s2.id, "occurrence_count": 1, "duration_minutes": 60, "periodicity": "BIWEEKLY"})
@@ -786,7 +927,7 @@ class TestAlignment:
         ).one()
 
         r1 = ServiceRepartition.create(db_session, {"service_id": s1.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
-        r2 = ServiceRepartition.create(db_session, {"service_id": s2.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
+        ServiceRepartition.create(db_session, {"service_id": s2.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
 
         r1.update(db_session, {"occurrence_count": 5})
 

@@ -20,10 +20,13 @@ import enum
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from sqlalchemy import LargeBinary, inspect as sa_inspect
+from sqlalchemy import LargeBinary
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import RelationshipDirection
 
 from backend.app.core.i18n import gettext
+from backend.app.core.images import THUMBNAIL_OF
+from backend.app.core.models.stored import is_stored
 
 AUDIT_COLUMNS = ("create_user_id", "write_user_id", "create_date", "write_date")
 # Colonnes techniques jamais proposées en tant que telles : `id` et `external_id` forment la colonne
@@ -41,7 +44,7 @@ class ExchangeField:
     target: Optional[type] = None   # modèle visé (relations)
     relation: Optional[str] = None  # nom de la relation SQLAlchemy (many2one, collections)
     python_type: Any = None
-    enum_class: Optional[type] = None
+    enum_class: Optional[type[enum.Enum]] = None
     options: list = field(default_factory=list)   # [{value, label}] d'un champ de sélection
     nullable: bool = True
     importable: bool = True
@@ -50,6 +53,16 @@ class ExchangeField:
     @property
     def is_relation(self) -> bool:
         return self.kind in ("many2one", "many2many", "one2many")
+
+    @property
+    def relation_key(self) -> str:
+        """
+        `relation` d'un champ qu'on suit : étape d'un chemin (`resolve_path` refuse une étape sans
+        relation), collection (`model_fields` la renseigne toujours). Un many2one sans relation
+        SQLAlchemy reste possible ailleurs : là, lire `relation`.
+        """
+        assert self.relation is not None, f"« {self.name} » n'a pas de relation SQLAlchemy"
+        return self.relation
 
     def as_dict(self) -> dict:
         return {
@@ -115,8 +128,10 @@ def model_fields(model) -> list[ExchangeField]:
     for name in ordered_names(list(columns), places):
         column = columns[name]
         info = column.info or {}
+        # Colonnes compagnes d'une image (vignette, empreinte : core/images.py) : calculées d'après
+        # la photo, qui n'est elle-même ni exportée ni importée.
         if name in TECHNICAL_COLUMNS or info.get("private") or isinstance(column.type, LargeBinary) \
-                or info.get("type") in BINARY_UI_TYPES:
+                or info.get("type") in BINARY_UI_TYPES or info.get(THUMBNAIL_OF):
             continue
         try:
             python_type = column.type.python_type
@@ -137,7 +152,8 @@ def model_fields(model) -> list[ExchangeField]:
             name=name, label=_label(info, name), kind="column", model=model, python_type=python_type,
             enum_class=enum_class if isinstance(enum_class, type) and issubclass(enum_class, enum.Enum) else None,
             options=_options(info), nullable=column.nullable and not info.get("required"),
-            importable=name not in AUDIT_COLUMNS,
+            # Champ calculé stocké (core/models/stored.py) : exporté, jamais importé.
+            importable=name not in AUDIT_COLUMNS and not is_stored(model, name),
         ))
 
     related = list(getattr(model, "_fields", []))
@@ -148,6 +164,8 @@ def model_fields(model) -> list[ExchangeField]:
         if info.get("type") in BINARY_UI_TYPES:
             continue
         if name in related:
+            # Nom pris dans `model._fields` : un `related_field` de la classe, jamais absent.
+            assert descriptor is not None
             result.append(ExchangeField(
                 name=name, label=_label(info, name), kind="related", model=model,
                 relation=descriptor.relation_name, options=_options(info),
@@ -185,7 +203,11 @@ class FieldPath:
     @property
     def label(self) -> str:
         parts = [step.label for step in self.steps]
-        parts.append("ID" if self.external_id else self.leaf.label)
+        if self.external_id:
+            parts.append("ID")
+        else:
+            assert self.leaf is not None  # seul « champ/id » (external_id) n'a pas de feuille
+            parts.append(self.leaf.label)
         return " / ".join(parts)
 
 

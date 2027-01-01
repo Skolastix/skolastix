@@ -1,0 +1,10 @@
+{
+ "_comment": "Référence du cliquet de tools/quality/ratchet.py (specs/architecture.md § 9.M) : nombre d'erreurs tolérées par fichier et par règle. Ne se réécrit qu'avec `ratchet.py eslint --update`, après avoir CORRIGÉ des erreurs.",
+ "counts": {
+  "frontend/src/components/list/listTypes.ts": {
+   "@typescript-eslint/no-explicit-any": 1
+  }
+ },
+ "tool": "eslint",
+ "total": 1
+}

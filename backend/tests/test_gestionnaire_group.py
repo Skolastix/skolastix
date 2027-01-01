@@ -6,11 +6,20 @@ comptes, et du compte public d'une instance de démonstration (specs/architectur
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models import School, SystemSetting, Teacher, User, ResGroup
+from backend.app.core.models import ResGroup, SystemSetting, User
 from backend.app.core.models.base import AccessDeniedError, Base
 from backend.app.core.modules.security import (
-    ADMIN, CORE_TABLES, EXPORT_GROUP, GESTIONNAIRE, IMPORT_GROUP, PERMS, compute_rights, sync_rights,
+    ADMIN,
+    CORE_TABLES,
+    EXPORT_GROUP,
+    GESTIONNAIRE,
+    IMPORT_GROUP,
+    PERMS,
+    compute_rights,
+    sync_rights,
 )
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school")
@@ -60,6 +69,7 @@ def test_rights_are_admin_rights_minus_administration():
     assert {EXPORT_GROUP, IMPORT_GROUP} <= set(gestionnaire.implies)
 
 
+@pytest.mark.requires_modules("base_school_french")
 def test_member_works_on_business_data(db_session):
     _gestionnaire(db_session)
     school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})
@@ -84,6 +94,7 @@ def test_member_reads_settings_but_cannot_change_them(db_session):
         setting.update(db_session, {"value": "45"})
 
 
+@pytest.mark.requires_modules("base_school_french")
 def test_renaming_a_person_linked_to_an_account_updates_the_account(db_session):
     # La recopie vers le compte est une conséquence de l'écriture sur la personne, faite en mode
     # système : sans elle, le Gestionnaire ne pourrait plus corriger le nom d'un enseignant.
@@ -100,6 +111,7 @@ def test_renaming_a_person_linked_to_an_account_updates_the_account(db_session):
     assert db_session.get(User, account.id).last_name == "Nouveau"
 
 
+@pytest.mark.requires_modules("base_school_french")
 def test_deleting_a_person_linked_to_an_account_stays_refused(db_session):
     # Supprimer la personne supprime son compte : c'est de la gestion de comptes.
     school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})

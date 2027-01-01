@@ -4,9 +4,11 @@ from enum import Enum
 from pathlib import Path
 from typing import Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, YamlConfigSettingsSource
-from backend.app.core.i18n import _
+from sqlalchemy.engine import URL
+
+from backend.app.core.i18n import N_, _
 
 # backend/app/core/config.py -> racine du dépôt (4 parents : core, app, backend, racine)
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -46,6 +48,18 @@ class DatabaseConfig(BaseModel):
         if self.backend == DatabaseBackend.POSTGRESQL and not self.host:
             raise ValueError(_("database.host est obligatoire quand database.backend=postgresql."))
         return self
+
+    # Lectures typées des deux champs que la validation ci-dessus exige selon le backend : à
+    # n'appeler que sous ce backend (None ailleurs, d'où les deux champs Optional).
+    @property
+    def sqlite_directory(self) -> str:
+        assert self.directory is not None, "database.directory n'est renseigné que sous SQLite"
+        return self.directory
+
+    @property
+    def postgresql_host(self) -> str:
+        assert self.host is not None, "database.host n'est renseigné que sous PostgreSQL"
+        return self.host
 
 
 class ServerConfig(BaseModel):
@@ -157,6 +171,13 @@ class PushConfig(BaseModel):
     # Contact de l'émetteur, transmis aux services de notification (RFC 8292) : `mailto:…` ou une
     # adresse https ; à défaut, server.public_base_url.
     subject: Optional[str] = None
+    # Services de notification des navigateurs auxquels le serveur accepte d'envoyer (audit
+    # d'architecture, SEC-4 « SSRF », voir core/outbound.py) : un abonnement vers tout autre hôte
+    # est refusé à l'enregistrement, et ignoré à l'envoi. Nom exact, ou `*.domaine` pour ses
+    # sous-domaines. La liste couvre Chrome (et Edge sous Android), Firefox, Safari et Edge.
+    allowed_hosts: list[str] = Field(default_factory=lambda: [
+        "fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com", "*.notify.windows.com",
+    ])
 
 
 class PrintingConfig(BaseModel):
@@ -230,19 +251,44 @@ class AuthConfig(BaseModel):
     # Durée maximale d'INACTIVITÉ avant qu'une session instance (core/instance_session.py) expire —
     # pas une durée fixe depuis la connexion : chaque requête authentifiée valide fait glisser la
     # fenêtre (voir instance_session.py::require_instance_session).
-    # Ramené de 30 jours à 12 heures : une session sans état serveur ne peut pas être révoquée à
-    # distance autrement qu'en changeant le mot de passe (voir User.session_epoch), et une fenêtre
-    # d'un mois sur un poste partagé d'établissement (salle des professeurs, poste de vie scolaire)
-    # est la plus grande exposition résiduelle de l'authentification. 12 h couvre confortablement
-    # une journée de travail sans jamais enjamber la nuit.
+    # Ramené de 30 jours à 12 heures : une fenêtre d'un mois sur un poste partagé d'établissement
+    # (salle des professeurs, poste de vie scolaire) était la plus grande exposition résiduelle de
+    # l'authentification. 12 h couvre confortablement une journée de travail sans jamais enjamber la
+    # nuit. Les sessions sont aussi révocables (core/session_revocation.py).
     session_idle_timeout_minutes: int = 60 * 12
+    # Durée de vie ABSOLUE d'une session, comptée depuis la connexion : au-delà, il faut se
+    # reconnecter, même en restant actif (audit d'architecture, SEC-5 point 5). La fenêtre
+    # d'inactivité ci-dessus glisse ; celle-ci non : un cookie volé ne sert jamais plus longtemps.
+    # 12 heures : une journée de travail, jamais la nuit. Une instance où chacun travaille sur son
+    # propre poste peut l'allonger (par exemple 7 jours, 10080), en gardant l'inactivité courte.
+    session_absolute_timeout_minutes: int = 60 * 12
+
+    @field_validator("session_idle_timeout_minutes", "session_absolute_timeout_minutes")
+    @classmethod
+    def _positive_session_duration(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError(_("auth : session_idle_timeout_minutes et session_absolute_timeout_minutes doivent valoir au moins 1."))
+        return value
+
     # Limitation de débit applicative sur les points d'entrée d'authentification (voir
     # core/rate_limit.py) : nombre de tentatives RETENUES par fenêtre glissante et par clé
     # (IP + identifiant visé). 0 désactive complètement le mécanisme — à ne faire que si fail2ban
     # est réellement déployé ET vérifié, puisqu'il ne resterait plus aucune limite applicative.
     # Ne compte que les ÉCHECS pour les connexions : un utilisateur légitime ne s'auto-bloque pas.
+    # Compteurs propres à chaque worker : plafonds multipliés par le nombre de workers (4 au plus
+    # avec le paquet). Fenêtre d'une heure (15 minutes avant le 2026-12-30, décision de
+    # l'utilisateur, audit BACK-8) : voir core/rate_limit.py et architecture.md §17.H.
     rate_limit_attempts: int = 10
-    rate_limit_window_minutes: int = 15
+    rate_limit_window_minutes: int = 60
+    # Deux compteurs de plus pour la connexion locale (audit d'architecture, SEC-4), même fenêtre :
+    # - par ADRESSE IP, tous comptes confondus : arrête la « pulvérisation » (un mot de passe courant
+    #   essayé sur mille comptes, qui ne touchait jamais deux fois le même compteur). Plus large que
+    #   le compteur par compte : un établissement sort souvent par une seule adresse ;
+    # - par COMPTE (base + identifiant), toutes adresses confondues : protège un compte visé depuis
+    #   plusieurs adresses. Revers assumé : au-delà, le compte est bloqué pour tout le monde le temps
+    #   de la fenêtre, titulaire compris.
+    rate_limit_attempts_per_ip: int = 50
+    rate_limit_attempts_per_account: int = 20
     # Créer automatiquement un compte (sans aucun droit) pour une identité FÉDÉRÉE inconnue de la
     # base qu'elle vient de désigner — voir database.py::current_db_user. Faux par défaut : c'est
     # l'administrateur de l'établissement qui déclare ses utilisateurs (ou le pré-appariement par
@@ -307,6 +353,13 @@ class IdentityProviderConfig(BaseModel):
       (voir Authlib, backend/app/core/oidc.py).
     - "local_password" : aucun paramètre — les identifiants vivent dans `user_identity_providers`
       de chaque base (voir UserIdentityProvider.verify_local_password).
+
+    `trust_email` (OIDC, faux par défaut) : l'adresse renvoyée par ce fournisseur fait autorité même
+    sans la revendication `email_verified` — un annuaire académique qui n'émet que des adresses
+    qu'il gère lui-même, par exemple. Sans ce réglage, seule une adresse dont le fournisseur affirme
+    l'avoir vérifiée (`email_verified: true`) peut promouvoir un compte « en attente » (voir
+    database.py::current_db_user et l'audit d'architecture du 2026-12-29, SEC-5). À ne JAMAIS
+    activer pour un fournisseur où chacun déclare l'adresse de son choix.
     """
     key: str
     label: str
@@ -314,11 +367,12 @@ class IdentityProviderConfig(BaseModel):
     active: bool = True
     protocol: str
     params: dict = {}
+    trust_email: bool = False
 
 
-# Valeur de démonstration de `secret_key` — publique (elle est dans le dépôt), donc inutilisable
-# ailleurs que sur un poste de développement : `core/startup_checks.py` refuse de démarrer avec
-# elle dès que `server.public_base_url` désigne autre chose qu'un hôte local.
+# Ancienne valeur de démonstration de `secret_key`, publique (elle est dans le dépôt et dans de
+# vieux instance.yaml) : elle ne signe plus JAMAIS rien. Trouvée dans la configuration, elle est
+# traitée comme une clé absente (voir core/secret_key.py, audit d'architecture du 2026-12-29, SEC-5).
 DEMO_SECRET_KEY = "klepsydrix-dev-secret-change-me"
 
 _ENV_PLACEHOLDER = re.compile(r"^\$\{env:([A-Za-z_][A-Za-z0-9_]*)\}$")
@@ -356,7 +410,9 @@ class Settings(BaseSettings):
     server: ServerConfig = ServerConfig()
     logging: LoggingConfig = LoggingConfig()
     identity_providers: list[IdentityProviderConfig] = [
-        IdentityProviderConfig(key="local", label="Compte local", protocol="local_password", active=True),
+        # Libellé par défaut marqué (N_) et traduit à la sortie (auth_endpoints.list_providers) ; un
+        # libellé écrit dans instance.yaml par l'administrateur s'affiche tel quel.
+        IdentityProviderConfig(key="local", label=N_("Compte local"), protocol="local_password", active=True),
     ]
     super_admins: list[SuperAdminPair] = []
     master_db_local_auth: MasterAuthConfig = MasterAuthConfig()
@@ -364,12 +420,12 @@ class Settings(BaseSettings):
     push: PushConfig = PushConfig()
     printing: PrintingConfig = PrintingConfig()
     auth: AuthConfig = AuthConfig()
-    # Signe les cookies de session instance (itsdangerous, voir core/instance_session.py) — valeur
-    # de démonstration ci-dessous, à surcharger IMPÉRATIVEMENT en production (${env:...}, voir
-    # instance.example.yaml) : quiconque la connaît peut forger une session pour n'importe qui.
-    # Ce n'est plus seulement un avertissement : `core/startup_checks.py` REFUSE de démarrer si
-    # elle est encore là alors que `server.public_base_url` n'est pas un hôte local.
-    secret_key: str = DEMO_SECRET_KEY
+    # Signe les cookies de session instance (itsdangerous, voir core/instance_session.py) :
+    # quiconque la connaît peut forger une session pour n'importe qui. Ne jamais la lire ici
+    # directement : `core/secret_key.py::instance_secret_key()` donne la clé réellement utilisée.
+    # Absente (ou `${env:...}` sans variable, ou l'ancienne valeur de démonstration) : une clé est
+    # tirée au hasard au premier démarrage et rangée dans `run/secret_key` (0600).
+    secret_key: Optional[str] = None
 
     # Instance de démonstration ouverte au public, avec un compte partagé (voir
     # specs/architecture.md §27.I) : bandeau d'avertissement, aucun changement ni réinitialisation
@@ -418,28 +474,36 @@ class Settings(BaseSettings):
 settings = Settings()
 
 
-def build_database_url(db_name: str) -> str:
+def build_database_url(db_name: str) -> URL:
     """
     Construit l'URL SQLAlchemy d'une base nommée `db_name`, selon `settings.database.backend`.
-    Pont temporaire mono-base pour ce lot : `database.py` l'appelle avec un nom fixe en attendant
-    le registre multi-base (résolution par en-tête HTTP, voir specs/) qui appellera cette même
-    fonction avec le slug de base résolu par requête.
+    Appelée par le registre des bases (db_registry.engine_for, qui a déjà validé le nom) et pour la
+    base de maintenance PostgreSQL (`postgres`).
+
+    `URL.create` plutôt qu'une chaîne assemblée (audit d'architecture du 2026-12-29, SEC-2) : chaque
+    composant y reste à sa place. Concaténé, un nom de base comme `x?host=203.0.113.9` déplaçait la
+    connexion vers un hôte arbitraire, avec les identifiants du rôle applicatif ; un mot de passe
+    contenant `@` ou `/` cassait l'URL. Ici, le nom n'est jamais qu'un nom de base.
     """
     cfg = settings.database
     if cfg.backend == DatabaseBackend.SQLITE:
-        directory = Path(cfg.directory).expanduser()
+        directory = Path(cfg.sqlite_directory).expanduser()
         # Un chemin relatif est résolu contre la racine du dépôt, pas le répertoire courant du
         # process (indéterminé selon comment/où le serveur ou pytest sont lancés) — reproduit le
         # comportement de l'ancienne config (DATABASE_URL=sqlite:///./timetable.db).
         if not directory.is_absolute():
             directory = REPO_ROOT / directory
         path = directory.resolve() / f"{db_name}.db"
-        return f"sqlite:///{path}"
+        return URL.create("sqlite", database=str(path))
 
     # PostgreSQL : host commençant par "/" = connexion par socket local (peer/ident), sinon TCP.
-    auth = cfg.user or ""
-    if cfg.password:
-        auth += f":{cfg.password}"
-    if cfg.host.startswith("/"):
-        return f"postgresql+psycopg://{auth}@/{db_name}?host={cfg.host}"
-    return f"postgresql+psycopg://{auth}@{cfg.host}:{cfg.port}/{db_name}"
+    host = cfg.postgresql_host
+    if host.startswith("/"):
+        return URL.create(
+            "postgresql+psycopg", username=cfg.user or None, password=cfg.password or None,
+            database=db_name, query={"host": host},
+        )
+    return URL.create(
+        "postgresql+psycopg", username=cfg.user or None, password=cfg.password or None,
+        host=host, port=cfg.port, database=db_name,
+    )

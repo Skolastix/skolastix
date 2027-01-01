@@ -18,11 +18,14 @@ import types
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
+from klepsydrix_solver_py import solve_classroom_assignment
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_solver.models.classroom_assignment_common import gather_classroom_assignment_data, write_back_classroom_assignment_requirements
+from backend.app.modules.timetable_solver.models.classroom_assignment_common import (
+    gather_classroom_assignment_data,
+    write_back_classroom_assignment_requirements,
+)
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
-from klepsydrix_solver_py import solve_classroom_assignment
 
 
 @dataclass

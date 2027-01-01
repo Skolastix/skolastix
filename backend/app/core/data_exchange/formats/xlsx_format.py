@@ -8,7 +8,13 @@ from __future__ import annotations
 import io
 from typing import Any, Optional
 
-from backend.app.core.data_exchange.formats import DataExchangeFormatError, Table, check_archive, needs_neutralizing, split_header
+from backend.app.core.data_exchange.formats import (
+    DataExchangeFormatError,
+    Table,
+    check_archive,
+    needs_neutralizing,
+    split_header,
+)
 from backend.app.core.i18n import _
 
 
@@ -18,7 +24,7 @@ def read(content: bytes, sheet: Optional[str] = None) -> Table:
     check_archive(content)
     try:
         workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    except Exception as error:  # openpyxl lève des erreurs de natures diverses sur un fichier abîmé
+    except Exception as error:  # noqa: BLE001 — openpyxl lève des erreurs de natures diverses sur un fichier abîmé
         raise DataExchangeFormatError(_("Classeur Excel illisible : {error}", error=error))
     try:
         if sheet:

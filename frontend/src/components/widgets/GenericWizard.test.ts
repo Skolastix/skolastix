@@ -13,7 +13,7 @@ import GenericWizard from './GenericWizard.vue';
 
 const GROUPE_PERIMETRE = {
   type: 'group',
-  string: "Périmètre de l'import",
+  label: "Périmètre de l'import",
   children: [
     { key: 'import_school', label: "Importer les données communes de l'établissement", type: 'boolean' },
     { key: 'import_teachers', label: 'Importer les enseignants', type: 'boolean' },
@@ -21,7 +21,7 @@ const GROUPE_PERIMETRE = {
   ],
 };
 
-function monter(fields: any[]) {
+function monter(fields: unknown[]) {
   setActivePinia(createPinia());
   return mount(GenericWizard, {
     props: {

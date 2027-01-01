@@ -1,3 +1,6 @@
+# ruff: noqa: BLE001
+# Script de démonstration (Playwright, edge-tts, moviepy) : chaque étape est faite au mieux, une
+# étape ratée (élément absent, réseau, voix indisponible) est affichée et l'enregistrement continue.
 """
 Script d'automatisation de démonstration vidéo - Projet Skolastix (V3 — voix edge-tts)
 
@@ -61,6 +64,17 @@ temp_video/ et horodatage de chaque segment) permet le mode --assemble-only. Sor
 DEMO_SKOLASTIX_EDGETTS_*.mp4. Le suffixe "_edgetts" date de l'époque où plusieurs variantes
 partageaient ce dossier ; il est conservé pour ne pas invalider l'état et le cache existants.
 
+VIDÉOS HORS DU DÉPÔT (audit d'architecture, TRANS-2 point 2) : la capture brute (temp_video/),
+l'état de la dernière capture (last_meta_edgetts.json) et la vidéo finale (DEMO_*.mp4) sont
+ignorés par git (.gitignore) — ils se régénèrent par ce script, et un binaire versionné reste dans
+l'historique pour toujours. Les segments audio (temp_audio/, quelques dizaines de Ko chacun) restent
+versionnés : c'est le cache qui évite de rappeler edge-tts. La vidéo finale se PUBLIE en pièce
+jointe d'une version GitHub, puis se lie depuis le site public ou le README par l'adresse de la
+pièce jointe :
+    gh release upload <version> DEMO_SKOLASTIX_EDGETTS_<horodatage>.mp4
+(ou, pour une vidéo indépendante des versions, une version dédiée, par exemple `demo-video`,
+dont on remplace la pièce jointe : `gh release upload demo-video <fichier> --clobber`).
+
 
 STRUCTURE DU SCRIPT :
 --------------------
@@ -76,20 +90,20 @@ STRUCTURE DU SCRIPT :
     - assemble : Assemble les clips et mixe l'audio en respectant les timestamps réels.
 
 """
-import os
 import asyncio
-import time
-import subprocess
-import sys
 import hashlib
 import json
+import os
 import socket
+import subprocess
+import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
 import moviepy as mp
-from playwright.async_api import async_playwright
 from PIL import Image, ImageDraw, ImageFont
+from playwright.async_api import async_playwright
 
 # --- CONFIGURATION GÉNÉRALE ---
 BASE_DIR = Path(__file__).parent.absolute()
@@ -428,7 +442,7 @@ async def stop_solver_if_running(page, timeout=2000, wait_gone_timeout=25000, wa
     naviguer dans le menu — timeout 30s). close_modal() ne suffit pas ici : cet overlay n'a pas de
     .btn-close, seulement ce bouton dédié.
 
-    L'arrêt est ASYNCHRONE côté backend (endpoint POST /api/timetable/stop, message "Résolution
+    L'arrêt est ASYNCHRONE côté backend (endpoint POST /api/solver/stop, message "Résolution
     annulée" mais `terminate_early()` de Timefold met un moment à réellement s'arrêter — piège
     découvert lui aussi en testant : un clic sur "Arrêter le calcul" suivi d'une pause fixe de
     0.5s ne suffit pas, l'overlay reste affiché et bloque le segment suivant, voire fuit jusqu'à
@@ -444,7 +458,7 @@ async def stop_solver_if_running(page, timeout=2000, wait_gone_timeout=25000, wa
     `if SolverState.get_status(slug) in ("SOLVING", "QUEUED"): return` — mais le RPC appelant
     répond quand même {"status": "success"} sans jamais avoir rien démarré. Rien ne le signale
     côté IHM : le wizard suivant reste simplement ouvert, aucun overlay solveur n'apparaît jamais.
-    D'où le sondage explicite de GET /api/timetable/status ci-dessous, jusqu'à lire "NOT_SOLVING"
+    D'où le sondage explicite de GET /api/solver/status ci-dessous, jusqu'à lire "NOT_SOLVING"
     côté backend — la disparition de l'overlay ne suffit pas à le garantir."""
     try:
         overlay = page.locator(".solver-overlay-fullscreen")
@@ -460,7 +474,7 @@ async def stop_solver_if_running(page, timeout=2000, wait_gone_timeout=25000, wa
         deadline = time.time() + wait_backend_timeout / 1000
         while time.time() < deadline:
             resp = await page.request.get(
-                f"{BASE_URL}/api/timetable/status",
+                f"{BASE_URL}/api/solver/status",
                 headers={"X-Skolastix-Database": DEMO_DB},
             )
             if resp.ok:
@@ -700,12 +714,12 @@ async def capture(durations):
             finally:
                 await close_modal(page)
             try:
-                await open_tree_path(page, ["Pré-rentrée", "Générer les groupes de spécialité"])
+                await open_tree_path(page, ["Pré-rentrée", "2. Élèves", "Répartir les élèves dans les groupes"])
                 await page.wait_for_selector(".generic-wizard", timeout=15000)
                 await asyncio.sleep(1.5)
-                print("  ✅ Wizard 'Générer les groupes de spécialité' affiché")
+                print("  ✅ Wizard 'Répartir les élèves dans les groupes' affiché")
             except Exception as e:
-                print(f"  ⚠️  Générer les groupes de spécialité : {e}")
+                print(f"  ⚠️  Répartir les élèves dans les groupes : {e}")
             finally:
                 await close_modal(page)
             await narrator.end(padding=1.0)

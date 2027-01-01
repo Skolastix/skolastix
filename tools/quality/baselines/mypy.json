@@ -1,0 +1,6 @@
+{
+ "_comment": "Référence du cliquet de tools/quality/ratchet.py (specs/architecture.md § 9.M) : nombre d'erreurs tolérées par fichier et par règle. Ne se réécrit qu'avec `ratchet.py mypy --update`, après avoir CORRIGÉ des erreurs.",
+ "counts": {},
+ "tool": "mypy",
+ "total": 0
+}

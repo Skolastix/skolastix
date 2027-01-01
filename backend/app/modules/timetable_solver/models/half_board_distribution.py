@@ -83,7 +83,7 @@ def balanced_capacities(units: list[tuple[int, set]], capacities: list[Optional[
     if total == 0:
         return list(capacities)
 
-    def capped(limit: int) -> list[int]:
+    def capped(limit: int) -> list[Optional[int]]:
         return [limit if capacity is None else min(capacity, limit) for capacity in capacities]
 
     base = assign_seats(units, capacities)[1]
@@ -116,7 +116,7 @@ class HalfBoardDistributionLine(TransientModel):
             setattr(self, name, values.get(name))
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         return _slice(distribution_lines(db, cls), domain, limit, offset)
 
 
@@ -133,7 +133,7 @@ def distribution_lines(db: Session, line_class=HalfBoardDistributionLine) -> lis
     placed = [(c, timeslots[c.timeslot_id]) for c in data.courses if c.timeslot_id in timeslots and c.half_board_profile_ids]
     alternating = any(c.week_type in ("A", "B") for c, _ts in placed)
     weeks = ["A", "B"] if alternating else ["W"]
-    rows = []
+    rows: list = []
     for day in range(1, 8):
         day_services = [s for s in services if day in s.days]
         if not day_services:

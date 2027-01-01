@@ -1,12 +1,13 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
 import json
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, UniqueConstraint, Float, func
-from sqlalchemy.orm import relationship
+from typing import Optional
+
+from sqlalchemy import Integer, func
 from sqlalchemy.ext.hybrid import hybrid_property
+from sqlalchemy.orm import Mapped, mapped_column
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
-from backend.app.core.i18n import _, N_
+
 
 def _get_standard_duration_minutes() -> int:
     """STANDARD_TIMESLOT_DURATION dans une session dédiée — pour les contextes sans session déjà
@@ -16,10 +17,10 @@ def _get_standard_duration_minutes() -> int:
     d'affichage, identique pour tout le monde, depuis un contexte qui n'a structurellement pas
     d'utilisateur courant. Aucune donnée d'établissement n'en sort."""
     from backend.app.core.database import SessionLocal
-    from backend.app.core.models.system_setting import SystemSetting
+    from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
     db = SessionLocal()
     try:
-        return int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
+        return standard_timeslot_duration(db)
     finally:
         db.close()
 
@@ -31,7 +32,7 @@ class Timeslot(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : créneaux générés par l'assistant de grille horaire, uniques par jour et heure.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     day_of_week: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": N_("Jour de la semaine"), "min": 1, "max": 7}) # 1 = Lundi, 6 = Samedi
     minutes_from_midnight: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": N_("Heure de début (minutes)"), "min": 0, "max": 1440, "step": get_dynamic_step})          # ex: 480 = 8h00, 510 = 8h30
 
@@ -59,12 +60,10 @@ class Timeslot(Base):
 
     @constrains('minutes_from_midnight')
     def _validate_hour_overflow(self, db):
-        if self.minutes_from_midnight < 0:
-            raise ValueError(_("L'heure d'un créneau ne peut pas être négative."))
-            
-        from backend.app.core.models.system_setting import SystemSetting
-        val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
-        duration = int(val)
+        # Heure négative : refusée avant, par la borne déclarée (`min: 0`, core/models/bounds.py).
+        # Restent ici les deux règles qui dépendent de la durée standard, plus strictes que `max: 1440`.
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
+        duration = standard_timeslot_duration(db)
         
         if self.minutes_from_midnight + duration > 24 * 60:
             raise ValueError(_("Le créneau (avec une durée de {duration}min) déborde sur la journée suivante (> 24h).", duration=duration))
@@ -90,17 +89,18 @@ class Timeslot(Base):
     @hybrid_property
     def active(self) -> bool:
         from sqlalchemy.orm import object_session
-        from backend.app.core.models.system_setting import SystemSetting
+
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
         db = object_session(self)
-        duration = (
-            int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
-            if db is not None else _get_standard_duration_minutes()
-        )
+        duration = standard_timeslot_duration(db) if db is not None else _get_standard_duration_minutes()
         return self.minutes_from_midnight % duration == 0
 
-    @active.expression
+    # Idiome de SQLAlchemy (expression SQL du même nom) : mypy y voit une redéfinition.
+    @active.expression  # type: ignore[no-redef]
     def active(cls):
-        from sqlalchemy import cast, Integer, select as sa_select
+        from sqlalchemy import Integer, cast
+        from sqlalchemy import select as sa_select
+
         from backend.app.core.models.system_setting import SystemSetting
         duration_subquery = (
             sa_select(cast(SystemSetting.value, Integer))
@@ -114,10 +114,11 @@ class Timeslot(Base):
         return cls.read(db, domain={"active": True})
 
 
-    # Index unique composé pour empêcher les doublons de créneaux
-    __table_args__ = (
-        UniqueConstraint("day_of_week", "minutes_from_midnight", name="uq_timeslot_day_minutes"),
-    )
+    # Un créneau par jour et par heure de début.
+    _unique = [
+        ("uq_timeslot_day_minutes", ("day_of_week", "minutes_from_midnight"),
+         N_("Un créneau commence déjà à cette heure ce jour-là.")),
+    ]
 
     def get_offset_timeslot(self, db, offset: int):
         """
@@ -185,12 +186,12 @@ class Timeslot(Base):
         Course._sync_vals_from_parent, parent_timeslot_offset) : dépositionner le parent invalide
         donc toute la composition sans avoir à parcourir les enfants séparément.
         """
-        from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
-        from backend.app.core.models.system_setting import SystemSetting
         from backend.app.modules.timetable_base.models.course import Course
+        from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
 
         day_settings = db.query(GridDaySettings).filter(GridDaySettings.day_of_week == day_of_week).first()
-        duration = int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
+        duration = standard_timeslot_duration(db)
 
         new_minutes = set()
         if day_settings and day_settings.hour_day_start_minutes_after_midnight is not None:
@@ -236,13 +237,15 @@ class Timeslot(Base):
         matinale (toutes GridDaySettings confondues) — évite une requête SQL par ligne pour
         intraday_sequence_number/public_display_* (même piège que Timeslot.active, voir plus haut)."""
         if getattr(db, "_grid_context_cache", None) is None:
-            from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
             from backend.app.core.models.system_setting import SystemSetting
-            duration = int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
+            from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
+            settings = SystemSetting.get_system_setting_values(
+                db, ("STANDARD_TIMESLOT_DURATION", "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"))
+            duration = int(settings["STANDARD_TIMESLOT_DURATION"])
             min_start = db.query(func.min(GridDaySettings.hour_day_start_minutes_after_midnight)).filter(
                 GridDaySettings.hour_day_start_minutes_after_midnight.isnot(None)
             ).scalar()
-            raw_display = SystemSetting.get_system_setting_value(db, "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE")
+            raw_display = settings["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"]
             display_by_sequence = json.loads(raw_display) if raw_display else {}
             db._grid_context_cache = (duration, min_start, display_by_sequence)
         return db._grid_context_cache

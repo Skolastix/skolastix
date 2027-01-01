@@ -5,13 +5,14 @@ contrôles, ajoutés au `SystemSetting` du socle (voir models/system_setting.py,
 déclarées par base_school (nommage des parties de classe et des groupes, année scolaire).
 """
 import enum
+from typing import TYPE_CHECKING, Any, Optional
 
 from sqlalchemy import func
 
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
-from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
-from backend.app.core.i18n import _, N_
 
 
 class SystemSettingKey(str, enum.Enum):
@@ -36,7 +37,7 @@ K = SystemSettingKey
 # que Timeslot.day_of_week (voir time_utils.day_of_week_label, seule source de vérité du libellé).
 FIRST_DAY_OF_THE_WEEK_OPTIONS = [{"value": str(d), "label": day_of_week_label(d)} for d in range(1, 8)]
 SETTINGS_SECTION_GRID = declare_setting_section("timetable_grid", N_("Grille horaire"), sequence=20)
-_GRID = {"section": SETTINGS_SECTION_GRID}
+_GRID: dict[str, Any] = {"section": SETTINGS_SECTION_GRID}
 declare_setting(K.STANDARD_TIMESLOT_DURATION.value, N_("Durée minimale d'un créneau"), required=True, value_type="number",
                 unit=N_("min"), min=1, default="30", help=N_("Pas de la grille horaire. L'assistant « Grille horaire » le règle avec la grille."), **_GRID)
 declare_setting(K.FIRST_DAY_OF_THE_WEEK.value, N_("Premier jour de la semaine"), required=True,
@@ -56,15 +57,37 @@ declare_setting(K.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value, N_("Horaires affichés
 # Valeurs autorisées pour les paramètres de type "liste déroulante" (*_NUMBER_FORMAT) : voir le
 # module base_school, qui les déclare.
 from backend.app.modules.base_school.models.settings import (  # noqa: E402,F401
-    NUMBER_FORMAT_ALPHABETIC, NUMBER_FORMAT_NUMERIC, NUMBER_FORMAT_CHOICES,
+    NUMBER_FORMAT_ALPHABETIC,
+    NUMBER_FORMAT_CHOICES,
+    NUMBER_FORMAT_NUMERIC,
 )
 
 
-class SystemSettingTimetable(ModelExtension):
+def standard_timeslot_duration(db) -> int:
+    """
+    Pas de la grille horaire (STANDARD_TIMESLOT_DURATION), en minutes : l'accesseur typé de ce
+    paramètre, lu partout dans l'emploi du temps. Une valeur absente ou non numérique lève une
+    ValueError (`SystemSettingTimetable.get_system_setting_value`, ci-dessous).
+    """
+    value = SystemSetting.get_system_setting_value(db, K.STANDARD_TIMESLOT_DURATION.value)
+    # Jamais None : la surcharge de ce module refuse une valeur absente (ValueError).
+    assert value is not None
+    return int(value)
+
+
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _SystemSettingExtension = SystemSetting
+else:
+    _SystemSettingExtension = ModelExtension
+
+
+class SystemSettingTimetable(_SystemSettingExtension):
     __extends__ = SystemSetting
 
     @classmethod
-    def get_system_setting_value(cls, db, key: str, **kwargs) -> str:
+    def get_system_setting_value(cls, db, key: str, **kwargs) -> Optional[str]:
         value = super().get_system_setting_value(db, key, **kwargs)
         if key == "STANDARD_TIMESLOT_DURATION":
             if not value or not value.isdigit():
@@ -112,9 +135,8 @@ class SystemSettingTimetable(ModelExtension):
             raise ValueError(_("L'heure de début d'une récréation doit être un nombre de minutes après minuit."))
         minutes = int(value)
 
-        from backend.app.modules.timetable_base.models.timeslot import Timeslot
         from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
-        duration = int(cls.get_system_setting_value(db, SystemSettingKey.STANDARD_TIMESLOT_DURATION.value))
+        duration = standard_timeslot_duration(db)
         min_start = db.query(func.min(GridDaySettings.hour_day_start_minutes_after_midnight)).filter(
             GridDaySettings.hour_day_start_minutes_after_midnight.isnot(None)
         ).scalar()
@@ -149,15 +171,16 @@ class SystemSettingTimetable(ModelExtension):
     )
 
     @classmethod
-    def create(cls, db, vals: dict, bypass_grid_checks: bool = False, **kwargs):
+    def create(cls, db, vals: dict, *, bypass_grid_checks: bool = False, **kwargs):
         instance = super().create(db, vals, bypass_grid_checks=bypass_grid_checks, **kwargs)
         key = vals.get("key")
-        if (key.value if hasattr(key, "value") else key) in cls._GRID_CONTEXT_KEYS:
+        # Clé passée en texte ou en membre de `SystemSettingKey`.
+        if getattr(key, "value", key) in cls._GRID_CONTEXT_KEYS:
             from backend.app.modules.timetable_base.models.timeslot import Timeslot
             Timeslot.invalidate_grid_context(db)
         return instance
 
-    def update(self, db, vals: dict, bypass_grid_checks: bool = False, **kwargs):
+    def update(self, db, vals: dict, *, bypass_grid_checks: bool = False, **kwargs):
         if 'value' in vals and str(vals['value']) != str(self.value):
             # Contrôle de la valeur d'abord (comme avant), pour que l'invalidation du cache de la
             # grille ne parte jamais sur une valeur refusée.
@@ -167,7 +190,10 @@ class SystemSettingTimetable(ModelExtension):
                 Timeslot.invalidate_grid_context(db)
 
         if self.key == SystemSettingKey.STANDARD_TIMESLOT_DURATION and 'value' in vals and str(vals['value']) != str(self.value):
-            from backend.app.modules.timetable_base.models.time_utils import STANDARD_TIMESLOT_DURATION_MIN_MINUTES, STANDARD_TIMESLOT_DURATION_MAX_MINUTES
+            from backend.app.modules.timetable_base.models.time_utils import (
+                STANDARD_TIMESLOT_DURATION_MAX_MINUTES,
+                STANDARD_TIMESLOT_DURATION_MIN_MINUTES,
+            )
             new_val = str(vals['value'])
             if not new_val.isdigit() or not (STANDARD_TIMESLOT_DURATION_MIN_MINUTES <= int(new_val) <= STANDARD_TIMESLOT_DURATION_MAX_MINUTES):
                 raise ValueError(

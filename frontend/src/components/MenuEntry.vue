@@ -6,7 +6,7 @@
     <BaseIcon v-if="node.action" name="play" class="menu-wizard-icon" />
     <span class="menu-label">{{ node.title }}</span>
     <span v-if="state" class="sr-only">({{ stateLabel }})</span>
-    <span v-if="badge" class="menu-badge" :class="`menu-badge-${badge.severity}`" :title="badge.labels.join('\n')">{{ badge.count }}<span class="sr-only"> : {{ badge.labels.join(', ') }}</span></span>
+    <span v-if="badge" class="menu-badge" :class="`menu-badge-${badge.severity}`" :title="badgeTooltip">{{ badge.count }}<span class="sr-only"> : {{ badge.labels.join(', ') }}</span></span>
   </span>
 </template>
 
@@ -28,6 +28,11 @@ const props = defineProps<{
   state?: StepState | null;
   badge?: ScreenBadge | null;
 }>();
+
+// Infobulle du compteur : ce qu'il compte, point par point, et où le traiter.
+const badgeTooltip = computed(() => (props.badge
+  ? [$gettext('Points à traiter, repris du tableau de bord :'), ...props.badge.labels.map((label) => `• ${label}`), $gettext('Ouvrez l’écran pour les traiter.')].join('\n')
+  : ''));
 
 const stateLabel = computed(() => {
   if (props.state === 'done') return $gettext('Terminée');

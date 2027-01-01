@@ -4,6 +4,14 @@ La couche modèle ne connaît pas FastAPI : `base.py` lève `ValueError`, `Acces
 `UnsupportedOperationError`… jamais `HTTPException` — c'est ici que le statut est décidé, une fois
 pour toutes les routes.
 
+**Une seule enveloppe** (audit d'architecture SEP-6 point 4, core/errors.py) : toute réponse en
+échec est `{"code", "message", "details"}` (plus `detail`, clé de transition égale au message),
+message traduit dans la langue de l'utilisateur. Une `AppError` (socle ou module) porte son code
+déclaré et ses détails ; `ValueError` devient `VALIDATION_ERROR` (400), `IntegrityError`
+`UNIQUE_VIOLATION` (400, message de la règle d'unicité) ou `INTEGRITY_ERROR` (400), une erreur de Pydantic `VALIDATION_ERROR` (422) avec `details.fields` ;
+une `HTTPException` garde son code, ou en reçoit un dérivé de son statut (`NOT_FOUND`…) ; toute
+autre exception, un bug, `INTERNAL_ERROR` (500), sans rien de l'exception interne.
+
 **Pourquoi centraliser plutôt qu'un try/except par endpoint** : chaque endpoint générique répétait
 la même cascade de branches, terminée par un `except Exception` fourre-tout qui transformait
 N'IMPORTE QUELLE exception en 400. Un `AttributeError`, un `KeyError`, une erreur SQLAlchemy —
@@ -23,39 +31,72 @@ import logging
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
+from backend.app.core.errors import (
+    INTEGRITY_ERROR,
+    INTERNAL_ERROR,
+    VALIDATION_ERROR,
+    AppError,
+    code_for_status,
+    error_body,
+    error_code,
+)
 from backend.app.core.i18n import _, translate_detail
-from backend.app.core.models.base import AccessDeniedError, UnsupportedOperationError
-from backend.app.core.exclusive_mode import ExclusiveModeActiveError
-from backend.app.core.pdf.pool import PrintEngineError, PrintQueueFullError, PrintTimeoutError
+from backend.app.core.models.unique import unique_violation_error
 
 logger = logging.getLogger(__name__)
 
-# (exception, statut) — l'ordre ne compte pas, Starlette résout par la classe la plus spécifique.
-BUSINESS_EXCEPTIONS = [
-    (AccessDeniedError, 403),          # moteur de droits (base.py, browse(), @requires_access)
-    (UnsupportedOperationError, 405),  # opération interdite sur ce modèle (ex: création d'un TransientModel)
-    (ExclusiveModeActiveError, 423),   # écriture pendant une résolution du solveur
-    (ValueError, 400),                 # validation métier — convention du projet
-    (PrintQueueFullError, 503),        # pool d'impression saturé (core/pdf/pool.py) : réessayer
-    (PrintTimeoutError, 504),          # conversion trop longue : réessayer n'y changerait rien
-    (PrintEngineError, 500),           # processus d'impression en échec deux fois de suite
-]
+
+def _response(status: int, code: str, message, details=None, headers=None) -> JSONResponse:
+    if error_code(code) is None:
+        # Le test des codes (tests/test_error_codes.py) l'interdit ; ici, on répond quand même.
+        logger.warning("Code d'erreur non déclaré : %s", code)
+    return JSONResponse(status_code=status, content=error_body(code, message, details), headers=headers)
 
 
-def _make_handler(status_code: int):
-    async def handler(request, exc):
-        # Message traduit dans la langue de l'utilisateur s'il figure tel quel au catalogue (un
-        # message à trous l'est déjà, par `_()`, au moment où il est levé) — voir core/i18n.
-        return JSONResponse(status_code=status_code, content={"detail": translate_detail(str(exc))})
-    return handler
+async def app_error_handler(request, exc: AppError):
+    """Erreur métier déclarée (`AppError` et ses sous-classes, du socle et des modules) : son code,
+    son statut, son message traduit et ses détails."""
+    return _response(exc.status, exc.code, exc.message, exc.details)
+
+
+async def value_error_handler(request, exc: ValueError):
+    """`ValueError` = erreur de validation métier, convention du projet (docstring du fichier)."""
+    return _response(400, VALIDATION_ERROR, str(exc))
 
 
 async def http_exception_handler(request, exc):
-    """HTTPException des routes : même traitement que FastAPI, message traduit (voir core/i18n)."""
-    from fastapi.exception_handlers import http_exception_handler as default_handler
+    """
+    `HTTPException` des routes : même statut et mêmes en-têtes, dans l'enveloppe. Son `detail` peut
+    être un texte (code dérivé du statut : `NOT_FOUND`…) ou un objet qui porte son code
+    (`{"code": "NOT_AUTHENTICATED"}`, `{"code", "message", …}` : les autres clés vont dans
+    `details`).
+    """
+    detail = exc.detail
+    headers = getattr(exc, "headers", None)
+    if isinstance(detail, dict) and isinstance(detail.get("code"), str):
+        extra = {key: value for key, value in detail.items() if key not in ("code", "message")}
+        return _response(exc.status_code, detail["code"], detail.get("message"), extra, headers)
+    message = detail if isinstance(detail, str) else None
+    if message == _status_phrase(exc.status_code):
+        # Levée sans texte (`HTTPException(413)`) : Starlette y met la formule anglaise du statut ;
+        # la description du code, traduite, la remplace.
+        message = None
+    return _response(exc.status_code, code_for_status(exc.status_code), message, None, headers)
 
-    exc.detail = translate_detail(exc.detail)
-    return await default_handler(request, exc)
+
+def _status_phrase(status: int):
+    from http import HTTPStatus
+
+    try:
+        return HTTPStatus(status).phrase
+    except ValueError:
+        return None
+
+
+async def internal_error_handler(request, exc: Exception):
+    """Exception inattendue (un bug) : 500 dans l'enveloppe, sans rien de l'exception elle-même.
+    Starlette la relance après la réponse : la pile d'appels reste au journal du serveur."""
+    return _response(500, INTERNAL_ERROR, None)
 
 
 async def integrity_error_handler(request, exc: IntegrityError):
@@ -63,16 +104,21 @@ async def integrity_error_handler(request, exc: IntegrityError):
     Violation de contrainte SQL (unicité, clé étrangère). `str(exc)` contient la requête et ses
     paramètres : journalisé, jamais renvoyé au client — un message d'erreur ne doit pas exposer le
     schéma. 400 plutôt que 409, pour ne pas changer le contrat déjà connu du frontend.
+
+    Une violation d'unicité est reconnue (core/models/unique.py, par le nom de la contrainte sous
+    PostgreSQL, par la table et les colonnes sous SQLite) : code `UNIQUE_VIOLATION` et message de la
+    règle déclarée par le modèle (`_unique`), ou tiré des libellés des champs. `create()`/`update()`
+    la traduisent déjà ; ce gestionnaire couvre une violation survenue à une autre écriture.
     """
     logger.warning("Violation de contrainte d'intégrité sur %s : %s", request.url.path, exc)
-    return JSONResponse(
-        status_code=400,
-        content={"detail": _("Cette opération viole une contrainte d'unicité ou de référence en base.")},
-    )
+    violation = unique_violation_error(exc)
+    if violation is not None:
+        return _response(violation.status, violation.code, violation.message, violation.details)
+    return _response(400, INTEGRITY_ERROR, None)
 
 
 def _resource_model_for_path(path: str):
-    """Modèle visé par une route (`/api/generic/<ressource>[/<id>]`, `/api/timetable/<ressource>/…`) :
+    """Modèle visé par une route (`/api/generic/<ressource>[/<id>]`, `/api/solver/courses/<id>/…`) :
     le premier segment du chemin qui est une ressource connue, sinon None."""
     from backend.app.core.api.generic import MODEL_MAP
     for segment in path.strip("/").split("/"):
@@ -90,7 +136,7 @@ def _field_label(model, field: str) -> str:
             title = make_pydantic_model(model).model_fields.get(field).title
             if title:
                 return translate_detail(str(title))
-        except Exception:  # un libellé introuvable ne doit jamais masquer l'erreur d'origine
+        except Exception:  # noqa: BLE001 — un libellé introuvable ne doit jamais masquer l'erreur d'origine
             logger.debug("Libellé introuvable pour %s.%s", getattr(model, "__name__", model), field)
     return field
 
@@ -136,47 +182,38 @@ def _describe_validation_error(error: dict, label: str) -> str:
 
 async def request_validation_error_handler(request, exc):
     """
-    Erreur de validation des données reçues (422, Pydantic) : une phrase par champ, en clair, dans la
-    langue de l'utilisateur, avec le libellé du champ (« Le champ « Nom du site » est obligatoire. »)
-    plutôt que le message brut de Pydantic (« body.name : Field required »). Le détail technique reste
-    disponible sous `errors` (journal, outils), le message lisible sous `detail`, que l'interface
-    affiche tel quel.
+    Erreur de validation des données reçues (422, Pydantic) : `VALIDATION_ERROR`, une phrase par
+    champ, en clair, dans la langue de l'utilisateur, avec le libellé du champ (« Le champ « Nom du
+    site » est obligatoire. ») plutôt que le message brut de Pydantic (« body.name : Field
+    required »). `message` : les phrases, une par ligne ; `details.fields` : `[{field, label,
+    message}]`, pour placer chaque message à côté de son champ ; `details.errors` : le détail
+    technique de Pydantic (journal, outils).
     """
     from fastapi.encoders import jsonable_encoder
 
     model = _resource_model_for_path(request.url.path)
-    messages = []
+    fields = []
     for error in exc.errors():
         location = [str(part) for part in error.get("loc", ()) if part not in ("body", "query", "path", "header")]
         field = location[0] if location else ""
-        messages.append(_describe_validation_error(error, _field_label(model, field) if field else _("valeur")))
-    detail = "\n".join(dict.fromkeys(messages)) or _("Les données envoyées sont invalides.")
+        label = _field_label(model, field) if field else _("valeur")
+        fields.append({"field": field, "label": label, "message": _describe_validation_error(error, label)})
+    message = "\n".join(dict.fromkeys(entry["message"] for entry in fields)) or _("Les données envoyées sont invalides.")
     errors = jsonable_encoder(exc.errors(), custom_encoder={Exception: str})
-    return JSONResponse(status_code=422, content={"detail": detail, "errors": errors})
-
-
-def _module_exceptions() -> list:
-    """
-    Exceptions métier des modules chargés : chaque paquet de module peut déclarer
-    `HTTP_EXCEPTIONS = [(ExceptionMetier, 400), …]` (ex. CompositionError, dans le bloc).
-    """
-    import sys
-
-    from backend.app.core.modules import loaded_modules
-
-    found = []
-    for manifest in loaded_modules():
-        package = sys.modules.get(f"backend.app.modules.{manifest.name}")
-        found += list(getattr(package, "HTTP_EXCEPTIONS", []))
-    return found
+    return _response(422, VALIDATION_ERROR, message, {"fields": fields, "errors": errors})
 
 
 def register_exception_handlers(app) -> None:
-    """Appelé une fois depuis main.py. Fonction séparée pour être testable sur une app jetable."""
-    for exception_class, status_code in BUSINESS_EXCEPTIONS + _module_exceptions():
-        app.add_exception_handler(exception_class, _make_handler(status_code))
+    """
+    Appelé une fois depuis main.py. Fonction séparée pour être testable sur une app jetable.
+    Starlette résout par la classe la plus spécifique (ordre du MRO) : une `AppError` qui hérite
+    aussi de `ValueError` (`PlacementConflictError`) prend le gestionnaire d'`AppError`.
+    """
+    app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(ValueError, value_error_handler)
     app.add_exception_handler(IntegrityError, integrity_error_handler)
     from fastapi.exceptions import RequestValidationError
     app.add_exception_handler(RequestValidationError, request_validation_error_handler)
     from starlette.exceptions import HTTPException as StarletteHTTPException
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(Exception, internal_error_handler)

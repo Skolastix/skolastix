@@ -30,7 +30,7 @@ function topLevelPositions(courses: CourseLike[]): Map<number, string | null> {
 }
 
 async function fetchCourses(): Promise<CourseLike[]> {
-  return (await fetchAllGenericItems('courses')).items;
+  return (await fetchAllGenericItems<CourseLike>('courses')).items;
 }
 
 export async function takePlacementSnapshot(selectedIds: number[], softFreeze: boolean): Promise<PlacementSnapshot> {

@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes — pré-rentrée : TRMD et dotation de l'établissement</title>
+<!--
+  Maquettes de la proposition specs/archive/proposition_pre_rentree.md (29 décembre 2026), P5 : l'encadré
+  « Gestion de la dotation » sous le TRMD. Les « aujourd'hui » sont des captures de l'écran réel
+  (reel-*.jpg, base de démonstration, 1280 × 800) ; « demain » est dessiné à la même échelle, avec
+  des valeurs illustratives. Les captures d'EDT ne sont pas recopiées (droits d'Index Éducation,
+  dépôt public) : la figure 3 les redessine et renvoie à leur place dans la base de connaissance.
+  Le texte de la proposition prime sur le dessin.
+  Gabarit commun repris de specs/archive/parametres_systeme/. Capture : node specs/archive/proposition_pre_rentree/capture.mjs
+-->
+<style>
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', system-ui, sans-serif; color: #11201E; }
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1330px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', 'Inter', system-ui, sans-serif; margin-bottom: 4px; }
+.fig-sub { font-size: 13px; line-height: 1.45; color: #52525B; margin-bottom: 16px; }
+.cols { display: grid; grid-template-columns: 620px 620px; gap: 46px; align-items: start; }
+.stack > * + .col-label { margin-top: 22px; }
+.col-label { font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.b { color: #9F1239; } .col-label.b .dot { background: #E11D48; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.real { display: block; border: 1px solid #D4D4D8; border-radius: 8px; }
+.real.full { width: 1280px; }
+.crop { border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden; position: relative; }
+.crop img { position: absolute; display: block; }
+.notes { margin-top: 14px; font-size: 12.5px; line-height: 1.5; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 3px; }
+.notes b { font-weight: 600; }
+code { font: 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; background: #F4F4F5; padding: 0 3px; border-radius: 3px; }
+.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+.ic.s { width: 13px; height: 13px; }
+
+/* ---------- Application (charte actuelle, tokens.css) ---------- */
+.app { --accent: #0F766E; --accent-sub: #E3F1EF; --on-sub: #115E59; --canvas: #F2F6F5; --subtle: #F6F9F8; --muted-bg: #EAF1EF;
+  --border: #E1EAE8; --strong: #CBD8D5; --control: #7A8B86; --text: #11201E; --text2: #34474A; --muted: #5B6E6B; --th: #334155;
+  width: 1280px; height: 800px; display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 44px 1fr;
+  border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden; background: var(--canvas); font-size: 13px; color: var(--text); }
+.side { grid-row: 1 / 3; background: #fff; border-right: 1px solid var(--border); padding: 0 8px; }
+.brand { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 6px; font: 600 15px 'InterLocal', 'Inter', sans-serif; }
+.brand .logo { width: 26px; height: 26px; border-radius: 6px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 13px; }
+.db { border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; display: grid; grid-template-columns: 30px 1fr 14px; gap: 8px; align-items: center; margin: 8px 0 14px; }
+.db .av { width: 28px; height: 28px; border-radius: 6px; background: var(--accent); color: #fff; font: 600 11px/28px 'InterLocal', 'Inter', sans-serif; text-align: center; }
+.db b { display: block; font-size: 13px; } .db span { display: block; font-size: 12px; color: var(--muted); line-height: 1.3; }
+.nav1 { display: flex; align-items: center; gap: 12px; padding: 9px 6px; font-size: 14.5px; color: var(--text); }
+.nav1 .bx { width: 26px; height: 26px; border-radius: 6px; background: var(--muted-bg); display: grid; place-items: center; color: var(--on-sub); }
+.nav1 .sp { flex: 1; } .nav1 .ic.chev { color: var(--muted); }
+.nav2 { display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 22px; font-size: 13.5px; color: var(--text2); position: relative; }
+.nav2 .sp { flex: 1; }
+.nav2 .bul { width: 4px; height: 4px; border-radius: 50%; background: #A9B7B4; position: absolute; left: 10px; }
+.nav2.on { background: var(--muted-bg); color: var(--text); font-weight: 600; margin: 0 -8px; padding-left: 30px; border-left: 3px solid var(--th); }
+.nav2.on .bul { left: 18px; background: var(--text); }
+.top { background: #fff; display: flex; align-items: center; gap: 8px; padding: 0 18px; border-bottom: 3px solid #475569; font-size: 14.5px; }
+.top .crumb { display: flex; align-items: center; gap: 8px; color: var(--text2); }
+.top .crumb b { color: var(--text); font-weight: 600; }
+.top .sp { flex: 1; }
+.top .tb { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text2); margin-left: 18px; }
+.top .me { width: 28px; height: 28px; border-radius: 50%; background: var(--muted-bg); color: var(--on-sub); font: 600 11px/28px 'InterLocal', sans-serif; text-align: center; }
+.main { padding: 14px 18px 16px; min-height: 0; display: flex; flex-direction: column; }
+.card { background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(17,32,30,.06), 0 1px 3px rgba(17,32,30,.08); display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.bar .sp { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--strong); border-radius: 99px; padding: 6px 12px; font-size: 13px; background: #fff; color: var(--text); }
+.btn.sq { border-radius: 8px; }
+.btn.on { border-color: var(--accent); background: var(--accent-sub); color: var(--on-sub); font-weight: 600; }
+.btn .n { background: var(--accent); color: #fff; border-radius: 99px; font-size: 11px; padding: 0 6px; line-height: 17px; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; border-radius: 8px; }
+table.l { width: 100%; border-collapse: collapse; }
+table.l th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--th); padding: 10px 10px; border-bottom: 1px solid var(--border); background: #fff; }
+table.l td { padding: 5px 10px; border-bottom: 1px solid var(--border); height: 37px; vertical-align: middle; }
+table.l .chk { width: 34px; text-align: center; }
+table.l .cb { width: 13px; height: 13px; border: 1.5px solid var(--control); border-radius: 3px; display: inline-block; vertical-align: middle; }
+table.l .cb.on { background: var(--accent); border-color: var(--accent); position: relative; }
+table.l .cb.on::after { content: ''; position: absolute; left: 3px; top: 0px; width: 4px; height: 7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+table.l tr.sel td { background: var(--accent-sub); }
+tr.grp td { background: var(--subtle); font-weight: 600; color: var(--text); height: 33px; }
+tr.grp .ct { color: var(--muted); font-weight: 400; margin-left: 4px; }
+tr.grp .ic { color: var(--muted); margin-right: 4px; }
+.lab { display: flex; align-items: center; gap: 6px; }
+.help { width: 15px; height: 15px; color: var(--muted); }
+.inp { border: 1px solid var(--control); border-radius: 6px; height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 9px; background: #fff; width: 100%; }
+.inp.w1 { width: 120px; } .inp.w2 { width: 200px; } .inp.w3 { width: 320px; }
+.inp .sp { flex: 1; }
+.inp .u { color: var(--muted); font-size: 12.5px; border-left: 1px solid var(--border); padding-left: 8px; margin-left: 2px; }
+.inp .ic { color: var(--muted); }
+.inp.ro { background: var(--muted-bg); border-color: var(--muted-bg); color: var(--text2); }
+.inp.ph { color: var(--muted); }
+.box { width: 17px; height: 17px; border-radius: 4px; background: var(--accent); position: relative; display: inline-block; vertical-align: middle; }
+.box::after { content: ''; position: absolute; left: 6px; top: 2px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.box.off { background: #fff; border: 1.5px solid var(--control); } .box.off::after { display: none; }
+.vcell { display: flex; align-items: center; gap: 10px; }
+.mod { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.modtxt { font-size: 12px; color: var(--on-sub); font-weight: 600; }
+.def { color: var(--muted); font-size: 12.5px; }
+.link { color: var(--accent); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.chips { display: flex; gap: 5px; flex-wrap: nowrap; overflow: hidden; }
+.chip { background: var(--muted-bg); border-radius: 99px; padding: 2px 8px; font-size: 12px; color: var(--text2); white-space: nowrap; }
+.tw { flex: 1; min-height: 0; overflow: hidden; }
+.pag { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-top: 1px solid var(--border); margin-top: auto; font-size: 13px; }
+.pag .cnt { background: var(--muted-bg); border-radius: 99px; padding: 3px 9px; font-weight: 600; font-size: 12.5px; }
+.pag .sp { flex: 1; }
+.tip { position: absolute; background: #1E293B; color: #fff; font-size: 12.5px; line-height: 1.45; padding: 8px 10px; border-radius: 6px; width: 290px; z-index: 5; box-shadow: 0 8px 20px rgba(0,0,0,.2); }
+.tip::before { content: ''; position: absolute; left: 14px; top: -5px; border: 5px solid transparent; border-top: 0; border-bottom-color: #1E293B; }
+.menu { position: absolute; background: #fff; border: 1px solid var(--strong); border-radius: 10px; box-shadow: 0 12px 30px rgba(17,32,30,.16); padding: 6px; font-size: 13px; width: 290px; z-index: 6; }
+.menu .it { display: flex; gap: 9px; align-items: center; padding: 7px 8px; border-radius: 6px; color: var(--text); }
+.menu .it.hi { background: var(--accent-sub); color: var(--on-sub); font-weight: 600; }
+.menu .it .ic { color: var(--muted); }
+.menu .it.hi .ic { color: var(--on-sub); }
+.menu .sep { border-top: 1px solid var(--border); margin: 5px 2px; }
+.menu .ttl { font-size: 11.5px; color: var(--muted); padding: 4px 8px 2px; text-transform: uppercase; letter-spacing: .04em; }
+.pos { position: relative; }
+
+/* Page de réglages (E) */
+.sett { display: grid; grid-template-columns: 210px 1fr; flex: 1; min-height: 0; }
+.toc { border-right: 1px solid var(--border); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.toc .t { padding: 7px 10px; border-radius: 6px; color: var(--text2); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.toc .t.on { background: var(--accent-sub); color: var(--on-sub); font-weight: 600; }
+.toc .t .sp { flex: 1; }
+.toc .t .mc { font-size: 11px; background: var(--accent); color: #fff; border-radius: 99px; padding: 0 6px; line-height: 16px; }
+.toc .hd { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 4px 10px 6px; }
+.form { padding: 4px 26px 20px; overflow: hidden; }
+.fgrp { padding: 14px 0 6px; border-bottom: 1px solid var(--border); }
+.fgrp h3 { font: 600 14px 'InterLocal', 'Inter', sans-serif; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.fgrp h3 .src { font-weight: 400; font-size: 11.5px; color: var(--muted); background: var(--muted-bg); border-radius: 99px; padding: 1px 8px; }
+.frow { display: grid; grid-template-columns: 290px 1fr; gap: 14px; align-items: center; min-height: 38px; }
+.frow .fl { display: flex; align-items: center; gap: 6px; color: var(--text); }
+.frow .fv { display: flex; align-items: center; gap: 10px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--on-sub); background: var(--accent-sub); border-radius: 99px; padding: 1px 8px; }
+.fhead { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.fhead h2 { font: 600 15px 'InterLocal', 'Inter', sans-serif; }
+.fhead .sp { flex: 1; }
+.fhead .hint { font-size: 12.5px; color: var(--muted); }
+.iconbtn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--strong); display: grid; place-items: center; color: var(--text2); background: #fff; }
+.iconbtn.ok { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ---------- Propres à ces maquettes ---------- */
+.real.half { width: 620px; }
+.app.tall { height: 800px; }
+.stackp { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+.stackp .card.pschools { flex: 0 0 118px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.stackp .card.ptop { flex: 1; border-radius: 0; }
+.stackp .card.pbot { flex: 0 0 228px; border-top-left-radius: 0; border-top-right-radius: 0; }
+table.t tr.rsel td { background: var(--accent-sub); }
+table.t .cb { width: 13px; height: 13px; border: 1.5px solid var(--control); border-radius: 3px; display: inline-block; vertical-align: middle; }
+table.t .cb.on { background: var(--accent); border-color: var(--accent); }
+.ptitle .ph { font-weight: 400; color: var(--muted); font-size: 12px; }
+.grip { height: 9px; background: var(--canvas); display: grid; place-items: center; }
+.grip::after { content: ''; width: 46px; height: 3px; border-radius: 99px; background: var(--strong); }
+.ptitle { font: 600 13.5px 'InterLocal', 'Inter', sans-serif; padding: 9px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+.ptitle .sp { flex: 1; }
+.ptitle .hint { font-weight: 400; font-size: 12px; color: var(--muted); }
+.sel { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--accent); background: var(--accent-sub); color: var(--on-sub); border-radius: 8px; padding: 5px 10px; font-size: 13px; font-weight: 600; }
+.sel .k { font-weight: 400; color: var(--muted); }
+table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.t th { font-weight: 600; color: var(--th); padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+table.t th.l, table.t td.l { text-align: left; }
+table.t th.grp { text-align: center; font-size: 11.5px; color: var(--on-sub); background: var(--subtle); border-bottom: 1px solid var(--border); }
+table.t td { padding: 0 8px; height: 27px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+table.t tr.tot td { font-weight: 700; background: var(--subtle); }
+table.t td.neg { color: #B42318; font-weight: 600; }
+table.t td.ed { color: var(--on-sub); font-weight: 600; }
+table.t td.ed span { border-bottom: 1px dashed var(--accent); padding: 0 2px; }
+.dot-grid { padding: 10px 16px 12px; display: grid; grid-template-columns: 130px repeat(4, 1fr); gap: 8px 14px; align-items: center; }
+.dot-grid .ch { font-size: 12px; font-weight: 600; color: var(--th); }
+.dot-grid .rh { font: 600 13px 'InterLocal', 'Inter', sans-serif; color: var(--text); }
+.dot-grid .rh small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); }
+.dot-grid .inp { height: 30px; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.dot-grid .inp.neg { color: #B42318; font-weight: 600; }
+.dot-grid .inp.pos { color: #166534; font-weight: 600; }
+.legend { display: flex; gap: 16px; font-size: 11.5px; color: var(--muted); padding: 0 16px 10px; }
+.legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 1px solid var(--control); background: #fff; }
+.legend i.ro { background: var(--muted-bg); border-color: var(--muted-bg); }
+.nav3 { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 38px; font-size: 13px; color: var(--text2); position: relative; }
+.nav3.on { background: var(--muted-bg); color: var(--text); font-weight: 600; margin: 0 -8px; padding-left: 46px; border-left: 3px solid var(--th); }
+.nav3 .ctr { margin-left: auto; font-size: 11px; font-weight: 600; color: #B54708; border: 1px solid #F5B776; border-radius: 99px; padding: 0 6px; }
+.pastille { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #A9B7B4; display: inline-block; }
+.pastille.ok { border-color: #15803D; background: #DCFCE7; } .pastille.mid { border-color: #C2410C; background: radial-gradient(#C2410C 35%, #FFF7ED 40%); }
+
+/* Modèle de données */
+.model { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+.ent { border: 1px solid #CBD5E1; border-radius: 10px; background: #fff; margin-bottom: 14px; overflow: hidden; font-size: 12.5px; }
+.ent h4 { font: 600 13px 'InterLocal', 'Inter', sans-serif; padding: 7px 11px; background: #F1F5F9; border-bottom: 1px solid #E2E8F0; display: flex; gap: 8px; align-items: baseline; }
+.ent h4 .mod { width: auto; height: auto; border-radius: 99px; background: #E2E8F0; color: #475569; font-size: 11px; font-weight: 500; padding: 1px 7px; }
+.ent h4 .k { margin-left: auto; font-weight: 400; font-size: 11px; color: #64748B; }
+.ent ul { list-style: none; padding: 6px 11px 8px; }
+.ent li { padding: 2px 0; display: flex; gap: 8px; }
+.ent li code { background: none; padding: 0; font-size: 12px; color: #0F172A; }
+.ent li .ty { color: #64748B; font-size: 11.5px; margin-left: auto; white-space: nowrap; }
+.ent li.add code, .ent li.add .ty { color: #166534; } .ent li.add::before { content: '+'; color: #166534; font-weight: 700; width: 10px; }
+.ent li.del code, .ent li.del .ty { color: #B42318; text-decoration: line-through; } .ent li.del::before { content: '−'; color: #B42318; font-weight: 700; width: 10px; }
+.ent li.same::before { content: ''; width: 10px; }
+.ent li.mod2 code { color: #B45309; }
+.ent li.later code, .ent li.later .ty { color: #64748B !important; font-style: italic; } .ent li.mod2::before { content: '~'; color: #B45309; font-weight: 700; width: 10px; }
+.ent.gone { border-style: dashed; border-color: #F1A8A0; opacity: .85; } .ent.gone h4 { background: #FEF3F2; text-decoration: line-through; color: #B42318; }
+.ent.new { border-color: #86C9A1; } .ent.new h4 { background: #ECFDF3; }
+.ent.tr h4 .k::before { content: 'transitoire · '; }
+.mh { font: 600 12px/1 'InterLocal', sans-serif; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 10px; }
+.mh.b { color: #9F1239; } .mh.a { color: #0F766E; }
+.arrow-note { font-size: 12px; color: #475569; margin: -6px 0 14px 4px; }
+
+/* Schéma EDT redessiné */
+.edt { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; align-items: start; }
+.edt h5 { font: 600 13px 'InterLocal', sans-serif; margin-bottom: 8px; }
+.edt .src { font-size: 12px; color: #475569; margin: 6px 0 0; }
+.edt .src a { color: #0F766E; }
+table.e { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+table.e th, table.e td { border: 1px solid #CBD5E1; padding: 5px 7px; text-align: center; }
+table.e th { background: #F1F5F9; font-weight: 600; color: #334155; }
+table.e td.s { background: #fff; color: #0F766E; font-weight: 600; }
+table.e td.c { background: #EEF2F6; color: #475569; }
+table.e td.l { text-align: left; font-weight: 600; background: #F8FAFC; }
+.key { display: flex; gap: 14px; font-size: 11.5px; color: #475569; margin-top: 8px; }
+.key i { display: inline-block; width: 14px; height: 10px; border: 1px solid #CBD5E1; vertical-align: -1px; margin-right: 5px; }
+.key i.s { background: #fff; border-color: #0F766E; } .key i.c { background: #EEF2F6; }
+.map { margin-top: 18px; }
+table.m { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+table.m th, table.m td { border-bottom: 1px solid #E2E8F0; padding: 6px 8px; text-align: left; vertical-align: top; }
+table.m th { color: #334155; font-weight: 600; background: #F8FAFC; }
+
+/* Variante imbriquée (figure 2 bis) */
+.nest { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.nest .row { flex: 0 0 262px; display: flex; min-height: 0; }
+.nest .row .card { border-radius: 12px 0 0 0; }
+.nest .row .card.right { border-radius: 0 12px 0 0; flex: 1; }
+.nest .row .card.left { flex: 0 0 250px; }
+.vgrip { width: 9px; background: var(--canvas); display: grid; place-items: center; }
+.vgrip::after { content: ''; width: 3px; height: 46px; border-radius: 99px; background: var(--strong); }
+.nest .card.trmd { flex: 1; border-radius: 0 0 12px 12px; }
+.nest .zone { position: relative; }
+.ztag { position: absolute; z-index: 3; font: 600 11px 'InterLocal', sans-serif; color: #fff; background: #7C3AED; border-radius: 6px; padding: 2px 7px; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+.zbox { position: absolute; z-index: 2; border: 2px dashed #7C3AED; border-radius: 12px; pointer-events: none; }
+table.t.one td { height: 34px; }
+
+/* Figure 5 : menus avant / après */
+.menus { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 28px; align-items: start; }
+.mcol h5 { font: 600 13px 'InterLocal', sans-serif; margin-bottom: 8px; }
+.mside { background: #fff; border: 1px solid #D4D4D8; border-radius: 8px; padding: 8px 10px 10px; font-size: 13px; color: #11201E; }
+.mside .r1 { display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: 14px; font-weight: 600; }
+.mside .r1 .bx { width: 22px; height: 22px; border-radius: 6px; background: #EAF1EF; display: grid; place-items: center; color: #115E59; }
+.mside .r2 { display: flex; align-items: center; gap: 8px; padding: 5px 4px 5px 18px; font-weight: 600; color: #34474A; }
+.mside .r2 .per { margin-left: auto; font-weight: 400; font-size: 11px; color: #5B6E6B; }
+.mside .r3 { display: flex; align-items: center; gap: 7px; padding: 3px 4px 3px 40px; color: #34474A; }
+.mside .r3 .w { color: #0F766E; font-size: 10px; width: 10px; }
+.mside .r3 .tag { margin-left: auto; font-size: 10.5px; border-radius: 99px; padding: 0 6px; }
+.tag.new { background: #DCFCE7; color: #166534; } .tag.mv { background: #FEF3C7; color: #92400E; } .tag.p7 { background: #EDE9FE; color: #5B21B6; }
+.mside .r3.gone { color: #B42318; text-decoration: line-through; }
+.mside .sep { border-top: 1px solid #E1EAE8; margin: 6px 0; }
+.pst { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #A9B7B4; display: inline-block; flex: none; }
+.pst.ok { border-color: #15803D; background: #DCFCE7; } .pst.mid { border-color: #C2410C; background: radial-gradient(#C2410C 35%, #FFF7ED 40%); }
+.mcount { font-size: 12px; color: #475569; margin-top: 8px; }
+
+/* Figures 6 et 7 : fusions P7 */
+.cols2 { display: grid; grid-template-columns: 620px 620px; gap: 46px; }
+.seg { display: inline-flex; border: 1px solid var(--strong); border-radius: 8px; overflow: hidden; }
+.seg span { padding: 6px 12px; font-size: 13px; color: var(--text2); border-left: 1px solid var(--strong); background: #fff; }
+.seg span:first-child { border-left: 0; }
+.seg span.on { background: var(--accent-sub); color: var(--on-sub); font-weight: 600; }
+.selbar { display: flex; align-items: center; gap: 10px; padding: 7px 12px; background: var(--accent-sub); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--on-sub); }
+.selbar .btn { padding: 4px 10px; }
+table.pv { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+table.pv td, table.pv th { overflow: hidden; text-overflow: ellipsis; }
+table.pv col.d { width: 250px; } table.pv col.t { width: 92px; }
+.app .main { min-width: 0; overflow: hidden; }
+.app { grid-template-columns: 220px minmax(0, 1fr); }
+table.pv th { text-align: left; color: var(--th); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.pv td { padding: 0 10px; height: 34px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.pv td.c { border-left: 1px solid var(--border); }
+table.pv .cb { width: 13px; height: 13px; border: 1.5px solid var(--control); border-radius: 3px; display: inline-block; vertical-align: -2px; margin-right: 6px; }
+table.pv .cb.on { background: var(--accent); border-color: var(--accent); }
+table.pv td.al { background: #FDF2E9; } table.pv td.al2 { background: #EAF2FB; }
+.overlay { position: absolute; inset: 0; background: rgba(17,32,30,.45); display: grid; place-items: center; }
+.modal { width: 1060px; background: #fff; border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.25); overflow: hidden; }
+.modal .mh2 { display: flex; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border); font: 600 15px 'InterLocal', sans-serif; }
+.modal .mh2 .sp { flex: 1; }
+.modal .mb { padding: 14px 20px 6px; }
+.steps { display: flex; gap: 8px; margin-bottom: 12px; }
+.steps span { border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 600; background: var(--muted-bg); color: var(--muted); }
+.steps span.on { background: var(--accent-sub); color: var(--on-sub); border: 1px solid var(--accent); }
+.modal h4 { font: 600 14px 'InterLocal', sans-serif; margin: 4px 0 10px; }
+.mrow { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; margin-bottom: 12px; }
+table.th2 { width: 100%; border-collapse: collapse; font-size: 12.5px; border: 1px solid var(--border); border-radius: 8px; }
+table.th2 th { background: var(--subtle); text-align: left; padding: 7px 10px; color: var(--th); font-weight: 600; border-bottom: 1px solid var(--border); }
+table.th2 td { padding: 4px 10px; height: 34px; border-bottom: 1px solid var(--border); }
+table.th2 td.n { text-align: right; }
+table.th2 .in { display: inline-block; min-width: 56px; text-align: right; border: 1px solid var(--control); border-radius: 6px; padding: 3px 8px; background: #fff; }
+table.th2 .in.ph { color: var(--muted); }
+table.th2 td.warn { color: #B42318; font-weight: 600; }
+.mfoot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--border); }
+.hintline { font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+
+/* Figure 8 : de la loupe du TRMD à l'écran Enseignants */
+.app.mid { height: 640px; }
+.dlg { position: absolute; left: 260px; top: 120px; width: 900px; background: #fff; border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.25); overflow: hidden; }
+.dlg .mh2 { display: flex; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border); font: 600 15px 'InterLocal', sans-serif; }
+.dlg .mh2 .sp { flex: 1; }
+.dlg table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.dlg th { text-align: left; color: var(--th); font-weight: 600; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.dlg td { padding: 0 14px; height: 36px; border-bottom: 1px solid var(--border); }
+.dlg td.n, .dlg th.n { text-align: right; }
+.dlg tr.hov td { background: var(--subtle); }
+.dlg .open { color: var(--accent); font-weight: 600; font-size: 12px; }
+.dlg .foot { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 12.5px; }
+.dlg .foot .sp { flex: 1; }
+.fchip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-sub); color: var(--on-sub); border-radius: 99px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; }
+.split2 { display: grid; grid-template-columns: 400px 1fr; gap: 12px; flex: 1; min-height: 0; }
+.ff { padding: 6px 18px 14px; font-size: 13px; }
+.ff .row { display: grid; grid-template-columns: 220px 1fr; align-items: center; min-height: 36px; }
+.ff .row .v { display: flex; align-items: center; gap: 8px; }
+.ff h3 { font: 600 13.5px 'InterLocal', sans-serif; margin: 12px 0 6px; }
+.ff table { width: 100%; border-collapse: collapse; font-size: 12.5px; border: 1px solid var(--border); }
+.ff th { background: var(--subtle); text-align: left; padding: 6px 10px; color: var(--th); }
+.ff td { padding: 6px 10px; border-top: 1px solid var(--border); }
+table.l tr.rsel td { background: var(--accent-sub); }
+.av2 { width: 26px; height: 26px; border-radius: 6px; color: #fff; display: inline-grid; place-items: center; font: 600 11px 'InterLocal', sans-serif; }
+
+.lp { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; border: 1px solid var(--strong); border-radius: 6px; padding: 0 5px; font-size: 11px; color: var(--text2); background: #fff; vertical-align: 1px; }
+.lp.off { border-color: transparent; color: var(--muted); }
+
+/* Figure 9 : groupes de spécialité en deux temps */
+.edtbox { border: 1px solid #CBD5E1; border-radius: 10px; background: #F8FAFC; padding: 12px; display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; font-size: 12px; }
+.edtbox .pn { background: #fff; border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px 10px; }
+.edtbox .pn b { display: block; font-size: 12.5px; margin-bottom: 4px; color: #334155; }
+.edtbox .pn.full { grid-column: 1 / 3; }
+.edtbox .bt { display: inline-block; border: 1px solid #94A3B8; border-radius: 5px; padding: 2px 8px; margin: 3px 4px 0 0; background: #fff; color: #0F766E; font-weight: 600; }
+.edtbox .muted { color: #64748B; }
+.gs { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; flex: 1; min-height: 0; }
+.gs .card { min-height: 0; }
+table.gt { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+table.gt th { text-align: left; font-weight: 600; color: var(--th); padding: 7px 8px; border-bottom: 1px solid var(--border); }
+table.gt td { padding: 0 8px; height: 32px; border-bottom: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.gt td.n, table.gt th.n { text-align: right; }
+table.gt tr.gh td { background: var(--subtle); font-weight: 600; height: 30px; }
+table.gt tr.rsel td { background: var(--accent-sub); }
+table.gt .in { display: inline-block; min-width: 44px; text-align: right; border: 1px solid var(--control); border-radius: 5px; padding: 1px 6px; background: #fff; }
+table.gt .in.ph { color: var(--muted); }
+table.gt td.warn { color: #B42318; font-weight: 600; }
+.okb { color: #166534; font-weight: 600; } .tb2 { color: var(--muted); }
+
+/* Figure 10 : liens entre parties de classe */
+.ftabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+.ftabs span { padding: 9px 14px; font-size: 13px; color: var(--text2); border-bottom: 2px solid transparent; }
+.ftabs span.on { color: var(--on-sub); font-weight: 600; border-bottom-color: var(--accent); }
+.chip { display: inline-block; border: 1px solid var(--strong); border-radius: 99px; padding: 3px 10px; font-size: 12px; color: var(--text2); background: #fff; }
+.chip.on { background: var(--accent-sub); border-color: var(--accent); color: var(--on-sub); font-weight: 600; }
+table.gt td.z { color: #B42318; font-weight: 600; }
+table.gt .pt { color: var(--muted); font-size: 11.5px; margin-right: 4px; }
+.edtbox.lk { grid-template-columns: 0.8fr 1.6fr; }
+.edtbox table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.edtbox td, .edtbox th { border-bottom: 1px solid #E2E8F0; padding: 3px 6px; text-align: left; }
+.edtbox th { color: #475569; font-weight: 600; }
+.edtbox .sel td { background: #DBEAFE; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54Z"/></symbol>
+  <symbol id="i-cols" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-brief" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m6 4 14 8-14 8Z"/></symbol>
+</svg>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p1-aujourdhui">
+  <div class="fig-title">1. Aujourd'hui : un TRMD sans dotation, une dotation rangée discipline par discipline</div>
+  <div class="fig-sub">Captures de l'écran réel, base de démonstration (cité scolaire Claude Bernard : un collège et un lycée), 1280 × 800.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Pré-rentrée › 3. Contrôler › TRMD (début du tableau)</div>
+      <img class="real half" src="reel-1-trmd.jpg" alt="TRMD actuel, colonnes des besoins">
+    </div>
+    <div>
+      <div class="col-label b"><span class="dot"></span>Même écran, défilé à droite (moyens, bilan, IMP)</div>
+      <img class="real half" src="reel-2-trmd-droite.jpg" alt="TRMD actuel, colonnes du bilan">
+    </div>
+  </div>
+  <div class="cols" style="margin-top:22px">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Paramètres › Référentiels › Disciplines : « Budgets TRMD »</div>
+      <img class="real half" src="reel-4-discipline.jpg" alt="Fiche Discipline avec ses budgets TRMD">
+    </div>
+    <div>
+      <div class="col-label b"><span class="dot"></span>Tableau de bord : « Dotation horaire globale »</div>
+      <img class="real half" src="reel-3-tableau-de-bord.jpg" alt="Tableau de bord, anneau de la dotation">
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Le TRMD</b> (<code>TrmdLine</code>) a une ligne par discipline <b>pour toute la base</b> : le collège et le lycée y sont additionnés (C11). Il n'y a aucune dotation à l'écran.</li>
+    <li><b>La dotation</b> se saisit dans la fiche de chaque discipline, une ligne par établissement (<code>TrmdBudget</code> : heures postes, HSA, postes). Seules les HSA servent ; heures postes et postes ne sont lus nulle part (C9).</li>
+    <li><b>Le tableau de bord</b> additionne ces HSA sur toutes les disciplines et tous les établissements : « 1608h / 56h allouées ».</li>
+    <li>Les zéros des moyens viennent du jeu de démonstration : ses 89 enseignants sont rattachés à leur discipline, mais avec 0h d'heures dues (« apport »). D'où « 1608h d'HSA nécessaires », tout le besoin.</li>
+  </ul>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p2-demain">
+  <div class="fig-title">2. Première disposition, non retenue (voir 2 bis) : établissements en haut, TRMD au milieu, dotation en bas</div>
+  <div class="fig-sub">Dessin à l'échelle de l'écran réel, cité scolaire de démonstration (collège et lycée). Valeurs <b>illustratives</b> (les enseignants du jeu de démonstration n'ont pas d'heures dues). Menu inchangé, pour isoler ce changement : le menu par phase (P4) est une autre décision.</div>
+  <div class="app tall">
+    <div class="side">
+      <div class="brand"><span class="logo">⧗</span>Skolastix</div>
+      <div class="db"><span class="av">CB</span><div><b>Collège Claude B…</b><span>2026-2027</span><span>Emploi du temps</span></div><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dash"/></svg></span>Tableau de bord</div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-box"/></svg></span><span class="sp">Ressources</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-cal"/></svg></span><span class="sp">Emploi du temps</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-brief"/></svg></span><span class="sp"><b>Pré-rentrée</b></span><svg class="ic s chev"><use href="#i-chev-d"/></svg></div>
+      <div class="nav2"><span class="pastille ok"></span><span class="sp">1. Structure</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav2"><span class="pastille mid"></span><span class="sp">2. Services</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav2"><span class="sp"><b>3. Contrôler</b></span><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav3 on">TRMD <span class="ctr">1</span></div>
+      <div class="nav3">Heures par discipline / MEF</div>
+      <div class="nav3">Heures par professeur / division</div>
+      <div class="nav3">Professeurs par discipline / division</div>
+      <div class="nav3">Répartitions par discipline / division</div>
+      <div class="nav2"><span class="sp">4. Élèves</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav2"><span class="sp">5. Générer</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dl"/></svg></span><span class="sp">Import / exports</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-gear"/></svg></span><span class="sp">Paramètres</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+    </div>
+    <div class="top"><span class="crumb">Pré-rentrée / 3. Contrôler / <b>TRMD</b></span><span class="sp"></span><span class="tb"><svg class="ic s"><use href="#i-spark"/></svg>Assistant IA</span><span class="tb"><svg class="ic s"><use href="#i-help"/></svg>Aide</span><span class="me" style="margin-left:14px">DS</span></div>
+    <div class="main">
+      <div class="stackp">
+        <div class="card pschools">
+          <div class="ptitle">Établissements<span class="ph">— cliquez une ligne pour afficher son TRMD et sa dotation</span></div>
+          <table class="t">
+            <tr><th class="l" style="width:34px"></th><th class="l">Établissement</th><th>DHG globale</th><th>Besoins</th><th>Écart global</th><th>HSA dotées</th><th>HSA nécessaires</th><th>Écart HSA</th></tr>
+            <tr class="rsel"><td class="l"><span class="cb on"></span></td><td class="l"><b>Collège Claude Bernard</b></td><td>920h</td><td>934h</td><td class="neg">−14h</td><td>60h</td><td>96h</td><td class="neg">−36h</td></tr>
+            <tr><td class="l"><span class="cb"></span></td><td class="l">Lycée Claude Bernard</td><td>1180h</td><td>1206h</td><td class="neg">−26h</td><td>90h</td><td>131h</td><td class="neg">−41h</td></tr>
+          </table>
+        </div>
+        <div class="grip"></div>
+        <div class="card ptop">
+          <div class="ptitle">TRMD — Collège Claude Bernard<span class="sp"></span><span class="btn"><svg class="ic s"><use href="#i-list"/></svg>Regrouper par</span><span class="btn"><svg class="ic s"><use href="#i-filter"/></svg>Filtrer</span><span class="btn sq"><svg class="ic s"><use href="#i-gear"/></svg>Actions</span></div>
+          <div class="tw">
+            <table class="t">
+              <tr><th class="l" rowspan="2" style="vertical-align:bottom">Discipline</th><th class="grp">Besoins</th><th class="grp" colspan="2">Moyens</th><th class="grp" colspan="2">Bilan</th><th class="grp">IMP</th></tr>
+              <tr><th>Besoins totaux (B)</th><th>Définitifs (D)</th><th>Provisoires (R)</th><th>Postes en trop</th><th>HSA (H)</th><th>Missions</th></tr>
+              <tr><td class="l">FRANCAIS</td><td>132h</td><td>108h</td><td>18h</td><td>0h</td><td>6h</td><td>2h</td></tr>
+              <tr><td class="l">MATHEMATIQUES</td><td>126h</td><td>108h</td><td>9h</td><td>0h</td><td>9h</td><td>3h</td></tr>
+              <tr><td class="l">HISTOIRE-GEOGRAPHIE</td><td>88h</td><td>90h</td><td>0h</td><td>2h</td><td>0h</td><td>1h</td></tr>
+              <tr><td class="l">ANGLAIS LV1</td><td>84h</td><td>72h</td><td>6h</td><td>0h</td><td>6h</td><td>1h</td></tr>
+              <tr><td class="l">SCIENCES DE LA VIE ET DE LA TERRE</td><td>50h</td><td>36h</td><td>9h</td><td>0h</td><td>5h</td><td>0h</td></tr>
+              <tr><td class="l">TECHNOLOGIE</td><td>36h</td><td>18h</td><td>12h</td><td>0h</td><td>6h</td><td>0h</td></tr>
+              <tr><td class="l">EDUCATION PHYSIQUE ET SPORTIVE</td><td>96h</td><td>90h</td><td>0h</td><td>0h</td><td>6h</td><td>4h</td></tr>
+              <tr><td class="l">… 13 autres disciplines</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr class="tot"><td class="l">Total de l'établissement</td><td>934h</td><td>772h</td><td>66h</td><td>6h</td><td>96h</td><td>21h</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="grip"></div>
+        <div class="card pbot">
+          <div class="ptitle">Gestion de la dotation — Collège Claude Bernard<span class="sp"></span><span class="hint">Modifié</span><span class="iconbtn"><svg class="ic s"><use href="#i-undo"/></svg></span><span class="iconbtn ok"><svg class="ic s"><use href="#i-check"/></svg></span></div>
+          <div class="dot-grid">
+            <span></span><span class="ch">Global</span><span class="ch">Heures postes</span><span class="ch">HSA</span><span class="ch">IMP</span>
+            <span class="rh">Dotation<small>la DHG reçue</small></span>
+            <span class="inp">920h</span><span class="inp ro">860h</span><span class="inp">60h</span><span class="inp">18h</span>
+            <span class="rh">Besoins<small>la somme du TRMD</small></span>
+            <span class="inp ro">934h</span><span class="inp ro">838h</span><span class="inp ro">96h</span><span class="inp ro">21h</span>
+            <span class="rh">Écart<small>dotation − besoins</small></span>
+            <span class="inp ro neg">−14h</span><span class="inp ro pos">+22h</span><span class="inp ro neg">−36h</span><span class="inp ro neg">−3h</span>
+          </div>
+          <div class="legend"><span><i></i>saisi (3 champs, rangés sur l'établissement)</span><span><i class="ro"></i>calculé (9 champs)</span><span>Heures postes = Global − HSA ; besoins en heures postes = B − H</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Trois panneaux empilés</b> (<code>layout: "HORIZONTAL"</code>), tous génériques : la liste des établissements (<code>trmd_dotations</code>, très peu haute), le TRMD en <b>détail</b> filtré sur l'établissement choisi (<code>role: "detail"</code>, <code>filterFromMasterField</code> / <code>filterByField</code> sur <code>school_id</code>), la <b>fiche</b> de la dotation de l'établissement choisi (<code>GenericForm</code> sur <code>trmd_dotations</code>).</li>
+    <li><b>Changer la ligne du haut</b> recharge le TRMD et la fiche : c'est le fonctionnement déjà en place des écrans liste + détail et liste + fiche. Aucun écran n'associe encore les trois : à vérifier à la réalisation.</li>
+    <li><b>Avec un seul établissement</b>, la liste du haut n'a qu'une ligne, sélectionnée d'office : règle générique de toute liste qui pilote d'autres panneaux (décision 12).</li>
+    <li><b>Lecture de l'exemple</b> : 22h d'heures postes non employées et 36h d'HSA de trop. On ajoute des moyens provisoires dans les disciplines qui manquent d'heures (TECHNOLOGIE, MATHEMATIQUES…), ce qui convertit des HSA en heures postes. Il reste 14h de besoin au-delà de la DHG, à résorber en réduisant le besoin (alignements, services).</li>
+    <li><b>Moyens provisoires (R)</b> : en consultation, comme tout le TRMD ; ils se saisissent dans Ressources › Enseignants (enseignant « provisoire »), atteint depuis le TRMD par « Ouvrir dans l'écran » (décision 5, revue le 30 décembre).</li>
+    <li>Le compteur « 1 » du menu serait le point à traiter « HSA nécessaires au-delà de la DHG », par établissement.</li>
+  </ul>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p2b-demain-imbrique">
+  <div class="fig-title">2 bis. Retenu (décision 13) : établissements et dotation côte à côte en haut, TRMD en bas (panneaux imbriqués)</div>
+  <div class="fig-sub">Même écran que la figure 2, autre disposition, mise à jour le 30 décembre avec les décisions suivantes : menu par phase (décision 3), TRMD entièrement en consultation avec ses loupes (décision 5 revue). L'imbrication — une rangée de deux panneaux côte à côte (établissements, dotation) au-dessus d'un panneau (TRMD) — demande une évolution générique du cadre d'écrans. Valeurs illustratives.</div>
+  <div class="app tall">
+    <div class="side">
+      <div class="brand"><span class="logo">⧗</span>Skolastix</div>
+      <div class="db"><span class="av">CB</span><div><b>Collège Claude B…</b><span>2026-2027</span><span>Emploi du temps</span></div><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dash"/></svg></span>Tableau de bord</div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-box"/></svg></span><span class="sp">Ressources</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-cal"/></svg></span><span class="sp">Emploi du temps</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-brief"/></svg></span><span class="sp"><b>Pré-rentrée</b></span><svg class="ic s chev"><use href="#i-chev-d"/></svg></div>
+      <div class="nav2"><span class="pastille ok"></span><span class="sp"><b>1. Besoins</b></span><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav3">MEF</div>
+      <div class="nav3">Services par classe</div>
+      <div class="nav3">Tous les services (alignements)</div>
+      <div class="nav3">Heures par discipline / MEF</div>
+      <div class="nav3">Répartitions par discipline / division</div>
+      <div class="nav3">Groupes de spécialité</div>
+      <div class="nav3 on">TRMD et dotation <span class="ctr">1</span></div>
+      <div class="nav2"><span class="pastille"></span><span class="sp">2. Élèves</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav2"><span class="pastille mid"></span><span class="sp">3. Équipes</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav2"><span class="pastille"></span><span class="sp">4. Cours</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dl"/></svg></span><span class="sp">Import / exports</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-gear"/></svg></span><span class="sp">Paramètres</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+    </div>
+    <div class="top"><span class="crumb">Pré-rentrée / 1. Besoins / <b>TRMD et dotation</b></span><span class="sp"></span><span class="tb"><svg class="ic s"><use href="#i-spark"/></svg>Assistant IA</span><span class="tb"><svg class="ic s"><use href="#i-help"/></svg>Aide</span><span class="me" style="margin-left:14px">DS</span></div>
+    <div class="main">
+      <div class="nest zone">
+        <div class="row">
+          <div class="card left">
+            <div class="ptitle">Établissements</div>
+            <table class="t one">
+              <tr><th class="l" style="width:30px"></th><th class="l">Nom de l'établissement</th></tr>
+              <tr class="rsel"><td class="l"><span class="cb on"></span></td><td class="l"><b>Collège Claude Bernard</b></td></tr>
+              <tr><td class="l"><span class="cb"></span></td><td class="l">Lycée Claude Bernard</td></tr>
+            </table>
+          </div>
+          <div class="vgrip"></div>
+          <div class="card right">
+            <div class="ptitle">Gestion de la dotation — Collège Claude Bernard<span class="sp"></span><span class="hint">Modifié</span><span class="iconbtn"><svg class="ic s"><use href="#i-undo"/></svg></span><span class="iconbtn ok"><svg class="ic s"><use href="#i-check"/></svg></span></div>
+            <div class="dot-grid" style="grid-template-columns: 112px repeat(4, 1fr)">
+              <span></span><span class="ch">Global</span><span class="ch">Heures postes</span><span class="ch">HSA</span><span class="ch">IMP</span>
+              <span class="rh">Dotation<small>la DHG reçue</small></span>
+              <span class="inp">920h</span><span class="inp ro">860h</span><span class="inp">60h</span><span class="inp">18h</span>
+              <span class="rh">Besoins<small>la somme du TRMD</small></span>
+              <span class="inp ro">934h</span><span class="inp ro">838h</span><span class="inp ro">96h</span><span class="inp ro">21h</span>
+              <span class="rh">Écart<small>dotation − besoins</small></span>
+              <span class="inp ro neg">−14h</span><span class="inp ro pos">+22h</span><span class="inp ro neg">−36h</span><span class="inp ro neg">−3h</span>
+            </div>
+            <div class="legend"><span><i></i>saisi</span><span><i class="ro"></i>calculé</span></div>
+          </div>
+        </div>
+        <div class="grip"></div>
+        <div class="card trmd">
+          <div class="ptitle">TRMD — Collège Claude Bernard<span class="sp"></span><span class="btn"><svg class="ic s"><use href="#i-list"/></svg>Regrouper par</span><span class="btn"><svg class="ic s"><use href="#i-filter"/></svg>Filtrer</span><span class="btn sq"><svg class="ic s"><use href="#i-gear"/></svg>Actions</span></div>
+          <div class="tw">
+            <table class="t">
+              <tr><th class="l" rowspan="2" style="vertical-align:bottom">Discipline</th><th class="grp">Besoins</th><th class="grp" colspan="2">Moyens</th><th class="grp" colspan="2">Bilan</th><th class="grp">IMP</th></tr>
+              <tr><th>Besoins totaux (B)</th><th>Définitifs (D)</th><th>Provisoires (R)</th><th>Postes en trop</th><th>HSA (H)</th><th>Missions</th></tr>
+              <tr><td class="l">FRANCAIS</td><td>132h</td><td>108h <span class="lp">11<svg class="ic s"><use href="#i-search"/></svg></span></td><td>18h <span class="lp">2<svg class="ic s"><use href="#i-search"/></svg></span></td><td>0h</td><td>6h</td><td>2h</td></tr>
+              <tr><td class="l">MATHEMATIQUES</td><td>126h</td><td>108h <span class="lp">12<svg class="ic s"><use href="#i-search"/></svg></span></td><td>9h <span class="lp">2<svg class="ic s"><use href="#i-search"/></svg></span></td><td>0h</td><td>9h</td><td>3h</td></tr>
+              <tr><td class="l">HISTOIRE-GEOGRAPHIE</td><td>88h</td><td>90h <span class="lp">9<svg class="ic s"><use href="#i-search"/></svg></span></td><td>0h <span class="lp off">—</span></td><td>2h</td><td>0h</td><td>1h</td></tr>
+              <tr><td class="l">ANGLAIS LV1</td><td>84h</td><td>72h <span class="lp">8<svg class="ic s"><use href="#i-search"/></svg></span></td><td>6h <span class="lp">1<svg class="ic s"><use href="#i-search"/></svg></span></td><td>0h</td><td>6h</td><td>1h</td></tr>
+              <tr><td class="l">ESPAGNOL LV2</td><td>46h</td><td>36h <span class="lp">4<svg class="ic s"><use href="#i-search"/></svg></span></td><td>6h <span class="lp">1<svg class="ic s"><use href="#i-search"/></svg></span></td><td>0h</td><td>4h</td><td>0h</td></tr>
+              <tr><td class="l">SCIENCES DE LA VIE ET DE LA TERRE</td><td>50h</td><td>36h <span class="lp">4<svg class="ic s"><use href="#i-search"/></svg></span></td><td>9h <span class="lp">1<svg class="ic s"><use href="#i-search"/></svg></span></td><td>0h</td><td>5h</td><td>0h</td></tr>
+              <tr><td class="l">TECHNOLOGIE</td><td>36h</td><td>18h <span class="lp">2<svg class="ic s"><use href="#i-search"/></svg></span></td><td>12h <span class="lp">1<svg class="ic s"><use href="#i-search"/></svg></span></td><td>0h</td><td>6h</td><td>0h</td></tr>
+              <tr><td class="l">EDUCATION PHYSIQUE ET SPORTIVE</td><td>96h</td><td>90h <span class="lp">9<svg class="ic s"><use href="#i-search"/></svg></span></td><td>0h <span class="lp off">—</span></td><td>0h</td><td>6h</td><td>4h</td></tr>
+              <tr><td class="l">… 12 autres disciplines</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr class="tot"><td class="l">Total de l'établissement</td><td>934h</td><td>772h</td><td>66h</td><td>6h</td><td>96h</td><td>21h</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Lecture</b> : en haut, la liste des établissements (une seule colonne, le nom) et, à sa droite, la fiche des 12 champs de la dotation de l'établissement choisi ; en bas, le TRMD de cet établissement. Changer de ligne à gauche recharge la fiche et le TRMD. Avec un seul établissement, sa ligne est sélectionnée d'office (décision 12).</li>
+    <li><b>Menu par phase</b> (décision 3) : l'écran s'appelle « TRMD et dotation », dans « 1. Besoins » ; le compteur « 1 » est un point à traiter du TRMD.</li>
+    <li><b>TRMD en consultation</b> (décision 5 revue) : rien n'y est saisi, pas même les moyens provisoires (R). Les loupes à côté des moyens définitifs (D) et provisoires (R) ouvrent la liste des enseignants comptés ; de là, « Ouvrir la fiche » et « Ouvrir dans l'écran Enseignants » mènent à la saisie (figure 8). Le retour sur cet écran le recharge.</li>
+    <li><b>Seule saisie de l'écran</b> : les trois champs blancs de la dotation (heures globales, HSA, IMP), rangés sur l'établissement (décisions 9 et 10). Plus tard, la cible de la décision 6 ajoutera à cet encadré les lignes « Ventilé » et « Reste à ventiler ».</li>
+    <li><b>Ce qu'on paie</b> : l'imbrication de panneaux n'existe pas encore (voir la proposition : un panneau peut contenir des panneaux, avec sa propre disposition) ; la liste de gauche est presque vide (un à trois établissements).</li>
+  </ul>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p5-menu">
+  <div class="fig-title">5. Le menu de la pré-rentrée : aujourd'hui, par phase (retenu, avec la décision 4), par phase avec moins d'entrées (écarté)</div>
+  <div class="fig-sub">Menus dépliés, tous modules actifs. ▶ = assistant (il écrit en base). Les pastilles sont celles des étapes du tableau de bord : 1. Besoins porte l'étape « MEF », 2. Élèves l'étape « Élèves », 3. Équipes l'étape « Services » (services pourvus), 4. Cours l'étape « Cours ». Valeurs des pastilles illustratives.</div>
+  <div class="menus">
+    <div class="mcol"><div class="col-label b"><span class="dot"></span>Aujourd'hui (15 entrées)</div><div class="mside"><div class="r1"><span class="bx">▦</span>Ressources</div><div class="r3 "><span class="w"></span>Classes</div><div class="r3 "><span class="w"></span>Groupes</div><div class="r3 "><span class="w"></span>Enseignants</div><div class="r3 "><span class="w"></span>Pers. non enseignant</div><div class="r3 "><span class="w"></span>Salles</div><div class="r3 "><span class="w"></span>Projets d'accompagnement</div><div class="r3 "><span class="w"></span>Aménagements</div><div class="r3 "><span class="w"></span>Matières</div><div class="r3 "><span class="w"></span>Matériels</div><div class="sep"></div><div class="r1"><span class="bx">◫</span>Pré-rentrée</div><div class="r2"><span class="pst ok"></span>1. Structure</div><div class="r3 "><span class="w"></span>MEF</div><div class="r2"><span class="pst mid"></span>2. Services</div><div class="r3 "><span class="w"></span>Services par classe</div><div class="r3 "><span class="w"></span>Liste des services</div><div class="r3 "><span class="w">▶</span>Affecter les professeurs</div><div class="r2"><span style="width:10px"></span>3. Contrôler</div><div class="r3 "><span class="w"></span>TRMD</div><div class="r3 "><span class="w"></span>Heures par discipline / MEF</div><div class="r3 "><span class="w"></span>Heures par professeur / division</div><div class="r3 "><span class="w"></span>Professeurs par discipline / division</div><div class="r3 "><span class="w"></span>Répartitions par discipline / division</div><div class="r2"><span class="pst "></span>4. Élèves</div><div class="r3 "><span class="w"></span>Élèves</div><div class="r3 "><span class="w"></span>Élèves à regrouper / séparer</div><div class="r3 "><span class="w">▶</span>Affecter les élèves aux classes</div><div class="r3 "><span class="w"></span>Seuils de spécialité</div><div class="r3 "><span class="w">▶</span>Générer les groupes de spécialité</div><div class="r2"><span class="pst "></span>5. Générer</div><div class="r3 "><span class="w">▶</span>Générer les cours</div></div>
+      <div class="mcount">Ordre des dépendances ; « Contrôler » mêle besoins et équipes ; « Élèves » est la liste du socle.</div></div>
+    <div class="mcol"><div class="col-label a"><span class="dot"></span>B. Par phase, retenu (14 entrées)</div><div class="mside"><div class="r1"><span class="bx">▦</span>Ressources</div><div class="r3 "><span class="w"></span>Classes</div><div class="r3 "><span class="w"></span>Groupes</div><div class="r3 "><span class="w"></span>Élèves<span class="tag new">P2</span></div><div class="r3" style="padding-left:58px">Liste · Projets d'accompagnement · Aménagements</div><div class="r3 "><span class="w"></span>Enseignants</div><div class="r3 "><span class="w"></span>Pers. non enseignant</div><div class="r3 "><span class="w"></span>Salles</div><div class="r3 "><span class="w"></span>Matières</div><div class="r3 "><span class="w"></span>Matériels</div><div class="sep"></div><div class="r1"><span class="bx">◫</span>Pré-rentrée</div><div class="r2"><span class="pst ok"></span>1. Besoins<span class="per">nov. – mars</span></div><div class="r3 "><span class="w"></span>MEF</div><div class="r3 "><span class="w"></span>Services par classe</div><div class="r3 "><span class="w"></span>Tous les services (alignements)<span class="tag mv">renommé</span></div><div class="r3 "><span class="w"></span>Heures par discipline / MEF<span class="tag mv">déplacé</span></div><div class="r3 "><span class="w"></span>Répartitions par discipline / division<span class="tag mv">déplacé</span></div><div class="r3 "><span class="w"></span>Groupes de spécialité<span class="tag new">décision 4</span></div><div class="r3 "><span class="w"></span>TRMD et dotation<span class="tag new">encadré</span></div><div class="r2"><span class="pst "></span>2. Élèves<span class="per">juin</span></div><div class="r3 "><span class="w"></span>Élèves à regrouper / séparer</div><div class="r3 "><span class="w">▶</span>Affecter les élèves aux classes</div><div class="r3 "><span class="w">▶</span>Répartir les élèves dans les groupes<span class="tag new">décision 4</span></div><div class="r2"><span class="pst mid"></span>3. Équipes<span class="per">juillet</span></div><div class="r3 "><span class="w">▶</span>Affecter les professeurs<span class="tag mv">déplacé</span></div><div class="r3 "><span class="w"></span>Heures par professeur / division<span class="tag mv">déplacé</span></div><div class="r3 "><span class="w"></span>Professeurs par discipline / division<span class="tag mv">déplacé</span></div><div class="r2"><span class="pst "></span>4. Cours<span class="per">juillet</span></div><div class="r3 "><span class="w">▶</span>Générer les cours</div></div>
+      <div class="mcount">Ordre du calendrier ; chaque contrôle rejoint la phase qu'il vérifie ; la liste des élèves est dans Ressources (décision 2). Décision 4 : « Groupes de spécialité » (seuils, groupes, besoin) dans 1. Besoins, « ▶ Répartir les élèves dans les groupes » dans 2. Élèves.</div></div>
+    <div class="mcol"><div class="col-label a"><span class="dot"></span>B + P7 complet (11) — écarté</div><div class="mside"><div class="r1"><span class="bx">▦</span>Ressources</div><div class="r3 "><span class="w"></span>Classes</div><div class="r3 "><span class="w"></span>Groupes</div><div class="r3 "><span class="w"></span>Élèves<span class="tag new">P2</span></div><div class="r3" style="padding-left:58px">Liste · Projets d'accompagnement · Aménagements</div><div class="r3 "><span class="w"></span>Enseignants</div><div class="r3 "><span class="w"></span>Pers. non enseignant</div><div class="r3 "><span class="w"></span>Salles</div><div class="r3 "><span class="w"></span>Matières</div><div class="r3 "><span class="w"></span>Matériels</div><div class="sep"></div><div class="r1"><span class="bx">◫</span>Pré-rentrée</div><div class="r2"><span class="pst ok"></span>1. Besoins<span class="per">nov. – mars</span></div><div class="r3 "><span class="w"></span>MEF</div><div class="r3 "><span class="w"></span>Services par classe</div><div class="r3 "><span class="w"></span>Tous les services (alignements)<span class="tag mv">renommé</span></div><div class="r3 "><span class="w"></span>Contrôle des besoins<span class="tag p7">fusion</span></div><div class="r3 "><span class="w"></span>TRMD et dotation<span class="tag new">encadré</span></div><div class="r2"><span class="pst "></span>2. Élèves<span class="per">juin</span></div><div class="r3 "><span class="w"></span>Élèves à regrouper / séparer</div><div class="r3 "><span class="w">▶</span>Affecter les élèves aux classes</div><div class="r3 "><span class="w">▶</span>Générer les groupes de spécialité (seuils inclus)<span class="tag p7">fusion</span></div><div class="r2"><span class="pst mid"></span>3. Équipes<span class="per">juillet</span></div><div class="r3 "><span class="w">▶</span>Affecter les professeurs<span class="tag mv">déplacé</span></div><div class="r3 "><span class="w"></span>Contrôle des équipes<span class="tag p7">fusion</span></div><div class="r2"><span class="pst "></span>4. Cours<span class="per">juillet</span></div><div class="r3 "><span class="w">▶</span>Générer les cours</div></div>
+      <div class="mcount">Écarté : fusion des tableaux croisés (29 décembre), seuils dans l'assistant (30 décembre, remplacés par l'écran « Groupes de spécialité »).</div></div>
+  </div>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p6-tableaux-croises">
+  <div class="fig-title">6. P7 : quatre tableaux croisés → deux écrans, chacun avec un choix de vue — écarté (décision 3)</div>
+  <div class="fig-sub">Avant : captures de l'écran réel (base de démonstration). Après : dessin à la même échelle, menu B + P7 ; valeurs reprises de la capture.</div>
+  <div class="col-label b"><span class="dot"></span>Avant — quatre entrées de menu, un même tableau sur les services, réglé quatre fois</div>
+  <div class="cols2">
+    <div><div class="def" style="margin-bottom:6px">« Heures par discipline / MEF » — sert les besoins</div><img class="real half" src="reel-5-heures-discipline-mef.jpg" alt=""></div>
+    <div><div class="def" style="margin-bottom:6px">« Répartitions par discipline / division » — sert les besoins (et l'alignement)</div><img class="real half" src="reel-6-repartitions-discipline-division.jpg" alt=""></div>
+  </div>
+  <div class="cols2" style="margin-top:16px">
+    <div><div class="def" style="margin-bottom:6px">« Heures par professeur / division » — sert les équipes</div><img class="real half" src="reel-7-heures-professeur-division.jpg" alt=""></div>
+    <div><div class="def" style="margin-bottom:6px">« Professeurs par discipline / division » — sert les équipes</div><img class="real half" src="reel-8-professeurs-discipline-division.jpg" alt=""></div>
+  </div>
+  <div class="col-label a" style="margin-top:24px"><span class="dot"></span>Après — « Contrôle des besoins », vue « Découpage par classe » choisie, deux services sélectionnés pour un alignement</div>
+  <div class="app tall">
+    <div class="side">
+<div class="brand"><span class="logo">⧗</span>Skolastix</div>
+<div class="db"><span class="av">CB</span><div><b>Collège Claude B…</b><span>2026-2027</span><span>Emploi du temps</span></div><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dash"/></svg></span>Tableau de bord</div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-box"/></svg></span><span class="sp">Ressources</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-cal"/></svg></span><span class="sp">Emploi du temps</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-brief"/></svg></span><span class="sp"><b>Pré-rentrée</b></span><svg class="ic s chev"><use href="#i-chev-d"/></svg></div>
+<div class="nav2"><span class="pastille ok"></span><span class="sp"><b>1. Besoins</b></span><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+<div class="nav3">MEF</div>
+<div class="nav3">Services par classe</div>
+<div class="nav3">Tous les services (alignements)</div>
+<div class="nav3 on">Contrôle des besoins</div>
+<div class="nav3">TRMD et dotation</div>
+<div class="nav2"><span class="pastille"></span><span class="sp">2. Élèves</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+<div class="nav2"><span class="pastille mid"></span><span class="sp">3. Équipes</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+<div class="nav2"><span class="pastille"></span><span class="sp">4. Cours</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dl"/></svg></span><span class="sp">Import / exports</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-gear"/></svg></span><span class="sp">Paramètres</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+</div>
+    <div class="top"><span class="crumb">Pré-rentrée / 1. Besoins / <b>Contrôle des besoins</b></span><span class="sp"></span><span class="tb"><svg class="ic s"><use href="#i-spark"/></svg>Assistant IA</span><span class="tb"><svg class="ic s"><use href="#i-help"/></svg>Aide</span><span class="me" style="margin-left:14px">DS</span></div>
+    <div class="main"><div class="card">
+      <div class="bar"><span class="seg"><span>Heures par MEF</span><span class="on">Découpage par classe</span></span><span class="sp"></span><span class="btn"><svg class="ic s"><use href="#i-filter"/></svg>Filtrer</span><span class="btn sq"><svg class="ic s"><use href="#i-gear"/></svg>Actions</span></div>
+      <div class="selbar">2 cellules sélectionnées (ESPAGNOL LV2 et ITALIEN LV2 en 1G1 et 1G2) <span class="btn pri" style="border-radius:8px">Aligner</span><span class="btn">Désaligner</span></div>
+      <div class="tw"><table class="pv"><colgroup><col class="d"><col class="t"><col><col><col></colgroup>
+        <tr><th>Discipline</th><th>Total heures</th><th>1G1</th><th>1G2</th><th>1G3</th></tr>
+        <tr><td><b style="font-weight:600">ALLEMAND LV1</b></td><td>172h</td><td class="c"><span class="cb"></span>2×1h(H/C)</td><td class="c"><span class="cb"></span>2×1h(H/C)</td><td class="c"><span class="cb"></span>2×1h(H/C)</td></tr><tr><td><b style="font-weight:600">ANGLAIS LV1</b></td><td>201h30</td><td class="c"><span class="cb"></span>1×1h30(H/C), 1×1h(H/C), 4×1h(H/C)</td><td class="c"><span class="cb"></span>1×1h30(H/C), 1×1h(H/C), 4×1h(H/C)</td><td class="c"><span class="cb"></span>1×1h30(H/C), 1×1h(H/C), 4×1h(H/C)</td></tr><tr><td><b style="font-weight:600">ARTS PLASTIQUES</b></td><td>28h</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr><tr><td><b style="font-weight:600">EDUCATION PHYSIQUE ET SPORTIVE</b></td><td>117h</td><td class="c"><span class="cb"></span>2×1h(H/C)</td><td class="c"><span class="cb"></span>2×1h(H/C)</td><td class="c"><span class="cb"></span>2×1h(H/C)</td></tr><tr><td><b style="font-weight:600">ESPAGNOL LV2</b></td><td>66h</td><td class="c al"><span class="cb on"></span>2×1h(H/C)</td><td class="c al"><span class="cb on"></span>2×1h(H/C)</td><td class="c al"><span class="cb"></span>2×1h(H/C)</td></tr><tr><td><b style="font-weight:600">FRANCAIS</b></td><td>198h30</td><td class="c"><span class="cb"></span>4×1h(H/C), 4×1h(H/C)</td><td class="c"><span class="cb"></span>4×1h(H/C), 4×1h(H/C)</td><td class="c"><span class="cb"></span>4×1h(H/C), 4×1h(H/C)</td></tr><tr><td><b style="font-weight:600">HISTOIRE-GEOGRAPHIE</b></td><td>173h</td><td class="c"><span class="cb"></span>3×1h(H/C), 1×0h30(H/C), 4×1h(H/C)</td><td class="c"><span class="cb"></span>3×1h(H/C), 1×0h30(H/C), 4×1h(H/C)</td><td class="c"><span class="cb"></span>3×1h(H/C), 1×0h30(H/C), 4×1h(H/C)</td></tr><tr><td><b style="font-weight:600">ITALIEN LV2</b></td><td>66h</td><td class="c al"><span class="cb on"></span>2×1h(H/C)</td><td class="c al"><span class="cb on"></span>2×1h(H/C)</td><td class="c al"><span class="cb"></span>2×1h(H/C)</td></tr><tr><td><b style="font-weight:600">MATHEMATIQUES</b></td><td>189h</td><td class="c"><span class="cb"></span>4×1h(H/C)</td><td class="c"><span class="cb"></span>4×1h(H/C)</td><td class="c"><span class="cb"></span>4×1h(H/C)</td></tr><tr><td><b style="font-weight:600">NUMERIQUE ET SCIENCES INFORMATIQUES</b></td><td>47h30</td><td class="c"><span class="cb"></span>4×1h(H/C)</td><td class="c"><span class="cb"></span>4×1h(H/C)</td><td class="c"><span class="cb"></span>4×1h(H/C)</td></tr><tr><td><b style="font-weight:600">PHYSIQUE-CHIMIE</b></td><td>113h</td><td class="c"><span class="cb"></span>2×1h(H/C), 4×1h(H/C)</td><td class="c"><span class="cb"></span>2×1h(H/C), 4×1h(H/C)</td><td class="c"><span class="cb"></span>2×1h(H/C), 4×1h(H/C)</td></tr><tr><td><b style="font-weight:600">SCIENCES DE LA VIE ET DE LA TERRE</b></td><td>89h30</td><td class="c"><span class="cb"></span>4×1h(H/C)</td><td class="c"><span class="cb"></span>4×1h(H/C)</td><td class="c"><span class="cb"></span>4×1h(H/C)</td></tr>
+      </table></div>
+    </div></div>
+  </div>
+  <ul class="notes">
+    <li><b>Un écran par phase</b> : « Contrôle des besoins » (1. Besoins) regroupe « Heures par MEF » et « Découpage par classe » ; « Contrôle des équipes » (3. Équipes) regroupe « Heures par professeur » et « Professeurs par discipline ». Le bouton de vue en tête du tableau remplace l'entrée de menu.</li>
+    <li><b>Rien d'autre ne change</b> : mêmes cellules, même crayon pour modifier un découpage, même sélection de cellules et même action « Aligner » ; la vue choisie est retenue dans l'adresse, comme le regroupement d'une liste.</li>
+    <li><b>Évolution générique</b> du tableau croisé : <code>pivotConfig.views</code>, une liste de vues nommées (lignes, colonnes, contenu des cases, couleur) ; un écran sans <code>views</code> reste tel quel.</li>
+  </ul>
+</figure>
+
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p7-seuils">
+  <div class="fig-title">7. P7 : les seuils de spécialité dans la première étape de l'assistant — écarté le 30 décembre 2026 (décision 4 : les seuils vont dans l'écran « Groupes de spécialité »)</div>
+  <div class="fig-sub">Avant : captures de l'écran réel (la démonstration n'a encore aucun seuil). Après : dessin à la même échelle, menu B + P7 ; vœux réels de la démonstration (1ERE), seuils illustratifs.</div>
+  <div class="col-label b"><span class="dot"></span>Avant — deux entrées de menu, des allers-retours</div>
+  <div class="cols2">
+    <div><div class="def" style="margin-bottom:6px">« Seuils de spécialité » : une liste vide, à remplir ligne par ligne (matière, niveau, seuil)</div><img class="real half" src="reel-9-seuils-specialite.jpg" alt=""></div>
+    <div><div class="def" style="margin-bottom:6px">« ▶ Générer les groupes de spécialité » : on choisit le niveau ; une spécialité sans seuil n'est signalée qu'à l'étape 2</div><img class="real half" src="reel-10-assistant-specialites.jpg" alt=""></div>
+  </div>
+  <div class="col-label a" style="margin-top:24px"><span class="dot"></span>Après — étape 1 de l'assistant : le niveau, puis les seuils de ses spécialités, avec les vœux et les groupes qui en découlent</div>
+  <div class="app tall pos">
+    <div class="side">
+<div class="brand"><span class="logo">⧗</span>Skolastix</div>
+<div class="db"><span class="av">CB</span><div><b>Collège Claude B…</b><span>2026-2027</span><span>Emploi du temps</span></div><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dash"/></svg></span>Tableau de bord</div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-box"/></svg></span><span class="sp">Ressources</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-cal"/></svg></span><span class="sp">Emploi du temps</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-brief"/></svg></span><span class="sp"><b>Pré-rentrée</b></span><svg class="ic s chev"><use href="#i-chev-d"/></svg></div>
+<div class="nav2"><span class="pastille ok"></span><span class="sp">1. Besoins</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+<div class="nav2"><span class="pastille"></span><span class="sp"><b>2. Élèves</b></span><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+<div class="nav3">Élèves à regrouper / séparer</div>
+<div class="nav3">▶ Affecter les élèves aux classes</div>
+<div class="nav3 on">▶ Générer les groupes de spécialité</div>
+<div class="nav2"><span class="pastille mid"></span><span class="sp">3. Équipes</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+<div class="nav2"><span class="pastille"></span><span class="sp">4. Cours</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dl"/></svg></span><span class="sp">Import / exports</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+<div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-gear"/></svg></span><span class="sp">Paramètres</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+</div>
+    <div class="top"><span class="crumb">Pré-rentrée / 2. Élèves / <b>Générer les groupes de spécialité</b></span><span class="sp"></span><span class="tb"><svg class="ic s"><use href="#i-spark"/></svg>Assistant IA</span><span class="tb"><svg class="ic s"><use href="#i-help"/></svg>Aide</span><span class="me" style="margin-left:14px">DS</span></div>
+    <div class="main"></div>
+    <div class="overlay"><div class="modal">
+      <div class="mh2">Générer les groupes de spécialité<span class="sp"></span><svg class="ic s"><use href="#i-x"/></svg></div>
+      <div class="mb">
+        <div class="steps"><span class="on">1. Niveau et seuils</span><span>2. Aperçu</span><span>3. Résultat</span></div>
+        <div class="mrow"><span>Niveau</span><span class="inp">1ERE<span class="sp"></span><svg class="ic s"><use href="#i-chev-d"/></svg></span></div>
+        <h4>Seuils des spécialités de 1ERE</h4>
+        <table class="th2">
+          <tr><th>Spécialité</th><th style="text-align:right">Vœux</th><th style="text-align:right">Élèves max par groupe</th><th style="text-align:right">Groupes max</th><th style="text-align:right">Groupes</th></tr>
+          <tr><td>MATHEMATIQUES</td><td class="n">90</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n ">3</td></tr><tr><td>SCIENCES DE LA VIE ET DE LA TERRE</td><td class="n">91</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n ">3</td></tr><tr><td>PHYSIQUE-CHIMIE</td><td class="n">62</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n ">2</td></tr><tr><td>SCIENCES ECONOMIQUES ET SOCIALES</td><td class="n">51</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n ">2</td></tr><tr><td>NUMERIQUE ET SCIENCES INFORMATIQUES</td><td class="n">49</td><td class="n"><span class="in">24</span></td><td class="n"><span class="in">2</span></td><td class="n warn">2 sur 3 nécessaires</td></tr><tr><td>HIST.-GEO. GEOPOLITIQUE & SC.POLITIQUES</td><td class="n">29</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n ">1</td></tr><tr><td>HUMANITES, LITTÉRATURE ET PHILOSOPHIE</td><td class="n">27</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n ">1</td></tr><tr><td>LITTERATURE EN ANGLAIS</td><td class="n">21</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n ">1</td></tr>
+        </table>
+        <div class="hintline">Une ligne par spécialité qui a des vœux à ce niveau. Les seuils sont enregistrés (ils resservent l'année suivante) ; « Groupes » se recalcule à chaque saisie. En rouge : le plafond empêche de servir tous les vœux.</div>
+      </div>
+      <div class="mfoot"><span class="btn">Annuler</span><span class="btn pri">Voir l'aperçu</span></div>
+    </div></div>
+  </div>
+  <ul class="notes">
+    <li><b>Une entrée de menu en moins</b> : « Seuils de spécialité » disparaît ; la donnée (<code>SpecialtyGroupConfig</code>) ne change pas.</li>
+    <li><b>Plus d'aller-retour</b> : aujourd'hui une spécialité sans seuil est ignorée, signalée seulement à l'aperçu ; il faut fermer l'assistant, saisir le seuil, relancer. Ici chaque spécialité qui a des vœux a sa ligne, pré-remplie avec le seuil connu.</li>
+    <li><b>La conséquence se voit en saisissant</b> : vœux et groupes obtenus, comme l'écran de génération des groupes d'EDT, qui recalcule le nombre de groupes et signale en rouge un effectif non couvert.</li>
+  </ul>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p8-liens-trmd">
+  <div class="fig-title">8. Décision 5 revue : de la loupe du TRMD à l'écran de saisie des enseignants</div>
+  <div class="fig-sub">Avant : captures de l'écran réel (base de démonstration). Après : dessin à la même échelle ; enseignants provisoires illustratifs (la démonstration n'en a pas).</div>
+  <div class="col-label b"><span class="dot"></span>Avant — la loupe « Moyens définitifs » du français, et l'écran Enseignants, sans lien entre les deux</div>
+  <div class="cols2">
+    <div><div class="def" style="margin-bottom:6px">La fenêtre liste les 11 enseignants, mais avec les 87 champs de leur fiche : la colonne « Cours » fait monter chaque ligne à plus de 330 px (défaut existant, colonnes non déclarées)</div><img class="real half" src="reel-11-trmd-loupe.jpg" alt=""></div>
+    <div><div class="def" style="margin-bottom:6px">Ressources › Enseignants : on y saisit un enseignant « provisoire », mais il faut y aller par le menu et le chercher</div><img class="real half" src="reel-12-enseignants.jpg" alt=""></div>
+  </div>
+
+  <div class="col-label a" style="margin-top:24px"><span class="dot"></span>Après (1) — même loupe, colonnes utiles, et un lien vers l'écran de saisie</div>
+  <div class="app pos" style="height:400px">
+    <div class="side"><div class="brand"><span class="logo">⧗</span>Skolastix</div></div>
+    <div class="top"><span class="crumb">Pré-rentrée / 1. Besoins / <b>TRMD et dotation</b></span><span class="sp"></span><span class="tb"><svg class="ic s"><use href="#i-spark"/></svg>Assistant IA</span><span class="tb"><svg class="ic s"><use href="#i-help"/></svg>Aide</span><span class="me" style="margin-left:14px">DS</span></div>
+    <div class="main"></div>
+    <div class="overlay" style="place-items:start"></div>
+    <div class="dlg" style="top:90px">
+      <div class="mh2">Moyens provisoires — MATHEMATIQUES<span class="sp"></span><svg class="ic s"><use href="#i-x"/></svg></div>
+      <table>
+        <tr><th>Nom</th><th>Prénom</th><th>Statut</th><th class="n">Heures en mathématiques</th><th class="n">Service total</th><th></th></tr>
+        <tr class="hov"><td>BMP MATHS 1</td><td>—</td><td>Support temporaire</td><td class="n">9h</td><td class="n">18h</td><td class="n"><span class="open">↗ Ouvrir la fiche</span></td></tr>
+        <tr><td>MARTIN</td><td>Léa</td><td>Support temporaire</td><td class="n">6h</td><td class="n">6h</td><td></td></tr>
+      </table>
+      <div class="foot"><span class="def">2 enseignants · 15h</span><span class="sp"></span><span class="btn">Exporter</span><span class="btn pri">Ouvrir dans l'écran Enseignants</span></div>
+    </div>
+  </div>
+
+  <div class="col-label a" style="margin-top:24px"><span class="dot"></span>Après (2) — l'écran Enseignants, ouvert sur ces deux enseignants ; on y crée ou modifie un moyen provisoire</div>
+  <div class="app mid">
+    <div class="side">
+      <div class="brand"><span class="logo">⧗</span>Skolastix</div>
+      <div class="db"><span class="av">CB</span><div><b>Collège Claude B…</b><span>2026-2027</span><span>Emploi du temps</span></div><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dash"/></svg></span>Tableau de bord</div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-box"/></svg></span><span class="sp"><b>Ressources</b></span><svg class="ic s chev"><use href="#i-chev-d"/></svg></div>
+      <div class="nav2"><span class="bul"></span>Classes</div><div class="nav2"><span class="bul"></span>Groupes</div><div class="nav2"><span class="sp">Élèves</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav2 on"><span class="bul"></span>Enseignants</div><div class="nav2"><span class="bul"></span>Pers. non enseignant</div><div class="nav2"><span class="bul"></span>Salles</div>
+      <div class="nav2"><span class="sp">Matières</span><svg class="ic s"><use href="#i-chev-r"/></svg></div><div class="nav2"><span class="bul"></span>Matériels</div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-cal"/></svg></span><span class="sp">Emploi du temps</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-brief"/></svg></span><span class="sp">Pré-rentrée</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+    </div>
+    <div class="top"><span class="crumb">Ressources / <b>Enseignants</b></span><span class="sp"></span><span class="tb"><svg class="ic s"><use href="#i-spark"/></svg>Assistant IA</span><span class="tb"><svg class="ic s"><use href="#i-help"/></svg>Aide</span><span class="me" style="margin-left:14px">DS</span></div>
+    <div class="main"><div class="split2">
+      <div class="card">
+        <div class="bar"><span class="fchip">2 enseignants (depuis le TRMD, MATHEMATIQUES) <svg class="ic s"><use href="#i-x"/></svg></span><span class="sp"></span><span class="btn sq"><svg class="ic s"><use href="#i-gear"/></svg>Actions</span></div>
+        <table class="l">
+          <tr><th style="width:44px"></th><th>Nom</th><th>Prénom</th></tr>
+          <tr class="rsel"><td><span class="av2" style="background:#B45309">BM</span></td><td>BMP MATHS 1</td><td>—</td></tr>
+          <tr><td><span class="av2" style="background:#0F766E">LM</span></td><td>MARTIN</td><td>Léa</td></tr>
+          <tr><td colspan="3" style="color:var(--accent);font-weight:600">+ Ajouter une ligne…</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <div class="fhead"><h2>BMP MATHS 1</h2><span class="sp"></span><span class="iconbtn"><svg class="ic s"><use href="#i-undo"/></svg></span><span class="iconbtn ok"><svg class="ic s"><use href="#i-check"/></svg></span></div>
+        <div class="ff">
+          <div class="row"><span>Nom de famille</span><span class="inp w3">BMP MATHS 1</span></div>
+          <div class="row"><span>Établissement principal</span><span class="inp w3">Collège Claude Bernard</span></div>
+          <div class="row"><span>Support temporaire (suppléant…)</span><span class="v"><span class="box"></span> moyen <b>provisoire</b> dans le TRMD</span></div>
+          <h3>Disciplines et heures dues</h3>
+          <table><tr><th>Discipline</th><th style="text-align:right">Heures</th></tr>
+            <tr><td>MATHEMATIQUES</td><td style="text-align:right">9h</td></tr>
+            <tr><td>PHYSIQUE-CHIMIE</td><td style="text-align:right">9h</td></tr></table>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="notes">
+    <li><b>Générique</b> : le bouton « Ouvrir dans l'écran … » et « ↗ Ouvrir la fiche » valent pour toutes les fenêtres « N éléments » de l'application ; ils réutilisent l'ouverture d'un écran sur des enregistrements précis (<code>screenUrl</code>, <code>navigate</code>), celle des points à traiter du tableau de bord.</li>
+    <li><b>Les colonnes de la fenêtre</b> se déclarent pour chaque loupe du TRMD (correction ciblée dans <code>ui.json</code>), ce qui règle aussi le défaut de la capture « avant ».</li>
+    <li><b>Retour au TRMD</b> : il se recharge (changement d'écran) et montre les nouveaux moyens provisoires, puis l'écart de la dotation.</li>
+    <li><b>Un bloc de moyens provisoires sur deux disciplines</b> (ici 9h + 9h) se saisit une fois, dans sa fiche : c'est ce que la saisie d'une case du TRMD ne pouvait pas faire proprement.</li>
+  </ul>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p9-groupes-specialite">
+  <div class="fig-title">9. Décision 4 : les groupes de spécialité en deux temps — un écran de travail et un assistant</div>
+  <div class="fig-sub">EDT redessiné (ses captures ne sont pas recopiées), puis dessins à l'échelle de l'écran réel. Vœux réels de la démonstration (1ERE) ; seuils, groupes et enseignants illustratifs.</div>
+
+  <div class="col-label b"><span class="dot"></span>EDT — un seul écran de travail, « Emploi du temps › Spécialités et besoins › Génération des groupes de parcours » (fiche 32-213, guide p. 75-82)</div>
+  <div class="edtbox">
+    <div class="pn full"><b>Génération des groupes de l'offre [Spécialités TERMINALE ▾]</b><span class="muted">une offre = un niveau (ses MEF) et ses spécialités ; les parcours se génèrent depuis les vœux dans l'écran voisin « Liste des offres proposées »</span></div>
+    <div class="pn"><b>Parcours définis</b>nom du parcours (couple ou trio de spécialités) · nombre d'élèves</div>
+    <div class="pn"><b>Besoins en groupes par matière</b>spécialité · effectif · <u>eff. min.</u> · <u>eff. max.</u> (saisis) · nb. de groupes (calculé, forçable groupe par groupe) — total en rouge s'il ne couvre pas l'effectif</div>
+    <div class="pn full"><b>Génération des groupes</b>mode : ◉ groupes répartis sur x alignements · ○ créneau réservé au tronc commun · ○ liens minimisés &nbsp; <span class="bt">Prédéfinir les alignements</span><span class="bt">Tester</span><span class="bt">Générer les groupes nécessaires</span></div>
+    <div class="pn"><b>Groupes nécessaires</b>nom · alignement · effectif prévu · nb. d'élèves · professeurs (saisis) <br><span class="bt">Limiter le nombre de classes par groupe</span></div>
+    <div class="pn"><b>Élèves prévus du groupe</b>par classe <br><span class="bt">Affecter les élèves aux groupes selon leur choix d'options</span><span class="bt">Créer les cours des groupes sélectionnés</span><br><span class="muted">clic droit : Supprimer des groupes les parties sans élèves</span></div>
+  </div>
+  <ul class="notes">
+    <li>Les boutons servent à des moments différents, <b>sur des données qui restent</b> : groupes générés (structure) avant les classes ; « Affecter les élèves aux groupes » seulement une fois les élèves dans leurs classes (« Avant d'affecter les élèves aux groupes, vous devez avoir affecté les élèves aux classes »).</li>
+  </ul>
+
+  <div class="col-label a" style="margin-top:22px"><span class="dot"></span>Retenu (1), décision 4 — « 1. Besoins › Groupes de spécialité » : seuils, groupes nécessaires et besoin en heures, puis création des groupes et de leurs services</div>
+  <div class="app tall">
+    <div class="side">
+      <div class="brand"><span class="logo">⧗</span>Skolastix</div>
+      <div class="db"><span class="av">CB</span><div><b>Collège Claude B…</b><span>2026-2027</span><span>Emploi du temps</span></div><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dash"/></svg></span>Tableau de bord</div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-box"/></svg></span><span class="sp">Ressources</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-cal"/></svg></span><span class="sp">Emploi du temps</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-brief"/></svg></span><span class="sp"><b>Pré-rentrée</b></span><svg class="ic s chev"><use href="#i-chev-d"/></svg></div>
+      <div class="nav2"><span class="pastille ok"></span><span class="sp"><b>1. Besoins</b></span><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav3">MEF</div><div class="nav3">Services par classe</div><div class="nav3">Tous les services (alignements)</div>
+      <div class="nav3">Heures par discipline / MEF</div><div class="nav3">Répartitions par discipline / division</div>
+      <div class="nav3 on">Groupes de spécialité</div><div class="nav3">TRMD et dotation</div>
+      <div class="nav2"><span class="pastille"></span><span class="sp"><b>2. Élèves</b></span><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav3">Élèves à regrouper / séparer</div><div class="nav3">▶ Affecter les élèves aux classes</div>
+      <div class="nav3 ">▶ Répartir les élèves dans les groupes</div>
+      <div class="nav2"><span class="pastille mid"></span><span class="sp">3. Équipes</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav2"><span class="pastille"></span><span class="sp">4. Cours</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+    </div>
+    <div class="top"><span class="crumb">Pré-rentrée / 1. Besoins / <b>Groupes de spécialité</b></span><span class="sp"></span><span class="tb"><svg class="ic s"><use href="#i-spark"/></svg>Assistant IA</span><span class="tb"><svg class="ic s"><use href="#i-help"/></svg>Aide</span><span class="me" style="margin-left:14px">DS</span></div>
+    <div class="main"><div class="gs">
+      <div class="card">
+        <div class="bar"><span class="seg"><span class="on">1ERE</span><span>TERMINALE</span></span><span class="sp"></span><span class="btn sq"><svg class="ic s"><use href="#i-gear"/></svg>Actions ▾</span></div>
+        <div style="position:relative;height:0"><div style="position:absolute;right:10px;top:-4px;z-index:3;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 18px rgba(15,23,42,.14);padding:4px 0;font-size:12.5px;width:280px"><div style="padding:6px 12px;background:var(--accent-sub)">▶ Créer les groupes (ligne sélectionnée)</div><div style="padding:6px 12px">Ajouter les spécialités demandées</div><div style="padding:6px 12px;color:var(--muted)">Exporter</div></div></div>
+        <table class="gt"><colgroup><col style="width:34%"><col style="width:9%"><col style="width:14%"><col style="width:12%"><col style="width:12%"><col style="width:9%"><col style="width:10%"></colgroup>
+          <tr><th>Spécialité</th><th class="n">Vœux</th><th class="n">Élèves max / gr.</th><th class="n">Groupes max</th><th class="n">Groupes</th><th class="n">Besoin</th><th class="n">Créés</th></tr>
+          <tr class="rsel"><td>MATHEMATIQUES</td><td class="n">90</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n">3</td><td class="n">12h</td><td class="n"><span class="okb">3 / 3</span></td></tr><tr><td>SCIENCES DE LA VIE ET DE LA TERRE</td><td class="n">91</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n">3</td><td class="n">12h</td><td class="n"><span class="okb">3 / 3</span></td></tr><tr><td>PHYSIQUE-CHIMIE</td><td class="n">62</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n">2</td><td class="n">8h</td><td class="n"><span class="okb">2 / 2</span></td></tr><tr><td>SCIENCES ECONOMIQUES ET SOCIALES</td><td class="n">51</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n">2</td><td class="n">8h</td><td class="n"><span class="okb">2 / 2</span></td></tr><tr><td>NUMERIQUE ET SCIENCES INFORMATIQUES</td><td class="n">49</td><td class="n"><span class="in">24</span></td><td class="n"><span class="in">2</span></td><td class="n warn">2 sur 3</td><td class="n">8h</td><td class="n"><span class="okb">2 / 2</span></td></tr><tr><td>HIST.-GEO. GEOPOLITIQUE & SC.POL.</td><td class="n">29</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n">1</td><td class="n">4h</td><td class="n"><span class="okb">1 / 1</span></td></tr><tr><td>HUMANITES, LITTERATURE ET PHILO.</td><td class="n">27</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n">1</td><td class="n">4h</td><td class="n"><span class="okb">1 / 1</span></td></tr><tr><td>LITTERATURE EN ANGLAIS</td><td class="n">21</td><td class="n"><span class="in">35</span></td><td class="n"><span class="in ph">—</span></td><td class="n">1</td><td class="n">4h</td><td class="n">—</td></tr>
+          <tr class="gh"><td>Total 1ERE</td><td class="n">420</td><td></td><td></td><td class="n">15</td><td class="n">60h</td><td class="n">14 / 15</td></tr>
+        </table>
+        <div class="hintline" style="padding:8px 10px">Seuils enregistrés (<code>SpecialtyGroupConfig</code>), modifiables dans la ligne ; « Groupes » et « Besoin » se recalculent ; une spécialité qui a des vœux sans seuil reçoit sa ligne (Actions › « Ajouter les spécialités demandées »).</div>
+      </div>
+      <div class="card">
+        <div class="bar"><b style="font-size:13px">Groupes — MATHEMATIQUES (1ERE)</b><span class="sp"></span><span class="btn sq"><svg class="ic s"><use href="#i-gear"/></svg>Actions</span></div>
+        <table class="gt"><colgroup><col style="width:30%"><col style="width:20%"><col style="width:18%"><col></colgroup>
+          <tr><th>Groupe</th><th class="n">Effectif prévu</th><th class="n">Élèves</th><th>Enseignant(s)</th></tr>
+          <tr><td>1-MATHS-1</td><td class="n">30</td><td class="n tb2">—</td><td>M. HENRY</td></tr><tr><td>1-MATHS-2</td><td class="n">30</td><td class="n tb2">—</td><td>—</td></tr><tr><td>1-MATHS-3</td><td class="n">30</td><td class="n tb2">—</td><td>—</td></tr>
+        </table>
+        <div class="hintline" style="padding:8px 10px">Créés vides, avec leur effectif prévu et leur service (4h) : le TRMD compte déjà 3 groupes × 4h. Les élèves y entrent à l'étape 2. Enseignants facultatifs à ce stade, comme chez EDT.</div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="col-label a" style="margin-top:22px"><span class="dot"></span>Retenu (2), décision 4 — « 2. Élèves › ▶ Répartir les élèves dans les groupes », après « Affecter les élèves aux classes »</div>
+  <div class="app tall pos">
+    <div class="side">
+      <div class="brand"><span class="logo">⧗</span>Skolastix</div>
+      <div class="db"><span class="av">CB</span><div><b>Collège Claude B…</b><span>2026-2027</span><span>Emploi du temps</span></div><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dash"/></svg></span>Tableau de bord</div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-box"/></svg></span><span class="sp">Ressources</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-cal"/></svg></span><span class="sp">Emploi du temps</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-brief"/></svg></span><span class="sp"><b>Pré-rentrée</b></span><svg class="ic s chev"><use href="#i-chev-d"/></svg></div>
+      <div class="nav2"><span class="pastille ok"></span><span class="sp"><b>1. Besoins</b></span><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav3">MEF</div><div class="nav3">Services par classe</div><div class="nav3">Tous les services (alignements)</div>
+      <div class="nav3">Heures par discipline / MEF</div><div class="nav3">Répartitions par discipline / division</div>
+      <div class="nav3 ">Groupes de spécialité</div><div class="nav3">TRMD et dotation</div>
+      <div class="nav2"><span class="pastille"></span><span class="sp"><b>2. Élèves</b></span><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav3">Élèves à regrouper / séparer</div><div class="nav3">▶ Affecter les élèves aux classes</div>
+      <div class="nav3 on">▶ Répartir les élèves dans les groupes</div>
+      <div class="nav2"><span class="pastille mid"></span><span class="sp">3. Équipes</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav2"><span class="pastille"></span><span class="sp">4. Cours</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+    </div>
+    <div class="top"><span class="crumb">Pré-rentrée / 2. Élèves / <b>Répartir les élèves dans les groupes</b></span><span class="sp"></span><span class="tb"><svg class="ic s"><use href="#i-spark"/></svg>Assistant IA</span><span class="tb"><svg class="ic s"><use href="#i-help"/></svg>Aide</span><span class="me" style="margin-left:14px">DS</span></div>
+    <div class="main"></div>
+    <div class="overlay"><div class="modal">
+      <div class="mh2">Répartir les élèves dans les groupes de spécialité<span class="sp"></span><svg class="ic s"><use href="#i-x"/></svg></div>
+      <div class="mb">
+        <div class="steps"><span>1. Niveau</span><span class="on">2. Aperçu</span><span>3. Résultat</span></div>
+        <div class="mrow"><span>Niveau</span><span class="inp ro">1ERE</span></div>
+        <table class="th2">
+          <tr><th>Contrôle</th><th>État</th></tr>
+          <tr><td>Élèves de 1ERE avec des vœux</td><td>140 élèves, 420 vœux</td></tr>
+          <tr><td>Élèves sans classe</td><td class="warn">3 — ils ne seront pas répartis (lancer d'abord « Affecter les élèves aux classes »)</td></tr>
+          <tr><td>Groupes existants (étape 1)</td><td>14 groupes ; LITTERATURE EN ANGLAIS sans groupe : 21 vœux non servis</td></tr>
+          <tr><td>Parties de classe à créer</td><td>56, dans 5 classes (1G1 à 1G5)</td></tr>
+          <tr><td>Après répartition</td><td><span class="box"></span> Supprimer les parties restées vides</td></tr>
+        </table>
+        <div class="hintline">Chaque élève est réparti dans un groupe de chacune de ses spécialités, sans dépasser l'effectif prévu ; les parties de classe et leurs liens sont créés à ce moment. Relancer l'assistant remplace la répartition précédente.</div>
+      </div>
+      <div class="mfoot"><span class="btn">Retour</span><span class="btn pri">Répartir les élèves</span></div>
+    </div></div>
+  </div>
+  <ul class="notes">
+    <li><b>Comme EDT, un écran de travail sur des données qui restent</b>, plutôt qu'un assistant à tout faire : les seuils et les groupes se voient et se reprennent à tout moment. L'écran remplace l'entrée « Seuils de spécialité » <i>et</i> la première étape de l'assistant (décision 3 ajustée) : les seuils y sont visibles sans lancer de génération.</li>
+    <li><b>Générique</b> : liste des besoins par spécialité (seuils modifiables dans la ligne, colonnes calculées), liste des groupes de la spécialité choisie, menu Actions de la liste (« ▶ Créer les groupes » : assistant ouvert sur la sélection, mécanisme existant § 15.AK) ; deux panneaux côte à côte, maître et détail.</li>
+    <li><b>Deux moments, deux entrées de menu</b> : « Groupes de spécialité » dans 1. Besoins (février – mars), « ▶ Répartir les élèves dans les groupes » dans 2. Élèves (juin), après l'affectation aux classes. Plus de service de classe pour une spécialité : la cause du double comptage (C7) disparaît.</li>
+  </ul>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p10-liens-parties">
+  <div class="fig-title">10. P10 : voir et ôter les liens entre parties de classe</div>
+  <div class="fig-sub">EDT redessiné (ses captures ne sont pas recopiées), puis dessins à l'échelle de l'écran réel. Liens réels de la classe 5E3 de la démonstration : 29 liens, 15 sans élève commun.</div>
+
+  <div class="col-label b"><span class="dot"></span>EDT — « Emploi du temps › Classes › Liens entre parties » (fiche 53-5097, guide p. 109-110)</div>
+  <div class="edtbox lk">
+    <div class="pn"><b>Classes et parties</b>
+      <table><tr><td><b>▾ 5E3</b></td></tr><tr><td>&nbsp;&nbsp;▾ LV1 : ALL1 · AGL1</td></tr><tr class="sel"><td>&nbsp;&nbsp;▾ LV2 : ALL2 · AGL2 · <b>ESP2</b> · ITA2</td></tr><tr><td>&nbsp;&nbsp;▸ EMUGT · PCVOI · FINST</td></tr><tr><td><b>▸ 5E4</b> …</td></tr></table>
+      <span class="muted">on choisit une partie (ici ESP2)</span></div>
+    <div class="pn"><b>5E3 ESP2 — Liens entre parties (interdisent des cours simultanés)</b>
+      <span class="muted">Afficher les parties : ☑ ayant un lien avec cette partie · ☑ ayant des élèves en commun · ☑ sans lien · ☑ rangées par partition</span>
+      <table style="margin-top:6px"><tr><th>Autres parties de la classe</th><th>Liens : Parties</th><th>Élèves</th></tr><tr><td colspan="3"><b>▾ LV1</b></td></tr><tr><td>&nbsp;&nbsp;ALL1</td><td>∞</td><td></td></tr><tr><td>&nbsp;&nbsp;AGL1</td><td>∞</td><td>10</td></tr><tr><td colspan="3"><b>▾ LV2 (même partition : jamais de lien)</b></td></tr><tr><td>&nbsp;&nbsp;ALL2</td><td></td><td></td></tr><tr><td>&nbsp;&nbsp;AGL2</td><td></td><td></td></tr><tr><td>&nbsp;&nbsp;ITA2</td><td></td><td></td></tr><tr><td colspan="3"><b>▾ EMUGT</b></td></tr><tr><td>&nbsp;&nbsp;EMUGT</td><td>∞</td><td>10</td></tr><tr><td colspan="3"><b>▾ PCVOI</b></td></tr><tr><td>&nbsp;&nbsp;PCVOI</td><td>∞</td><td></td></tr><tr><td colspan="3"><b>▾ FINST</b></td></tr><tr><td>&nbsp;&nbsp;FINST</td><td>∞</td><td></td></tr></table>
+      <span class="muted">∞ = lien (double-clic pour l'ôter) ; « Élèves » = élèves en commun (vide : aucun). Ici ALL1, PCVOI et FINST sont liés sans élève commun. Menu Éditer › <b>Supprimer les liens facultatifs</b>.</span></div>
+  </div>
+
+  <div class="col-label a" style="margin-top:22px"><span class="dot"></span>Retenu (1), décision 15 — fiche Classe, onglet « Liens entre parties » (Ressources › Classes)</div>
+  <div class="app tall">
+    <div class="side">
+      <div class="brand"><span class="logo">⧗</span>Skolastix</div>
+      <div class="db"><span class="av">CB</span><div><b>Collège Claude B…</b><span>2026-2027</span><span>Emploi du temps</span></div><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dash"/></svg></span>Tableau de bord</div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-box"/></svg></span><span class="sp"><b>Ressources</b></span><svg class="ic s chev"><use href="#i-chev-d"/></svg></div>
+      <div class="nav2 on"><span class="bul"></span>Classes</div>
+      <div class="nav2"><span class="bul"></span>Groupes</div>
+      <div class="nav2"><span class="bul"></span><span class="sp">Élèves</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav2"><span class="bul"></span>Enseignants</div>
+      <div class="nav2"><span class="bul"></span>Salles</div>
+      <div class="nav2"><span class="bul"></span>Matières</div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-cal"/></svg></span><span class="sp">Emploi du temps</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-brief"/></svg></span><span class="sp">Pré-rentrée</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+    </div>
+    <div class="top"><span class="crumb">Ressources / Classes / <b>5E3</b></span><span class="sp"></span><span class="tb"><svg class="ic s"><use href="#i-spark"/></svg>Assistant IA</span><span class="tb"><svg class="ic s"><use href="#i-help"/></svg>Aide</span><span class="me" style="margin-left:14px">DS</span></div>
+    <div class="main"><div class="card" style="flex:1">
+      <div class="fhead"><h2>5E3</h2><span class="badge">25 élèves</span><span class="sp"></span><span class="btn sq"><svg class="ic s"><use href="#i-gear"/></svg>Actions</span></div>
+      <div class="ftabs"><span>Général</span><span>Services</span><span>Élèves</span><span class="on">Liens entre parties</span></div>
+      <div class="bar"><span class="chip">Tous (29)</span><span class="chip on">Sans élève commun (15)</span><span class="chip">Avec élèves communs (14)</span><span class="sp"></span><span class="btn sq">+ Ajouter un lien</span></div>
+      <table class="gt"><colgroup><col style="width:28%"><col style="width:28%"><col style="width:16%"><col style="width:18%"><col></colgroup>
+        <tr><th>Partie A</th><th>Partie B</th><th class="n">Élèves en commun</th><th>Créé automatiquement</th><th></th></tr>
+        <tr><td><span class="pt">LV1</span>ALL1</td><td><span class="pt">LV2</span>AGL2</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">LV1</span>ALL1</td><td><span class="pt">LV2</span>ESP2</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">LV1</span>ALL1</td><td><span class="pt">LV2</span>ITA2</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">LV1</span>AGL1</td><td><span class="pt">LV2</span>AGL2</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">LV1</span>AGL1</td><td><span class="pt">LV2</span>ITA2</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">LV2</span>AGL2</td><td><span class="pt">EMUGT</span>EMUGT</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">LV2</span>AGL2</td><td><span class="pt">PCVOI</span>PCVOI</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">LV2</span>AGL2</td><td><span class="pt">FINST</span>FINST</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">LV2</span>ESP2</td><td><span class="pt">PCVOI</span>PCVOI</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">LV2</span>ESP2</td><td><span class="pt">FINST</span>FINST</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">LV2</span>ITA2</td><td><span class="pt">EMUGT</span>EMUGT</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr><tr><td><span class="pt">EMUGT</span>EMUGT</td><td><span class="pt">PCVOI</span>PCVOI</td><td class="n z">0</td><td>oui</td><td class="n"><svg class="ic s" style="color:var(--muted)"><use href="#i-x"/></svg></td></tr>
+      </table>
+      <div class="hintline" style="padding:8px 12px">Liste intégrée de la fiche (one2many). La croix ôte le lien ; elle est refusée si les deux parties ont un élève en commun (règle existante). « + Ajouter un lien » le recrée. « Élèves en commun » est un champ calculé.</div>
+    </div></div>
+  </div>
+
+  <div class="col-label a" style="margin-top:22px"><span class="dot"></span>Retenu (2), décision 15 — Ressources › Classes › Actions › « Supprimer les liens facultatifs », sur les classes sélectionnées</div>
+  <div class="app tall pos">
+    <div class="side">
+      <div class="brand"><span class="logo">⧗</span>Skolastix</div>
+      <div class="db"><span class="av">CB</span><div><b>Collège Claude B…</b><span>2026-2027</span><span>Emploi du temps</span></div><svg class="ic s"><use href="#i-chev-d"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-dash"/></svg></span>Tableau de bord</div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-box"/></svg></span><span class="sp"><b>Ressources</b></span><svg class="ic s chev"><use href="#i-chev-d"/></svg></div>
+      <div class="nav2 on"><span class="bul"></span>Classes</div>
+      <div class="nav2"><span class="bul"></span>Groupes</div>
+      <div class="nav2"><span class="bul"></span><span class="sp">Élèves</span><svg class="ic s"><use href="#i-chev-r"/></svg></div>
+      <div class="nav2"><span class="bul"></span>Enseignants</div>
+      <div class="nav2"><span class="bul"></span>Salles</div>
+      <div class="nav2"><span class="bul"></span>Matières</div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-cal"/></svg></span><span class="sp">Emploi du temps</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+      <div class="nav1"><span class="bx"><svg class="ic s"><use href="#i-brief"/></svg></span><span class="sp">Pré-rentrée</span><svg class="ic s chev"><use href="#i-chev-r"/></svg></div>
+    </div>
+    <div class="top"><span class="crumb">Ressources / <b>Classes</b></span><span class="sp"></span><span class="tb"><svg class="ic s"><use href="#i-spark"/></svg>Assistant IA</span><span class="tb"><svg class="ic s"><use href="#i-help"/></svg>Aide</span><span class="me" style="margin-left:14px">DS</span></div>
+    <div class="main"></div>
+    <div class="overlay"><div class="modal">
+      <div class="mh2">Supprimer les liens facultatifs<span class="sp"></span><svg class="ic s"><use href="#i-x"/></svg></div>
+      <div class="mb">
+        <div class="hintline" style="margin-bottom:10px">Ôte les liens entre parties qu'aucun élève commun ne justifie : les cours de ces parties pourront avoir lieu en même temps. À lancer une fois les élèves répartis dans leurs groupes ; avant, seul vous savez quels liens sont inutiles.</div>
+        <table class="th2">
+          <tr><th>Classe</th><th class="n">Liens</th><th class="n">Sans élève commun</th><th>Parties sans aucun élève</th></tr>
+          <tr><td>TG1</td><td class="n">61</td><td class="n">19</td><td>—</td></tr>
+          <tr><td>TG3</td><td class="n">61</td><td class="n">15</td><td>—</td></tr>
+          <tr><td>5E3</td><td class="n">29</td><td class="n">15</td><td>LV2 AGL2, LV2 ITA2</td></tr>
+          <tr><td>4E3</td><td class="n">29</td><td class="n">15</td><td>LV2 AGL2</td></tr>
+          <tr><td><b>22 classes sélectionnées</b></td><td class="n"><b>…</b></td><td class="n"><b>163</b></td><td></td></tr>
+        </table>
+        <div class="hintline">Un lien ôté se recrée de lui-même si un élève entre plus tard dans les deux parties.</div>
+      </div>
+      <div class="mfoot"><span class="btn">Annuler</span><span class="btn pri">Supprimer 163 liens</span></div>
+    </div></div>
+  </div>
+  <ul class="notes">
+    <li><b>Où</b> : les partitions et leurs parties se saisissent déjà dans la fiche Classe ; les liens s'y lisent à côté, classe par classe, plutôt que dans un écran à part comme EDT.</li>
+    <li><b>Générique</b> : liste intégrée (one2many) dans une fiche, avec filtres ; un champ calculé ; une action de liste qui ouvre un assistant sur la sélection (§ 15.AK). Proposée aussi en option à la fin de « ▶ Répartir les élèves dans les groupes ».</li>
+    <li><b>Sûreté</b> : le lien suit les élèves — mettre un élève dans deux parties non liées recrée leur lien ; sans cela, ôter des liens deviendrait dangereux.</li>
+  </ul>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p3-edt">
+  <div class="fig-title">3. L'équivalent chez EDT, redessiné</div>
+  <div class="fig-sub">Les captures d'Index Éducation ne sont pas recopiées ici (elles lui appartiennent, et ce dépôt est public) : ce schéma reprend leur structure, et chaque bloc renvoie à l'endroit exact de la fiche où voir la capture d'origine.</div>
+  <div class="edt">
+    <div>
+      <h5>Encadré « Gestion de votre dotation » (une fois pour l'établissement)</h5>
+      <table class="e">
+        <tr><th></th><th>Global</th><th>Hrs poste</th><th>HSA</th><th>IMP</th></tr>
+        <tr><td class="l">Dotation</td><td class="s">saisi</td><td class="c">Global − HSA</td><td class="s">saisi</td><td class="s">saisi</td></tr>
+        <tr><td class="l">Besoins</td><td class="c">B</td><td class="c">B − H</td><td class="c">H</td><td class="c">I</td></tr>
+        <tr><td class="l">Écart</td><td class="c">calculé</td><td class="c">calculé</td><td class="c">calculé</td><td class="c">calculé</td></tr>
+      </table>
+      <div class="key"><span><i class="s"></i>saisi</span><span><i class="c"></i>calculé</span></div>
+      <p class="src">Capture d'origine : <a href="https://docs.index-education.com/docs_fr/fr-sp-99-389.php">fiche 389 « Élaborer le TRMD »</a>, étape 4, point 3 (« Dans l'encadré Gestion de votre dotation… »). Exemple chiffré de la capture : dotation 836h dont 120h d'HSA, besoins 849h dont 285h d'HSA.</p>
+    </div>
+    <div>
+      <h5>Une ligne de discipline du TRMD (ventilation)</h5>
+      <table class="e">
+        <tr><th>Besoins</th><th colspan="3">Moyens définitifs</th><th>Écart</th><th colspan="2">Moyens provisoires</th><th>Prévisibles</th><th colspan="2">Bilan</th><th>IMP</th></tr>
+        <tr><th>B</th><th>Postes</th><th>Apport</th><th>CSD</th><th>M + D − B</th><th>Postes</th><th>Heures</th><th>M + D + R</th><th>Écart</th><th>HSA (H)</th><th>I</th></tr>
+        <tr><td class="c">calc.</td><td class="c">calc.</td><td class="c">calc.</td><td class="s">saisi</td><td class="c">calc.</td><td class="s">saisi</td><td class="s">saisi</td><td class="c">calc.</td><td class="c">calc.</td><td class="c">calc.</td><td class="c">calc.</td></tr>
+      </table>
+      <div class="key"><span><i class="s"></i>saisi</span><span><i class="c"></i>calculé</span></div>
+      <p class="src">Captures d'origine : <a href="https://docs.index-education.com/docs_fr/fr-sp-99-389.php">fiche 389</a>, étape 4, point 2 (colonnes du TRMD) et point 4 (leur description) ; <a href="https://docs.index-education.com/docs_fr/fr-sp-99-6892.php">fiche 6892</a> pour les moyens provisoires (blocs de moyens provisoires). Aucune colonne de dotation par discipline. Le détail des lettres M et D n'est pas expliqué par la fiche.</p>
+    </div>
+  </div>
+  <div class="map">
+    <table class="m">
+      <tr><th style="width:30%">EDT</th><th style="width:35%">Skolastix aujourd'hui</th><th>Skolastix demain (figure 2 bis)</th></tr>
+      <tr><td>Encadré de dotation, dans le TRMD</td><td>Rien ; une dotation <b>par discipline</b> dans la fiche Discipline</td><td>Panneau de dotation en haut à droite de l'écran « TRMD et dotation », une dotation par établissement</td></tr>
+      <tr><td>Besoins B, moyens définitifs, bilan, HSA : calculés</td><td>Calculés aussi (<code>TrmdLine</code>), mais pour toute la base</td><td>Calculés par établissement</td></tr>
+      <tr><td>Moyens provisoires saisis dans le TRMD</td><td>Enseignants marqués « provisoire » dans leur fiche</td><td>Inchangé : saisis dans Enseignants, liens depuis le TRMD (décision 5 revue)</td></tr>
+      <tr><td>CSD : heures faites dans un autre établissement</td><td>Lignes « Service dans un autre établissement » de la fiche Enseignant</td><td>Inchangé</td></tr>
+    </table>
+  </div>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="p4-modele">
+  <div class="fig-title">4. Le modèle de données, avant et après</div>
+  <div class="fig-sub">Selon les décisions prises : DHG par établissement (9 à 13), TRMD par établissement (C11), <code>TrmdBudget</code> conservé comme ventilation validée de la DHG et saisi dans la fiche Discipline (décision 6). En gris italique : la cible de la décision 6, pour plus tard. Durées en minutes, comme partout ailleurs (affichées en heures).</div>
+  <div class="model">
+    <div>
+      <div class="mh b">Avant</div>
+      <div class="ent"><h4>School <span class="mod">base_school</span><span class="k">un enregistrement par établissement</span></h4>
+        <ul><li class="same"><code>name, uai, …</code></li><li class="same"><code>max_pedagogic_weight_*</code><span class="ty">ajoutés par timetable_base</span></li></ul></div>
+      <div class="ent"><h4>TrmdBudget <span class="mod">timetable_preparation</span><span class="k">établissement × discipline</span></h4>
+        <ul><li class="same"><code>school_id</code><span class="ty">→ School</span></li><li class="same"><code>discipline_id</code><span class="ty">→ Discipline</span></li>
+        <li class="same"><code>allocated_hp</code><span class="ty">heures (réel) — lu nulle part</span></li><li class="same"><code>allocated_hsa</code><span class="ty">heures (réel)</span></li><li class="same"><code>allocated_posts</code><span class="ty">ETP — lu nulle part</span></li></ul></div>
+      <div class="ent tr"><h4>TrmdLine <span class="mod">timetable_preparation</span><span class="k">une ligne par discipline, toute la base</span></h4>
+        <ul><li class="same"><code>discipline_id</code></li><li class="same"><code>need_* , def_* , temp_*</code><span class="ty">besoins et moyens</span></li>
+        <li class="same"><code>total_gap_duration_minutes, total_hsa_duration_minutes</code><span class="ty">bilan</span></li><li class="same"><code>imp_duration_minutes</code><span class="ty">missions particulières</span></li>
+        <li class="same"><code>allocated_hsa_duration_minutes</code><span class="ty">Σ TrmdBudget de la discipline</span></li><li class="same"><code>hsa_over_budget</code><span class="ty">point à traiter</span></li></ul></div>
+      <div class="ent"><h4>Discipline <span class="mod">base_school</span></h4>
+        <ul><li class="same"><code>trmd_budgets</code><span class="ty">→ TrmdBudget (fiche « Budgets TRMD »)</span></li></ul></div>
+    </div>
+    <div>
+      <div class="mh a">Après</div>
+      <div class="ent new"><h4>School <span class="mod">+ timetable_preparation</span><span class="k">extension SchoolPreparation</span></h4>
+        <ul><li class="same"><code>name, uai, …</code></li>
+        <li class="add"><code>dhg_total_minutes</code><span class="ty">DHG globale, saisie</span></li><li class="add"><code>dhg_hsa_minutes</code><span class="ty">dont HSA, saisie</span></li><li class="add"><code>dhg_imp_minutes</code><span class="ty">IMP en heures (décision 10), saisie</span></li></ul></div>
+      <div class="ent new tr"><h4>TrmdDotation <span class="mod">timetable_preparation</span><span class="k">une ligne par établissement</span></h4>
+        <ul><li class="add"><code>school_id</code><span class="ty">identifiant de la ligne</span></li>
+        <li class="add"><code>dotation_total / _hsa / _imp</code><span class="ty">lus et écrits sur School</span></li><li class="add"><code>dotation_hp</code><span class="ty">= total − HSA</span></li>
+        <li class="add"><code>need_total / _hp / _hsa / _imp</code><span class="ty">Σ TrmdLine de l'établissement</span></li><li class="add"><code>gap_total / _hp / _hsa / _imp</code><span class="ty">dotation − besoins</span></li>
+        <li class="add"><code>hsa_over_dhg</code><span class="ty">point à traiter</span></li>
+        <li class="add later"><code>ventilated_total / _hsa</code><span class="ty">Σ TrmdBudget de l'établissement, affiché dans le panneau de dotation (cible, décision 6)</span></li>
+        <li class="add later"><code>to_ventilate_total / _hsa</code><span class="ty">dotation − ventilé ; point à traiter si &lt; 0</span></li></ul></div>
+      <div class="ent tr"><h4>TrmdLine <span class="mod">timetable_preparation</span><span class="k">une ligne par établissement × discipline</span></h4>
+        <ul><li class="add"><code>school_id</code><span class="ty">besoins et moyens de cet établissement</span></li><li class="same"><code>discipline_id, need_*, def_*, temp_*, bilan, imp</code></li>
+        <li class="mod2"><code>allocated_hsa_duration_minutes</code><span class="ty">TrmdBudget du <b>même</b> établissement, et non plus la somme de tous</span></li>
+        <li class="mod2"><code>hsa_over_budget</code><span class="ty">point à traiter par discipline, gardé</span></li></ul></div>
+      <div class="ent"><h4>TrmdBudget <span class="mod">timetable_preparation</span><span class="k">établissement × discipline</span></h4>
+        <ul><li class="same"><code>school_id, discipline_id, allocated_hp, allocated_hsa, allocated_posts</code></li>
+        <li class="same"><code></code><span class="ty">inchangé : ventilation validée de la DHG (TRM, EPP), décision 6</span></li></ul></div>
+      <div class="ent"><h4>Discipline <span class="mod">base_school</span></h4>
+        <ul><li class="same"><code>trmd_budgets</code><span class="ty">inchangé : bloc « Budgets TRMD » gardé dans la fiche</span></li></ul></div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Seul stockage nouveau du TRMD</b> : 3 colonnes sur l'établissement. Tout le reste est calculé à la lecture (modèles transitoires, non stockés), comme le TRMD aujourd'hui.</li>
+    <li><b>Enregistrer l'encadré</b> écrit ces 3 colonnes sur l'établissement, comme la page Réglages écrit les paramètres (décision 9).</li>
+    <li><b>Tableau de bord</b> : l'anneau lit <code>TrmdDotation</code> (la DHG de chaque établissement) ; le point à traiter par discipline (« HSA nécessaires au-delà des HSA allouées ») reste, calculé établissement par établissement ; s'y ajoute « Établissements dont les HSA nécessaires dépassent la DHG ».</li>
+    <li><b>Mise à niveau des bases</b> : une migration du module ajoute les 3 colonnes ; aucune table n'est supprimée. Le jeu de démonstration (<code>init_demo.py</code>) sème la DHG en plus des budgets par discipline.</li>
+  </ul>
+</figure>
+
+</body>
+</html>

@@ -4,25 +4,26 @@
 // les watch s'arrêtent avec elle). Ne lit rien de timetable.ts : les cours sont passés en paramètre.
 import { computed, ref, watch } from 'vue';
 import type { Ref } from 'vue';
-import type { Course } from '../../types';
-import * as api from '../../services/api';
+import type { Course } from './types';
+import * as timetableApi from './api';
 import { $gettext } from '../../i18n';
+import { errorMessage } from '../../services/apiError';
 
 export function useStudentTimetables(studentIds: Ref<number[]>, courses: Ref<Course[]>, onError: (message: string) => void) {
   // Recalculé par le serveur à chaque changement d'un cours (déplacement, durée, semaine…) : même
   // calcul et même mise en forme que l'impression.
-  const studentTimetables = ref<Record<number, api.StudentTimetable>>({});
+  const studentTimetables = ref<Record<number, timetableApi.StudentTimetable>>({});
   let fetchToken = 0;
   async function refresh() {
     const ids = [...studentIds.value];
     const token = ++fetchToken;
     if (ids.length === 0) { studentTimetables.value = {}; return; }
     try {
-      const results = await Promise.all(ids.map(id => api.fetchStudentTimetable(id)));
+      const results = await Promise.all(ids.map(id => timetableApi.fetchStudentTimetable(id)));
       if (token !== fetchToken) return;
       studentTimetables.value = Object.fromEntries(results.map(r => [r.student.id, r]));
-    } catch (err: any) {
-      if (token === fetchToken) onError(err.message || $gettext('Impossible de charger l\'emploi du temps de l\'élève.'));
+    } catch (err: unknown) {
+      if (token === fetchToken) onError(errorMessage(err, $gettext('Impossible de charger l\'emploi du temps de l\'élève.')));
     }
   }
   // Signature des cours : ce qui change l'emploi du temps d'un élève.

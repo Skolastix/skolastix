@@ -57,6 +57,10 @@ class _Root:
     """Racine du document : une liste de menus de premier niveau."""
 
 
+class UiSchemaError(ModuleError):
+    """L'arbre assemblé ne suit pas le schéma des écrans (ui_schema.py)."""
+
+
 # --------------------------------------------------------------------------------------------
 # Normalisation (entrée) et nettoyage (sortie)
 # --------------------------------------------------------------------------------------------
@@ -103,7 +107,24 @@ def _prepare_panel(panel: Any, module: str) -> Any:
         form["fields"] = _normalize_fields(form["fields"])
     if isinstance(panel.get("tiles"), list):
         panel["tiles"] = _prepare_tiles(panel["tiles"], module)
+    # Conteneur (panneaux imbriqués, architecture.md § 15) : ses panneaux sont préparés de même.
+    if isinstance(panel.get("panels"), list):
+        panel["panels"] = [_prepare_panel(child, module) for child in panel["panels"]]
     return panel
+
+
+def iter_panels(panels) -> list:
+    """Panneaux d'un écran **à plat** : les conteneurs (panneaux imbriqués) remplacés par leurs
+    panneaux, dans l'ordre. Les rôles ne dépendent pas de la place d'un panneau."""
+    flat = []
+    for panel in panels or []:
+        if not isinstance(panel, dict):
+            continue
+        if isinstance(panel.get("panels"), list):
+            flat.extend(iter_panels(panel["panels"]))
+        else:
+            flat.append(panel)
+    return flat
 
 
 def _prepare_tiles(items: list, module: str) -> list:
@@ -250,7 +271,7 @@ class UiAssembler:
                     return found
         return None
 
-    def _field_slot(self, fields: list, module: str, ref: str, *, field: str = None, group: str = None):
+    def _field_slot(self, fields: list, module: str, ref: str, *, field: Optional[str] = None, group: Optional[str] = None):
         if field is not None:
             found = self._locate_in_fields(fields, lambda item: item.get("key") == field)
             what = f"le champ « {field} »"
@@ -440,7 +461,7 @@ class UiAssembler:
                 self._record_removed(child, module)
         for panel in node.get("panels", []) or []:
             if isinstance(panel, dict):
-                self._record_removed(panel, module)
+                self._record_removed(panel, module)  # un conteneur descend dans ses panneaux
 
     @staticmethod
     def _position(collection: list, op: dict, module: str) -> int:
@@ -520,21 +541,22 @@ class UiAssembler:
 
     def order(self) -> None:
         """Range par `sequence` les menus voisins et les tuiles d'un tableau de bord (voir la docstring du module)."""
-        def walk(nodes: list, parent_label: str) -> None:
+        def walk(nodes: list, parent_label: Optional[str]) -> None:
             self._sort_by_sequence(nodes, "menus voisins", f"sous « {parent_label} »")
             for node in nodes:
                 if not isinstance(node, dict):
                     continue
                 if isinstance(node.get("children"), list):
                     walk(node["children"], node.get("id"))
-                for panel in node.get("panels") or []:
-                    if isinstance(panel, dict) and isinstance(panel.get("tiles"), list):
+                for panel in iter_panels(node.get("panels")):
+                    if isinstance(panel.get("tiles"), list):
                         self._sort_by_sequence(panel["tiles"], "tuiles", f"dans le panneau « {panel.get('id')} »")
         walk(self.root, "racine")
 
     def validate(self) -> None:
-        def walk(nodes: list, parent_label: str) -> None:
-            seen: dict[str, str] = {}
+        # Un menu sans `id` est possible (il n'est alors visé par aucune extension) : `None` en clé.
+        def walk(nodes: list, parent_label: Optional[str]) -> None:
+            seen: dict[Optional[str], Optional[str]] = {}
             for node in nodes:
                 if not isinstance(node, dict):
                     continue
@@ -547,8 +569,8 @@ class UiAssembler:
                 seen[ident] = node.get(MODULE_KEY)
                 if isinstance(node.get("children"), list):
                     walk(node["children"], ident)
-                for panel in node.get("panels") or []:
-                    if isinstance(panel, dict) and isinstance(panel.get("tiles"), list):
+                for panel in iter_panels(node.get("panels")):
+                    if isinstance(panel.get("tiles"), list):
                         check_tiles(panel)
 
         def check_tiles(panel: dict) -> None:
@@ -562,10 +584,24 @@ class UiAssembler:
                     )
                 seen[ident] = tile.get(MODULE_KEY)
         walk(self.root, "racine")
+        self.validate_schema()
+
+    def validate_schema(self) -> None:
+        """Schéma des écrans (audit GEN-4, ui_schema.py) : toute clé inconnue, faute de frappe ou
+        valeur du mauvais type de l'arbre assemblé empêche le démarrage, avec le chemin de
+        l'élément, le module qui l'a déclaré et les clés permises."""
+        from backend.app.core.modules.ui_schema import validate_ui_tree
+
+        errors = validate_ui_tree(self.root)
+        if errors:
+            more = f"\n(et {len(errors) - 10} autres erreurs)" if len(errors) > 10 else ""
+            raise UiSchemaError("\n".join(errors[:10]) + more)
 
 
 def assemble(modules: list[tuple[str, list]]) -> list:
     """`modules` : [(nom du module, opérations de son ui.json)], dans l'ordre des dépendances."""
+    from backend.app.core.modules.ui_schema import validate_operation
+
     assembler = UiAssembler()
     for module, operations in modules:
         if not isinstance(operations, list):
@@ -573,10 +609,31 @@ def assemble(modules: list[tuple[str, list]]) -> list:
         for op in operations:
             if not isinstance(op, dict):
                 raise ModuleError(f"Module « {module} » : opération invalide dans ui.json : {op!r}.")
+            errors = validate_operation(op, module)
+            if errors:
+                raise ModuleError("\n".join(errors))
             assembler.apply(op, module)
     assembler.order()
-    assembler.validate()
+    try:
+        assembler.validate()
+    except UiSchemaError as error:
+        raise UiSchemaError(f"{error}{_culprit(modules)}") from None
     return assembler.root
+
+
+def _culprit(modules: list[tuple[str, list]]) -> str:
+    """Module dont les opérations ont introduit l'erreur de schéma : le chemin d'une erreur nomme le
+    module qui a créé le menu ou le panneau, pas forcément celui qui y a ajouté la clé fautive.
+    Réassemble module par module (seulement en cas d'échec) jusqu'à la première erreur."""
+    from backend.app.core.modules.ui_schema import validate_ui_tree
+
+    assembler = UiAssembler()
+    for module, operations in modules:
+        for op in operations:
+            assembler.apply(op, module)
+        if validate_ui_tree(assembler.root):
+            return f"\n(erreur introduite par le ui.json du module « {module} »)"
+    return ""
 
 
 _ASSEMBLED: dict = {}

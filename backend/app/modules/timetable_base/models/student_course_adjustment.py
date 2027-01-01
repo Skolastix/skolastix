@@ -13,14 +13,18 @@ Le calcul de ce que l'élève suit réellement (règle de priorité, plage commu
 """
 import enum
 from datetime import date
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Date, Enum, ForeignKey, Integer
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
-from backend.app.core.i18n import _, N_
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.richtext import RichText
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.student import Student, StudentAccompanimentProject
+    from backend.app.modules.timetable_base.models.course import Course
 
 
 class StudentCourseAdjustmentMode(str, enum.Enum):
@@ -43,10 +47,12 @@ def is_active_on(begin: Optional[date], end: Optional[date], on_date: date) -> b
 
 class StudentCourseAdjustment(Base):
     __tablename__ = "student_course_adjustments"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("student", "course")
     # Jamais dupliqué seul (architecture.md § 15.AM) : deux lignes d'un élève sur un même cours ne se recouvrent pas.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Cours")})
     mode: Mapped[StudentCourseAdjustmentMode] = mapped_column(
@@ -144,7 +150,10 @@ class StudentCourseAdjustment(Base):
         begin = coerce_date(vals["begin_date"]) if "begin_date" in vals else self.begin_date
         end = coerce_date(vals["end_date"]) if "end_date" in vals else self.end_date
         from sqlalchemy.orm import object_session
-        project = object_session(self).get(StudentAccompanimentProject, int(project_id))
+        session = object_session(self)
+        # Appelée pour une ligne enregistrée, à sa mise à jour (`save_confirmations`, `update`).
+        assert session is not None
+        project = session.get(StudentAccompanimentProject, int(project_id))
         if project is None or begin is None or (begin, end) != (project.start_date, project.end_date):
             return None
         return project

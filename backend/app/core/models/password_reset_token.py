@@ -8,11 +8,16 @@ expiration, usage unique.
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional
-from sqlalchemy import ForeignKey, String, DateTime
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from backend.app.core.models.base import Base
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import UserIdentityProvider
 
 
 def _as_utc(dt: datetime) -> datetime:
@@ -32,7 +37,7 @@ class PasswordResetToken(Base):
     # voir User.__exclusive_mode_exempt__ (models/user.py), core/exclusive_mode.py.
     __exclusive_mode_exempt__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     user_identity_provider_id: Mapped[int] = mapped_column(
         ForeignKey("user_identity_providers.id", ondelete="CASCADE"), nullable=False,
         info={"label": N_("Identité")},

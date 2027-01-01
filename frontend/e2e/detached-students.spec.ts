@@ -7,14 +7,14 @@ import { loginAsDemo } from './helpers';
 // vérifient ce que l'interface DEMANDE au serveur, sans toucher aux données.
 
 const VIEWER = '/timetable_root/timetable_viewer';
-const PROJECTS = '/ressources_root/accompaniment_projects_setting';
+const PROJECTS = '/ressources_root/students_root/accompaniment_projects_setting';
 
 test.beforeEach(async ({ page }) => {
   await loginAsDemo(page);
 });
 
 test('Fiche T : ajouter un élève détaché envoie detached_student_ids', async ({ page }) => {
-  const writes: any[] = [];
+  const writes: Array<{ detached_student_ids: number[] }> = [];
   await page.route('**/api/generic/courses/*', (route: Route) => {
     if (route.request().method() === 'GET') return route.continue();
     writes.push(route.request().postDataJSON());
@@ -62,7 +62,7 @@ test('changement de dates d\'un projet : fenêtre de confirmation, puis enregist
     const request = route.request();
     if (request.method() === 'GET') return route.fulfill({ json: project });
     patches.push(request.url());
-    if (patches.length === 1) return route.fulfill({ status: 409, json: { detail: { confirmation_required: spec } } });
+    if (patches.length === 1) return route.fulfill({ status: 409, json: { code: 'CONFIRMATION_REQUIRED', message: spec.title, details: { confirmation_required: spec } } });
     return route.fulfill({ json: { ...project, ...request.postDataJSON() } });
   });
 

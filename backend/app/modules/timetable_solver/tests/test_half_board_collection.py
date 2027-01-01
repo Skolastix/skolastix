@@ -132,7 +132,7 @@ class TestMode:
 
 class TestCollecte:
     def test_sans_service_rien_n_est_collecte(self, db):
-        ctx = _scaffold(db)
+        _scaffold(db)
         for service in db.query(HalfBoardService).all():
             service.delete(db)
         problem = gather_course_placement_data(db)
@@ -228,7 +228,7 @@ class TestResumeDansLesAssistants:
 
     def test_sans_service_rien_n_est_affiche(self, db):
         from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
-        ctx = _scaffold(db, with_students=False)
+        _scaffold(db, with_students=False)
         for service in db.query(HalfBoardService).all():
             service.delete(db)
         assert solver_context_html(db) == ""
@@ -287,7 +287,8 @@ class TestEncartDesAssistants:
         assert '<p data-icon="utensils">Demi-pension et trajets' in html and '<p data-icon="scale">' in html
         assert "<svg" not in html
         # Le lien ouvre la liste des cours filtrée sur ces trois cours (domaine dans l'URL).
-        import json, re
+        import json
+        import re
         from urllib.parse import unquote
         href = re.search(r'href="(/timetable_root/courses_setting/courses_list_tab\?domain=[^"]+)"', html).group(1)
         domain = json.loads(unquote(href.split("domain=", 1)[1]))
@@ -381,7 +382,10 @@ class TestRepartitionAuRefectoire:
         assert sum(line.student_count for line in monday if line.unplaced) == 1  # 3 élèves, 2 places
 
     def test_capacites_equilibrees(self):
-        from backend.app.modules.timetable_solver.models.half_board_distribution import assign_seats, balanced_capacities
+        from backend.app.modules.timetable_solver.models.half_board_distribution import (
+            assign_seats,
+            balanced_capacities,
+        )
         # Deux classes de 60 libres aux deux services, sans limite : 60 / 60, et non 120 / 0.
         units = [(60, {0, 1}), (60, {0, 1})]
         capacities = balanced_capacities(units, [None, None])

@@ -177,6 +177,9 @@ import { setPageScreen } from '../composables/usePageTitle';
 import BaseIcon from '../components/BaseIcon.vue';
 import { ref, onMounted } from 'vue';
 import { apiFetch } from '../services/api';
+import { currentQueryClient } from '../composables/currentQueryClient';
+import { invalidateGenericActions } from '../services/genericActions';
+import { errorMessage, isApiError } from '../services/apiError';
 import BaseButton from '../components/BaseButton.vue';
 import BaseModal from '../components/BaseModal.vue';
 import BaseInput from '../components/BaseInput.vue';
@@ -205,7 +208,7 @@ async function loadLocalProviderStatus() {
   try {
     const response = await fetch('/api/auth/providers');
     const providers = response.ok ? await response.json() : [];
-    isLocalProviderActive.value = providers.some((p: any) => p.protocol === 'local_password');
+    isLocalProviderActive.value = providers.some((p: { protocol?: string }) => p.protocol === 'local_password');
   } catch {
     isLocalProviderActive.value = false;
   }
@@ -259,15 +262,14 @@ async function loadDatabases() {
   loadError.value = '';
   try {
     const response = await apiFetch('/api/instance/admin/databases');
-    if (!response.ok) {
-      throw new Error(response.status === 403 ? $gettext("Vous n'avez accès à la console d'administration d'aucune base.") : $gettext('Erreur lors du chargement des bases.'));
-    }
     const data = await response.json();
     databases.value = data.databases || [];
     labels.value = data.labels || {};
     isSuperAdmin.value = !!data.is_super_admin;
   } catch (e) {
-    loadError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
+    loadError.value = isApiError(e) && e.status === 403
+      ? $gettext("Vous n'avez accès à la console d'administration d'aucune base.")
+      : errorMessage(e, $gettext('Erreur lors du chargement des bases.'));
   } finally {
     loading.value = false;
   }
@@ -293,10 +295,6 @@ async function submitCreate() {
         label: createLabel.value.trim() || null,
       }),
     });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la création.'));
-    }
     const data = await response.json();
     showCreateModal.value = false;
     createSlug.value = '';
@@ -329,15 +327,11 @@ async function submitDuplicate() {
   submitting.value = true;
   duplicateError.value = '';
   try {
-    const response = await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(targetSlug.value)}/duplicate`, {
+    await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(targetSlug.value)}/duplicate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ new_slug: duplicateNewSlug.value, label: duplicateLabel.value.trim() || null }),
     });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la duplication.'));
-    }
     showDuplicateModal.value = false;
     flashSuccess($gettext('Base « %{name} » dupliquée avec succès.', { name: targetSlug.value }));
     await loadDatabases();
@@ -364,10 +358,6 @@ async function submitRename() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ label: renameLabel.value.trim() || null }),
     });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors du changement de nom.'));
-    }
     const data = await response.json();
     labels.value = { ...labels.value, [targetSlug.value]: data.label };
     showRenameModal.value = false;
@@ -387,10 +377,6 @@ async function openModules(slug: string) {
   modulesLoading.value = true;
   try {
     const response = await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(slug)}/modules`);
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors du chargement des modules.'));
-    }
     modules.value = (await response.json()).modules || [];
   } catch (e) {
     modulesError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
@@ -398,6 +384,8 @@ async function openModules(slug: string) {
     modulesLoading.value = false;
   }
 }
+
+const queryClient = currentQueryClient();
 
 // Un module se (dés)active aussitôt, sans bouton d'enregistrement : le serveur refuse un changement
 // qui laisserait un module actif sans l'un de ceux dont il dépend, et renvoie l'état de tous.
@@ -413,11 +401,11 @@ async function toggleModule(module: DatabaseModule, active: boolean) {
         body: JSON.stringify({ active }),
       },
     );
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la modification du module.'));
-    }
+    const data = await response.json();
     modules.value = data.modules || [];
+    // Un module activé ou désactivé ajoute ou retire des actions aux modèles (assistants, rapports) :
+    // celles déjà lues dans cette page sont relues (services/genericActions.ts).
+    void invalidateGenericActions(queryClient);
   } catch (e) {
     modulesError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
@@ -474,15 +462,11 @@ async function submitRestore() {
       mime_type: restoreFile.value.type || 'application/octet-stream',
       data_base64: await toBase64(restoreFile.value),
     };
-    const response = await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(targetSlug.value)}/restore`, {
+    await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(targetSlug.value)}/restore`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirm: restoreConfirm.value, file }),
     });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la restauration.'));
-    }
     showRestoreModal.value = false;
     flashSuccess($gettext('Base « %{name} » restaurée avec succès.', { name: targetSlug.value }));
   } catch (e) {
@@ -504,13 +488,9 @@ async function submitDelete() {
   deleteError.value = '';
   try {
     const params = new URLSearchParams({ confirm: deleteConfirm.value });
-    const response = await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(targetSlug.value)}?${params}`, {
+    await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(targetSlug.value)}?${params}`, {
       method: 'DELETE',
     });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la suppression.'));
-    }
     showDeleteModal.value = false;
     flashSuccess($gettext('Base « %{name} » supprimée.', { name: targetSlug.value }));
     await loadDatabases();

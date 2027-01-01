@@ -16,7 +16,8 @@ def complete_french_cities(db: Session) -> None:
     une ville de France seulement. Un second passage ne change rien.
     """
     from backend.app.modules.base_school_french.models.ref_department import (
-        department_code_from_insee, department_code_from_zip,
+        department_code_from_insee,
+        department_code_from_zip,
     )
 
     connection = db.connection()

@@ -1,0 +1,73 @@
+# Dépendances Python DIRECTES du serveur, à l'exécution, avec des bornes larges (audit
+# d'architecture du 2026-12-29, SEC-5 point 7 ; voir specs/architecture.md § 27.A).
+#
+# Ce fichier n'est PAS installé tel quel : il sert à produire le fichier verrouillé
+# `requirements.txt` (versions exactes de toutes les dépendances, directes et indirectes, avec les
+# empreintes SHA-256 de chaque fichier publié), installé avec `--require-hashes` :
+#
+#   cd backend && uv pip compile requirements.in --universal --python-version 3.11 \
+#       --generate-hashes -o requirements.txt
+#
+# Après toute modification ici, ou pour monter les versions (`--upgrade`, ou
+# `--upgrade-package NOM`), régénérer AUSSI les fichiers verrouillés qui en dépendent :
+# requirements-dev.txt, requirements-build.txt, requirements-with-timefold.txt et
+# desktop/requirements-windows.txt (commandes en tête de chacun de leurs `.in`).
+#
+# Outils de test (`pytest`) : requirements-dev.in. Outil de compilation du moteur Rust (`maturin`) :
+# requirements-build.in. Ni l'un ni l'autre n'est embarqué par les paquets.
+fastapi>=0.100.0
+uvicorn>=0.22.0
+sqlalchemy>=2.0.0
+pydantic>=2.0
+pydantic-settings>=2.0
+psycopg[binary]>=3.1
+pyyaml>=6.0
+# Modules (voir architecture.md § 28) : comparaison des versions de modules (manifestes, scripts de
+# migration — `v1_10_0` vient bien après `v1_9_0`) et assemblage des écrans par JSONPath (RFC 9535).
+packaging>=23.0
+python-jsonpath>=2.0
+# Impression PDF (voir architecture.md §22, backend/app/core/reports/) : rendu HTML/CSS -> PDF, avec
+# pagination en CSS Paged Media natif. Jinja2 est déjà tiré par Starlette, listé ici parce que les
+# gabarits de rapports en dépendent directement.
+jinja2>=3.1
+# Traductions (voir architecture.md § 28.L, specs/plan_traductions.md) : relevé des textes (Python,
+# gabarits Jinja, nos extracteurs JSON), lecture et fusion des `.po`, pluriels, formats de dates et
+# de nombres par langue (données CLDR).
+babel>=2.14
+# WeasyPrint 70 et plus : correctifs de sécurité (chargement de ressources hors `url_fetcher`,
+# images transmises à Pillow sans contrôle), audit des dépendances du 2026-12-29.
+weasyprint>=70.0
+# Pillow : importée directement par les vignettes des photos (core/images.py, architecture.md
+# § 15.AR) — auparavant tirée seulement par WeasyPrint.
+pillow>=10.0
+argon2-cffi>=23.1.0
+# Authlib 1.9.1 et plus : correctifs de sécurité (audit des dépendances du 2026-12-29).
+authlib>=1.9.1
+itsdangerous>=2.1.0
+fastapi-mail>=1.4.0
+# cryptography : importée directement par les notifications Web Push (core/notifications/webpush.py :
+# clés VAPID, chiffrement du message) — auparavant tirée seulement par Authlib.
+cryptography>=50.0
+# python-multipart : RETIRÉ — plus aucun endpoint n'accepte de corps multipart. La restauration de
+# base (dernier UploadFile du projet) prend désormais un corps JSON avec le fichier en base64, pour
+# forcer un préflight CORS (voir api/instance_endpoints.py::restore_database).
+# timefold : PAS ici — moteur optionnel (comparaisons entre moteurs, tests différentiels), dans
+# requirements-with-timefold.in, installé par `./install.sh --with-timefold` avec le JDK qu'il
+# exige. Le moteur par défaut, SolverForge, n'en a pas besoin : le backend démarre sans
+# (registre des moteurs paresseux, engine_protocol.register_engine).
+# httpx : dépendance d'EXÉCUTION, pas un outil de test — relais de l'assistant IA (llm_base),
+# envoi des notifications Web Push, et client OIDC d'Authlib (authlib.integrations.starlette_client).
+httpx>=0.24.0
+networkx>=3.0
+xmlschema>=4.0.0
+# defusedxml : analyse XML durcie pour les fichiers fournis par l'utilisateur (flux STS-web) —
+# refuse les déclarations d'entités internes ("billion laughs"), voir core/sts_flux.py.
+defusedxml>=0.7.1
+# nh3 : nettoyage du texte mis en forme saisi par l'utilisateur (type de colonne RichText, voir
+# core/richtext.py) — liste blanche de balises et d'attributs ; liaison de la bibliothèque Rust ammonia.
+nh3>=0.2.15
+# Import et export génériques (voir architecture.md § 29, core/data_exchange/formats/) : lecture et
+# écriture des classeurs Excel (.xlsx) et LibreOffice (.ods). Pur Python, compatibles avec la
+# distribution Windows. Le CSV passe par la bibliothèque standard.
+openpyxl>=3.1
+odfpy>=1.4

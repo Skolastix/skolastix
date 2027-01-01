@@ -5,6 +5,7 @@ levée ici plutôt qu'un repli silencieux (ex: journaliser le lien à la place e
 dangereux si oublié actif en production) — voir SmtpConfig, config.py.
 """
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
+from pydantic import SecretStr
 
 from backend.app.core.config import settings
 
@@ -23,7 +24,7 @@ def _connection_config() -> ConnectionConfig:
         )
     return ConnectionConfig(
         MAIL_USERNAME=cfg.user,
-        MAIL_PASSWORD=cfg.password,
+        MAIL_PASSWORD=SecretStr(cfg.password),
         MAIL_FROM=cfg.from_address,
         MAIL_PORT=cfg.port,
         MAIL_SERVER=cfg.host,
@@ -36,7 +37,9 @@ def _connection_config() -> ConnectionConfig:
 async def send_password_reset_email(to_email: str, reset_url: str) -> None:
     message = MessageSchema(
         subject="Skolastix — Réinitialisation de votre mot de passe",
-        recipients=[to_email],
+        # Une adresse en texte, que pydantic valide en `NameEmail` (le type du champ) : ce que
+        # fastapi-mail attend en entrée, ses annotations ne décrivant que le type stocké.
+        recipients=[to_email],  # type: ignore[list-item]
         body=(
             "Une réinitialisation de mot de passe a été demandée pour ce compte.\n\n"
             f"{reset_url}\n\n"

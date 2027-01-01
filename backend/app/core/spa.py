@@ -39,13 +39,14 @@ from starlette.staticfiles import StaticFiles
 UI_CSP = (
     "default-src 'self'; "
     "script-src 'self' 'wasm-unsafe-eval'; "
-    # Google Fonts : seule ressource tierce de l'IHM (police Outfit, frontend/index.html) — autorisée
-    # pour un rendu identique à la version serveur. Hors ligne, le navigateur retombe sur une
-    # police système sans rien casser. L'auto-héberger supprimerait cet appel tiers (piste notée
-    # dans desktop/README.md).
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    # Aucune ressource tierce : les polices sont hébergées avec l'application (Inter,
+    # frontend/src/assets/fonts/, tokens.css). Les domaines de Google Fonts ont été retirés (audit
+    # d'architecture, SEC-5 point 4) : une autorisation qui ne sert plus serait utilisée par un
+    # futur ajout sans que personne ne le remarque, et enverrait l'adresse IP des utilisateurs à
+    # un tiers. Toute nouvelle police s'héberge de la même façon.
+    "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; "
-    "font-src 'self' data: https://fonts.gstatic.com; "
+    "font-src 'self' data:; "
     "connect-src 'self'; "
     "worker-src 'self' blob:; "
     "object-src 'none'; "

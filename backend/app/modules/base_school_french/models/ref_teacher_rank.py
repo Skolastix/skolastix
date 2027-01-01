@@ -1,8 +1,8 @@
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Integer, String
-from backend.app.core.models.base import Base, mark_as_copy
+from sqlalchemy.orm import Mapped, mapped_column
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
 
 
 class RefTeacherRank(Base):
@@ -12,7 +12,7 @@ class RefTeacherRank(Base):
     """
     __tablename__ = "ref_teacher_ranks"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Code du flux STS (INDIVIDU/FONCTION, INDIVIDU/GRADE) : c'est LA clé d'appariement à
     # l'import, qui crée la ligne si le code est inconnu plutôt que de perdre l'information.
     code: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code")})

@@ -3,7 +3,7 @@
  * « Choisir sa base ») : menu générique PopoverMenu, menus « Aide » et du compte, sélecteur de base,
  * bandeau « un autre onglet a ouvert une autre base ».
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
@@ -15,6 +15,7 @@ import DatabaseChangedBanner from '../DatabaseChangedBanner.vue';
 import { languages } from '../../i18n';
 import { resetTabDatabaseForTests } from '../../services/dbSession';
 import { resetUnsavedChangesForTests } from '../../composables/useUnsavedChanges';
+import { useDemoInstance } from '../../composables/useDemoInstance';
 
 let wrapper: VueWrapper | null = null;
 
@@ -190,6 +191,71 @@ describe('AccountMenu', () => {
     expect(panel('.account-menu-languages')).toBeNull();
     expect(panel('.account-menu-panel')).not.toBeNull();
     expect(document.activeElement).toBe(row);
+  });
+});
+
+describe('AccountMenu — me déconnecter de tous mes appareils', () => {
+  const who = { display_name: 'Marie Curie', email: 'marie@example.fr', is_admin: false };
+  const everywhere = () => Array.from(panel()?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])
+    .find((item) => item.textContent?.includes('Me déconnecter de tous mes appareils'));
+
+  async function open() {
+    wrapper = mount(AccountMenu, { props: { whoAmI: who }, attachTo: document.body });
+    await wrapper.find('button').trigger('click');
+    await flushPromises();
+  }
+
+  it('suit « Se déconnecter » et demande confirmation avant d\'agir', async () => {
+    await open();
+    const items = Array.from(panel()!.querySelectorAll<HTMLElement>('[role="menuitem"]')).map((item) => item.textContent?.trim());
+    expect(items.slice(-2)).toEqual(['Se déconnecter', 'Me déconnecter de tous mes appareils']);
+
+    everywhere()!.click();
+    await flushPromises();
+    const dialog = document.body.querySelector<HTMLElement>('[role="alertdialog"]');
+    expect(dialog?.textContent).toContain('sur cet appareil et sur tous les autres');
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.some(([url]) => String(url).includes('logout-everywhere'))).toBe(false);
+
+    // Annuler : rien n'est envoyé.
+    Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Annuler')!.click();
+    await flushPromises();
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.some(([url]) => String(url).includes('logout-everywhere'))).toBe(false);
+  });
+
+  it('confirmé, envoie la demande puis revient à l\'écran de connexion', async () => {
+    const location = { href: '/emploi-du-temps' };
+    const original = Object.getOwnPropertyDescriptor(window, 'location');
+    Object.defineProperty(window, 'location', { value: location, configurable: true });
+    onTestFinished(() => { if (original) Object.defineProperty(window, 'location', original); });
+    sessionStorage.setItem('skolastix.llm', 'conversation');
+    const baseFetch = fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => (String(url).includes('logout-everywhere')
+      ? new Response(JSON.stringify({ status: 'success' }), { status: 200 })
+      : baseFetch(url, init)));
+    vi.stubGlobal('fetch', fetchMock);
+    await open();
+    everywhere()!.click();
+    await flushPromises();
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button'))
+      .find((b) => b.textContent?.trim() === 'Me déconnecter partout')!.click();
+    await flushPromises();
+
+    const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/api/auth/logout-everywhere'));
+    expect(call?.[1]?.method).toBe('POST');
+    expect(location.href).toBe('/login');
+    expect(sessionStorage.getItem('skolastix.llm')).toBeNull();
+  });
+
+  it('est absent de l\'instance de démonstration (compte partagé)', async () => {
+    const demo = useDemoInstance();
+    demo.value = true;
+    try {
+      await open();
+      expect(everywhere()).toBeUndefined();
+    } finally {
+      demo.value = false;
+    }
   });
 });
 

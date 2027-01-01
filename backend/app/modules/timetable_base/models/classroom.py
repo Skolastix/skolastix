@@ -1,9 +1,17 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Column, Integer, String, ForeignKey
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, mark_as_copy
-from backend.app.core.i18n import _, N_
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+    from backend.app.modules.timetable_base.models.ref_classroom_type import RefClassroomType
+    from backend.app.modules.timetable_base.models.site import Site
+
 
 class Classroom(Base):
     __tablename__ = "classrooms"
@@ -20,7 +28,25 @@ class Classroom(Base):
         },
     ]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    # Suppression : les cours placés qui demandent cette salle quittent la grille, dans la même
+    # transaction (audit SEP-4, voir placement_impact.py).
+    def _placed_courses_filter(self):
+        from backend.app.modules.timetable_base.models.course import Course
+        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+        return Course.classroom_requirements.any(CourseClassroomRequirement.classroom_id == self.id)
+
+    def delete_confirmations(self, db: Session, **kwargs):
+        from backend.app.core.models.base import merge_confirmations
+        from backend.app.modules.timetable_base.models.placement_impact import unplace_confirmation
+        return merge_confirmations(super().delete_confirmations(db, **kwargs), unplace_confirmation(db, self, self._placed_courses_filter()))
+
+    def delete(self, db: Session, **kwargs):
+        from backend.app.modules.timetable_base.models.placement_impact import unplace_courses
+        self._check_instance_access(db, "unlink")
+        unplace_courses(db, self._placed_courses_filter())
+        return super().delete(db, **kwargs)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la salle"), "placeholder": N_("ex: S101")})
     name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de la salle"), "placeholder": N_("ex: Salle 101")})
     # Nullable = capacité illimitée (ex: un groupe de salles "toutes équivalentes, pas de limite

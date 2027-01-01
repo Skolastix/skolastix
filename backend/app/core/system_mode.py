@@ -38,11 +38,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 from contextlib import contextmanager
-from typing import Iterator, Optional
+from typing import Iterator, Optional, Protocol, cast
 
 from sqlalchemy import event, false, or_
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session, with_loader_criteria
 from sqlalchemy.orm.interfaces import MANYTOONE
+from sqlalchemy.sql import ColumnElement
 
 # Clés de `Session.info`.
 _RULES = "skolastix_read_rules"            # (user_id, {classe: clause}) — critères de lecture
@@ -56,10 +58,30 @@ _WROTE = "skolastix_system_wrote"          # la seconde session a écrit pendant
 SYSTEM_READ = "skolastix_system_read"
 
 # Attributs d'une Session neuve : tout le reste (drapeaux ambiants `db._syncing_…`,
-# `db.filter_discipline_id`, langue…) est recopié sur la seconde session à chaque entrée dans
+# langue…) est recopié sur la seconde session à chaque entrée dans
 # `sudo`, pour qu'une garde de réentrance posée par l'appelant soit vue par le code système.
 _SESSION_BASELINE: Optional[frozenset] = None
 _NEVER_COPIED = {"skolastix_user_id", "skolastix_audit_user_id"}
+
+
+class AmbientSession(Protocol):
+    """
+    Attributs que le socle pose sur une `Session` SQLAlchemy ordinaire : l'utilisateur courant
+    (`database.py::current_db_user`), l'auteur des écritures faites en mode système, la langue de
+    la requête, les gardes de réentrance (`_syncing_…`). Pas de sous-classe de `Session` : les
+    sessions naissent de `sessionmaker`, de `Session(bind=…)` (seconde session ci-dessous) et
+    `_copy_ambient_flags` recopie ces attributs par `vars()`. Une session neuve ne les a pas : on
+    les lit par `getattr(db, nom, None)`, on les écrit par `ambient(db).nom = …`, typé.
+    """
+    skolastix_user_id: Optional[int]
+    skolastix_audit_user_id: Optional[int]
+    klepsydrix_language: Optional[str]
+    _syncing_user_account: bool
+
+
+def ambient(db: Session) -> AmbientSession:
+    """La même session, vue avec ses attributs ambiants (voir `AmbientSession`) pour les écrire."""
+    return cast(AmbientSession, db)
 
 
 def current_user_id(db: Session) -> Optional[int]:
@@ -108,7 +130,7 @@ def _compute_read_rules(db: Session, user_id: int) -> dict:
         for table, domain in rows:
             domains_by_table[table].append(domain)
 
-    rules = {}
+    rules: dict[type, ColumnElement[bool]] = {}
     for mapper in Base.registry.mappers:
         cls = mapper.class_
         table = getattr(cls, "__tablename__", None)
@@ -219,7 +241,7 @@ def system_session(db: Session) -> Session:
     if user_id is not None:
         # Champs d'audit (base.py::stamp_audit_fields) : une écriture système faite pour le compte
         # de l'utilisateur garde son auteur — comme `sudo()` chez Odoo, qui conserve `env.uid`.
-        sdb.skolastix_audit_user_id = user_id
+        ambient(sdb).skolastix_audit_user_id = user_id
     db.info[_SYSTEM_SESSION] = sdb
     return sdb
 
@@ -275,13 +297,13 @@ def sudo(db: Session) -> Iterator[Session]:
 
     if not is_restricted(db):
         previous_audit = getattr(db, "skolastix_audit_user_id", None)
-        db.skolastix_user_id = None
-        db.skolastix_audit_user_id = user_id
+        ambient(db).skolastix_user_id = None
+        ambient(db).skolastix_audit_user_id = user_id
         try:
             yield db
         finally:
-            db.skolastix_user_id = user_id
-            db.skolastix_audit_user_id = previous_audit
+            ambient(db).skolastix_user_id = user_id
+            ambient(db).skolastix_audit_user_id = previous_audit
         return
 
     db.flush()
@@ -332,7 +354,13 @@ def prefetch_for_serialization(db: Session, records: list) -> None:
         getattr(cls, name).relation_name for name in getattr(cls, "_fields", [])
         if hasattr(getattr(cls, name, None), "relation_name")
     }
-    options = [selectinload(getattr(cls, relation)) for relation in sorted(relations) if hasattr(cls, relation)]
+    # Seules les vraies relations de l'ORM se préchargent : un champ lié peut passer par une
+    # propriété Python, que `selectinload` refuse (ArgumentError, donc erreur 500 de la liste pour
+    # un utilisateur restreint, audit BACK-5 — c'était le cas de `constraint_record` de Teacher et
+    # Division, devenu une relation, audit GEN-6). Une telle propriété est simplement lue ligne
+    # par ligne à la sérialisation.
+    orm_relations = set(sa_inspect(cls).relationships.keys())
+    options = [selectinload(getattr(cls, relation)) for relation in sorted(relations & orm_relations)]
     ids = [record.id for record in records if getattr(record, "id", None) is not None]
     # Mode système délibéré : préchargement des lectures système que la sérialisation fera de
     # toute façon (champs liés, noms affichés) ; rien n'est renvoyé d'ici.

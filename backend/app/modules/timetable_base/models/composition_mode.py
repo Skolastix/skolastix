@@ -7,23 +7,30 @@ Les modes (1-9) appliquent ensuite la logique temporelle (alternances, décalage
 """
 
 import json
+from typing import TYPE_CHECKING, Optional
+
 from sqlalchemy.orm import Session
-from backend.app.modules.timetable_base.models.course import Course
+
+from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import TransientModel
-from backend.app.core.i18n import _, N_
+from backend.app.modules.timetable_base.models.course import Course
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
 
 
-class CompositionError(Exception):
-    pass
+class CompositionError(AppError):
+    """Composition de cours invalide (assistant de composition)."""
+    code = declare_error_code("COMPOSITION_ERROR", 400, N_("Composition de cours invalide."))
 
 
 class CompositionModes:
 
     @staticmethod
     def _get_second_half_offset(db: Session, course: Course) -> int:
-        from backend.app.core.models.system_setting import SystemSetting
-        val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
-        duration = int(val)
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
+        duration = standard_timeslot_duration(db)
         return (course.duration_minutes // 2) // duration
 
     #: Modes de ciblage d'une division au sein de `row['division_targets']` — voir
@@ -170,7 +177,11 @@ class CompositionModes:
         CompositionModes.materialize_pending_resources). materialize=True (compose_by_mode legacy,
         jamais appelé depuis le wizard) : comportement historique inchangé.
         """
-        from backend.app.modules.base_school.models.group import find_partition, find_or_create_partition, PartitionSpecialType
+        from backend.app.modules.base_school.models.group import (
+            PartitionSpecialType,
+            find_or_create_partition,
+            find_partition,
+        )
 
         # --- CLASS_PART : regroupement par division, identique au comportement historique ---
         subjects_by_division: dict[int, set] = {}
@@ -314,9 +325,8 @@ class CompositionModes:
         n = len(valid_mapping)
         periods_count = len(course.periods)
         
-        from backend.app.core.models.system_setting import SystemSetting
-        val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
-        duration = int(val)
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
+        duration = standard_timeslot_duration(db)
         
         available = []
         if n >= 1:
@@ -357,7 +367,7 @@ class CompositionModes:
         cette même numérotation pour toute ligne ajoutée ensuite via "+ Ajouter une ligne".
         """
         default_division_targets = [{"id": d.id, "mode": "CLASS_PART"} for d in course.divisions]
-        return [
+        rows = [
             {
                 "id": index + 1,
                 "teacher_ids": [teacher.id],
@@ -366,6 +376,126 @@ class CompositionModes:
             }
             for index, teacher in enumerate(course.teachers)
         ]
+        # Cours sans classe mais avec des groupes ou des parties de classe (barrette de langues, de
+        # spécialités : proposition_decomposition_cours.md, C1) : chaque ligne reçoit le public de
+        # SA matière (celle du professeur), sinon aucune ligne n'aurait de public et la liste des
+        # organisations resterait vide. Un public ne va qu'à une ligne ; sans correspondance, la
+        # ligne reste à compléter.
+        if not course.divisions:
+            CompositionModes._assign_audience_by_subject(rows, course)
+        elif len(course.divisions) == 1:
+            CompositionModes._split_same_subject_in_halves(rows)
+        return rows
+
+    @staticmethod
+    def _split_same_subject_in_halves(rows: list[dict]) -> None:
+        """Une seule classe, et exactement deux lignes de même matière : une partie par matière ne
+        les distinguerait pas — elles reçoivent chacune une moitié de classe (dédoublement
+        alphabétique, D10). Trois lignes ou plus de même matière : laissées au mode complet."""
+        by_subject: dict = {}
+        for row in rows:
+            by_subject.setdefault(row.get("subject_id"), []).append(row)
+        for subject_id, same in by_subject.items():
+            if subject_id and len(same) == 2:
+                for row in same:
+                    row["division_targets"] = [{"id": t["id"], "mode": "HALF_ALPHA"} for t in row["division_targets"]]
+
+    # Organisation du mode simplifié de l'assistant (proposition_decomposition_cours.md, P2) : trois
+    # cases à cocher — « Côte à côte », « Les unes en dessous des autres », « Une semaine sur deux »
+    # — traduites en mode d'EDT. « Les unes en dessous des autres » seule (la succession) attend le
+    # calcul par séance (D3, lot 3 bis) : SUCCESSION_MODE vaut None tant qu'elle n'existe pas.
+    SUCCESSION_MODE: Optional[int] = None
+
+    @staticmethod
+    def mode_from_organisation(side_by_side: bool, stacked: bool, alternate_weeks: bool) -> Optional[int]:
+        """Mode d'EDT des trois cases du mode simplifié ; None si la combinaison n'en a pas."""
+        if side_by_side and not stacked:
+            return 2 if alternate_weeks else 1
+        if side_by_side and stacked:
+            return 4 if alternate_weeks else 3
+        if stacked and not alternate_weeks:
+            return CompositionModes.SUCCESSION_MODE
+        return None
+
+    @staticmethod
+    def organisation_from_mode(mode: Optional[int]) -> tuple[bool, bool, bool]:
+        """Inverse de mode_from_organisation, pour pré-cocher les cases : (côte à côte, les unes en
+        dessous des autres, une semaine sur deux). « Côte à côte » seule pour un mode sans équivalent."""
+        if mode in (3, 4):
+            return True, True, mode == 4
+        if mode is not None and mode == CompositionModes.SUCCESSION_MODE:
+            return False, True, False
+        return True, False, mode == 2
+
+    @staticmethod
+    def _audience_subject_ids(audience) -> set:
+        """Matière(s) d'un groupe (celles de ses parties de classe — un groupe n'a pas de matière
+        propre) ou d'une partie de classe."""
+        if hasattr(audience, 'class_parts'):
+            return {cp.subject_id for cp in audience.class_parts if cp.subject_id}
+        return {audience.subject_id} if getattr(audience, 'subject_id', None) else set()
+
+    @staticmethod
+    def _assign_audience_by_subject(rows: list[dict], course: Course) -> None:
+        """Donne à chaque ligne sans public le groupe (sinon la partie de classe) du cours dont la
+        matière est celle de la ligne — voir default_mapping."""
+        free_groups: list[Group | ClassPart] = list(course.groups)
+        free_parts: list[Group | ClassPart] = list(course.class_parts)
+        for row in rows:
+            subject_id = row.get("subject_id")
+            if not subject_id:
+                continue
+            for pool, key in ((free_groups, "group_ids"), (free_parts, "class_part_ids")):
+                match = next((a for a in pool if subject_id in CompositionModes._audience_subject_ids(a)), None)
+                if match is not None:
+                    row[key] = [match.id]
+                    pool.remove(match)
+                    break
+
+    @staticmethod
+    def mapping_from_children(course: Course) -> list[dict]:
+        """
+        Une ligne par séance déjà existante (professeurs, matière, groupes, parties de classe,
+        classes entières, salles), pour un cours composé qui a des enfants mais jamais décomposé par
+        l'assistant (regroupé par « Regrouper », jeu de démonstration…) : l'assistant montre ce qui
+        existe, et le valider sans rien changer recrée les mêmes séances — au lieu de repartir de
+        zéro et de supprimer les enfants à l'enregistrement (proposition_decomposition_cours.md, C1).
+        """
+        children = sorted(course.children, key=lambda c: (c.parent_timeslot_offset or 0, c.id))
+        rows = []
+        for index, child in enumerate(children):
+            # Une ligne n'a qu'un type de public (_validate : groupe, parties OU classes) ; une séance
+            # porte souvent un groupe ET ses parties de classe (cascade) : le groupe suffit, ses
+            # parties en découlent ; sinon les parties, sinon les classes entières.
+            group_ids = [g.id for g in child.groups]
+            class_part_ids = [] if group_ids else [cp.id for cp in child.class_parts]
+            division_targets = [] if (group_ids or class_part_ids) else [{"id": d.id, "mode": "WHOLE_CLASS"} for d in child.divisions]
+            rows.append({
+                "id": index + 1,
+                "teacher_ids": [t.id for t in child.teachers],
+                "subject_id": child.subject_id,
+                "group_ids": group_ids,
+                "class_part_ids": class_part_ids,
+                "division_targets": division_targets,
+                "classroom_ids": [r.classroom_id for r in child.classroom_requirements],
+            })
+        return rows
+
+    @staticmethod
+    def mode_from_children(course: Course) -> Optional[int]:
+        """Organisation déduite des séances existantes quand aucune n'a été choisie dans
+        l'assistant : « côte à côte » (mode 1) si toutes couvrent le cours entier, à la même semaine
+        que lui ; sinon rien (à choisir)."""
+        children = list(course.children)
+        if not children:
+            return None
+        parent_week = getattr(course.week_type, "value", course.week_type)
+        for child in children:
+            if (child.parent_timeslot_offset or 0) != 0 or child.duration_minutes != course.duration_minutes:
+                return None
+            if getattr(child.week_type, "value", child.week_type) != parent_week:
+                return None
+        return 1
 
     @staticmethod
     def _validate_division_target_coherence(mapping: list[dict]):
@@ -392,12 +522,12 @@ class CompositionModes:
                 )
 
     @staticmethod
-    def apply(db: Session, course: Course, mode: int, mapping: list[dict] = None, preview: bool = False) -> list:
+    def apply(db: Session, course: Course, mode: Optional[int], mapping: Optional[list[dict]] = None, preview: bool = False) -> list:
         # is_composed est désormais purement dérivé de la présence d'enfants (Course._compute_is_composed) :
         # n'importe quel cours peut être décomposé, y compris un cours simple pas encore composé — la
         # décomposition elle-même est ce qui va lui créer des enfants et donc le rendre is_composed=True.
-        if course.status == "PLACED":
-            raise CompositionError(_("Un cours déjà placé sur la grille ne peut pas être décomposé, veuillez le dépositionner d'abord."))
+        # Un cours placé se décompose aussi (D5, proposition_decomposition_cours.md P6) : ses séances
+        # prennent son créneau, plus leur décalage, à l'enregistrement (Course._sync_vals_from_parent).
 
         mapping = mapping or []
         if not mapping:
@@ -491,7 +621,11 @@ class CompositionModes:
         directement : Course._cascade_resources_to_parent s'en charge automatiquement dès que
         Course.create() est appelé juste après pour chaque enfant (voir architecture.md).
         """
-        from backend.app.modules.base_school.models.group import find_or_create_partition, find_or_create_group, PartitionSpecialType
+        from backend.app.modules.base_school.models.group import (
+            PartitionSpecialType,
+            find_or_create_group,
+            find_or_create_partition,
+        )
 
         # Deux natures de jeton en attente (voir _resolve_dynamic_part_class) : CLASS_PART (une
         # Partition par matières, comportement historique) et dédoublement HALF_GENDER/HALF_ALPHA
@@ -544,6 +678,8 @@ class CompositionModes:
 
         for vals in children_vals:
             vals.pop('pending_summary', None)
+            # Créneau calculé par l'aperçu d'un cours placé (Course._child_slot_label) : affiché, jamais enregistré.
+            vals.pop('slot_label', None)
 
         return children_vals
 
@@ -633,7 +769,7 @@ class CompositionModes:
     @staticmethod
     def _mode_3(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 3 : Barrette - professeurs changent de groupe à mi-cours."""
-        children = []
+        children: list[dict] = []
         offset = CompositionModes._get_second_half_offset(db, course)
         n = len(mapping)
         if n == 0:
@@ -660,7 +796,7 @@ class CompositionModes:
     @staticmethod
     def _mode_4(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 4 : Barrette + alternance quinzaine."""
-        children = []
+        children: list[dict] = []
         offset = CompositionModes._get_second_half_offset(db, course)
         n = len(mapping)
         if n == 0:
@@ -706,7 +842,7 @@ class CompositionModes:
     @staticmethod
     def _mode_5(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 5 : Les professeurs changent de classe à chaque quinzaine."""
-        children = []
+        children: list[dict] = []
         n = len(mapping)
         if n == 0:
             return children
@@ -789,7 +925,7 @@ class CompositionModes:
     @staticmethod
     def _mode_8(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 8 : Les professeurs changent de groupe à chaque période."""
-        children = []
+        children: list[dict] = []
         periods = list(course.periods)
         n = len(mapping)
         if not periods or n == 0:
@@ -807,7 +943,7 @@ class CompositionModes:
     @staticmethod
     def _mode_9(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 9 : Un groupe unique change de professeur à chaque période."""
-        children = []
+        children: list[dict] = []
         periods = list(course.periods)
         n = len(mapping)
         if not periods or n == 0:
@@ -841,9 +977,11 @@ class CompositionModeOption(TransientModel):
     # différente). Une ressource virtuelle qui n'expose pas l'un de ces noms attendus retombe
     # silencieusement sur l'id nu, sans erreur visible — bug constaté ici (le select n'affichait que
     # le numéro du mode) avant ce renommage.
-    _fields = ["id", "name"]
+    _fields = ["id", "name", "help", "image"]
     _field_info = {
-        "name": {"label": N_("Mode de répartition temporelle"), "readOnly": True},
+        "name": {"label": N_("Organisation dans le temps"), "readOnly": True},
+        "help": {"label": N_("Explication"), "readOnly": True},
+        "image": {"label": N_("Pictogramme"), "readOnly": True},
     }
 
     # Absents de _fields (donc jamais exposés en sortie, voir sqla_to_dict) : présents uniquement
@@ -851,24 +989,68 @@ class CompositionModeOption(TransientModel):
     course_id = None
     mapping = None
 
+    # Libellé et phrase de chaque organisation, en mots de l'emploi du temps (le vocabulaire « côte
+    # à côte », proposition_decomposition_cours.md, P1-4) ; le numéro d'EDT reste dans l'id.
     MODE_LABELS = {
-        1: "1 séance par professeur",
-        2: "Alternance par quinzaine",
-        3: "Barrette (Rotation mi-cours)",
-        4: "Barrette + Alternance quinzaine",
-        5: "Rotation quinzaine croisée",
-        6: "Alternance tri-hebdomadaire",
-        7: "Périodes fixes (1 par période)",
-        8: "Barrette sur périodes multiples",
-        9: "Alternance profs / périodes",
+        1: N_("Côte à côte"),
+        2: N_("Côte à côte, par quinzaine"),
+        3: N_("Échange à mi-cours"),
+        4: N_("Échange à mi-cours, une semaine sur deux"),
+        5: N_("Échange de classes chaque quinzaine"),
+        6: N_("Trois groupes pour deux classes"),
+        7: N_("Un groupe par période"),
+        8: N_("Échange de groupes à chaque période"),
+        9: N_("Un professeur par période"),
+    }
+    MODE_HELPS = {
+        1: N_("Une séance par ligne, toutes en même temps, sur toute la durée du cours."),
+        2: N_("Chaque ligne a une séance en semaine A et une en semaine B, à préciser ensuite."),
+        3: N_("Les séances sont côte à côte ; à la moitié du cours, les professeurs échangent leurs groupes."),
+        4: N_("L'échange à mi-cours, en semaine A et en semaine B."),
+        5: N_("Les professeurs changent de classe d'une semaine sur l'autre."),
+        6: N_("Le premier groupe a cours chaque semaine, les deux autres une semaine sur deux."),
+        7: N_("Chaque séance n'a lieu que pendant une période (semestre, trimestre…)."),
+        8: N_("Les professeurs changent de groupe à chaque période."),
+        9: N_("Un seul groupe, qui change de professeur à chaque période."),
+    }
+    # Pictogramme de chaque organisation (comme ceux d'EDT) : un petit cadre de 46 × 34, le temps de
+    # haut en bas, une couleur par public ; (x, y, largeur, hauteur, couleur).
+    _COLORS = ("#5EEAD4", "#93C5FD", "#86EFAC", "#FCD34D")
+    _PICTOGRAMS = {
+        1: [(3, 3, 12, 28, 0), (17, 3, 12, 28, 1), (31, 3, 12, 28, 2)],
+        2: [(3, 3, 9, 28, 0), (13, 3, 9, 28, 0), (24, 3, 9, 28, 1), (34, 3, 9, 28, 1)],
+        3: [(3, 3, 19, 13, 0), (24, 3, 19, 13, 1), (3, 18, 19, 13, 1), (24, 18, 19, 13, 0)],
+        4: [(3, 3, 9, 13, 0), (13, 3, 9, 13, 1), (3, 18, 9, 13, 1), (13, 18, 9, 13, 0),
+            (24, 3, 9, 13, 1), (34, 3, 9, 13, 0), (24, 18, 9, 13, 0), (34, 18, 9, 13, 1)],
+        5: [(3, 3, 9, 28, 0), (13, 3, 9, 28, 1), (24, 3, 9, 28, 1), (34, 3, 9, 28, 0)],
+        6: [(3, 3, 19, 28, 0), (24, 3, 9, 28, 1), (34, 3, 9, 28, 2)],
+        7: [(3, 3, 19, 28, 0), (24, 3, 19, 28, 1)],
+        8: [(3, 3, 19, 13, 0), (24, 3, 19, 13, 1), (3, 18, 19, 13, 1), (24, 18, 19, 13, 0)],
+        9: [(3, 3, 12, 28, 0), (17, 3, 12, 28, 1), (31, 3, 12, 28, 2)],
     }
 
-    def __init__(self, id, name):
+    def __init__(self, id, name, help="", image=""):
         self.id = id
         self.name = name
+        self.help = help
+        self.image = image
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def pictogram(cls, mode_id: int) -> str:
+        """Pictogramme d'une organisation, en image SVG intégrée (data URI) : affiché par le widget
+        des boutons radio (`options[].image`, RadioGroupField.vue)."""
+        from urllib.parse import quote
+        rects = "".join(
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="{cls._COLORS[c]}"/>'
+            for x, y, w, h, c in cls._PICTOGRAMS.get(mode_id, [])
+        )
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="46" height="34" viewBox="0 0 46 34">'
+               '<rect x="0.5" y="0.5" width="45" height="33" rx="4" fill="#fff" stroke="#CBD8D5"/>'
+               f'{rects}</svg>')
+        return "data:image/svg+xml," + quote(svg)
+
+    @classmethod
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         domain = domain or {}
         course_id = domain.get("course_id")
         if not course_id:
@@ -880,6 +1062,8 @@ class CompositionModeOption(TransientModel):
         mapping = json.loads(mapping_raw) if mapping_raw else []
         mode_ids = CompositionModes.get_available_modes(db, course, mapping)
         return [
-            cls(id=mode_id, name=f"{mode_id} - {cls.MODE_LABELS.get(mode_id, f'Mode {mode_id}')}")
+            cls(id=mode_id, name=_(cls.MODE_LABELS[mode_id]) if mode_id in cls.MODE_LABELS else f"Mode {mode_id}",
+                help=_(cls.MODE_HELPS[mode_id]) if mode_id in cls.MODE_HELPS else "",
+                image=cls.pictogram(mode_id))
             for mode_id in mode_ids
         ]

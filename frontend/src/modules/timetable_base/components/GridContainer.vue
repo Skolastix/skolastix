@@ -36,6 +36,7 @@
       :showAutoTargetToggle="showAutoTargetToggle"
       :showPlacementAssistantToggle="showPlacementAssistantToggle"
       :pendingCounts="pendingCounts"
+      :days="days"
     >
       <template v-if="$slots['settings-extra']" #settings-extra><slot name="settings-extra"></slot></template>
       <template #actions>
@@ -93,7 +94,7 @@
                   :modelValue="keyOf(res)"
                   :options="resourceOptions"
                   :ariaLabel="$gettext('Ressource affichée dans cette grille')"
-                  @update:modelValue="(value: string) => value && value !== keyOf(res) && $emit('replace-resource', keyOf(res), value)"
+                  @update:modelValue="(value: unknown) => typeof value === 'string' && value && value !== keyOf(res) && $emit('replace-resource', keyOf(res), value)"
                 />
                 <button type="button" class="rg-btn" :disabled="!resourceNeighbors?.[keyOf(res)]?.next" :aria-label="$gettext('Ressource suivante')" :title="$gettext('Ressource suivante')" @click="$emit('replace-resource', keyOf(res), resourceNeighbors![keyOf(res)].next!)"><BaseIcon name="chevron-right" /></button>
                 <SearchableSelect
@@ -103,14 +104,14 @@
                   :options="hiddenResources.map(r => ({ value: keyOf(r), label: r.display_name }))"
                   :placeholder="$ngettext('+%{count} non affichée', '+%{count} non affichées', hiddenResources.length, { count: hiddenResources.length })"
                   :ariaLabel="$gettext('Afficher à la place de cette grille')"
-                  @update:modelValue="(value: string) => value && $emit('bring-resource', value, keyOf(res))"
+                  @update:modelValue="(value: unknown) => typeof value === 'string' && value && $emit('bring-resource', value, keyOf(res))"
                 />
                 <button type="button" class="rg-btn" :aria-label="$gettext('Fermer la grille')" :title="$gettext('Fermer la grille')" @click="$emit('remove-resource', keyOf(res))"><BaseIcon name="x" /></button>
               </div>
               <h3 v-else class="resource-grid-title">{{ res.display_name }}</h3>
               <div v-if="dropKey === keyOf(res)" class="resource-drop-overlay"><span>{{ $gettext('Déposer : afficher cette ressource dans cette grille') }}</span></div>
               <BaseGrid
-                :timeslots="timeslots"
+                :timeslots="displayedTimeslots"
                 :dragOverCells="dragOverCells"
                 :weekType="weekType"
                 :draggedCourseWeekType="draggedCourseWeekType"
@@ -152,7 +153,7 @@
                 :options="addableOptions"
                 :placeholder="$gettext('Choisir une ressource…')"
                 :ariaLabel="$gettext('Ajouter une grille')"
-                @update:modelValue="(value: string) => value && $emit('add-resource', value)"
+                @update:modelValue="(value: unknown) => typeof value === 'string' && value && $emit('add-resource', value)"
               />
             </div>
             <div v-if="!resourceOptions && (!activeResources || activeResources.length === 0)" style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--color-text-muted); padding: 2rem;">
@@ -162,7 +163,7 @@
 
           <!-- Mode: Défaut ou Une colonne par ressource -->
           <BaseGrid v-else
-            :timeslots="timeslots"
+            :timeslots="displayedTimeslots"
             :dragOverCells="dragOverCells"
             :weekType="weekType"
             :draggedCourseWeekType="draggedCourseWeekType"
@@ -199,14 +200,16 @@ import { computed, ref } from 'vue';
 import { $gettext, $ngettext } from '../../../i18n';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import SearchableSelect from '../../../components/SearchableSelect.vue';
-import { RESOURCE_DRAG_MIME } from '../../../utils/resourceFormatters';
+import { RESOURCE_DRAG_MIME } from '../../../utils/resourceDrag';
 import GridFilterBar from './GridFilterBar.vue';
 import BrushPalette from './BrushPalette.vue';
-import BaseGrid from '../../../components/BaseGrid.vue';
+import BaseGrid from './BaseGrid.vue';
 import ResizeHandle from '../../../components/ResizeHandle.vue';
 import { useResizableWidth } from '../../../composables/useDragResize';
-import { useGridStore } from '../../../stores/grid';
+import { useGridStore } from '../stores/grid';
 import { storeToRefs } from 'pinia';
+import type { GridChoice, GridPeriod, GridResource, NamedRecord } from '../types';
+import type { GridTimeslot } from '../composables/useTimeslotGrid';
 
 const gridStore = useGridStore();
 const { layoutMode } = storeToRefs(gridStore);
@@ -238,13 +241,13 @@ const props = withDefaults(defineProps<{
   draggedCourseWeekType?: string | null;
 
   // Forwarded Filter Bar Props
-  schools?: any[];
-  teachers?: any[];
-  divisions?: any[];
-  classrooms?: any[];
-  periodTypes?: any[];
-  periods?: any[];
-  timeslots?: any[];
+  schools?: NamedRecord[];
+  teachers?: GridChoice[];
+  divisions?: GridChoice[];
+  classrooms?: GridChoice[];
+  periodTypes?: NamedRecord[];
+  periods?: GridPeriod[];
+  timeslots?: GridTimeslot[];
   
   selectedTeacherIds?: number[];
   selectedNonTeachingStaffIds?: number[];
@@ -265,7 +268,7 @@ const props = withDefaults(defineProps<{
   hideFilterBar?: boolean;
   showAutoTargetToggle?: boolean;
   showPlacementAssistantToggle?: boolean;
-  activeResources?: any[];
+  activeResources?: GridResource[];
   pendingCounts?: Record<string, Record<number, number>>;
   // Libellé de la languette qui rouvre le volet masqué (absente si null).
   sidebarTabLabel?: string | null;
@@ -277,6 +280,11 @@ const props = withDefaults(defineProps<{
   // d'en-tête (« type:id »), et la précédente / suivante du même type. Absent : simple titre.
   resourceOptions?: { value: string; label: string }[];
   resourceNeighbors?: Record<string, { prev?: string; next?: string }>;
+  // Jours masqués (visualiseur, spec.md « Filtres Cumulatifs » § 5) : leurs créneaux ne sont pas
+  // donnés à BaseGrid, dont les jours viennent des créneaux. `days` : tous les jours de la grille,
+  // pour le réglage « Jours » de la barre (calculés par TimetableGrid).
+  hiddenDays?: number[];
+  days?: { value: number; label: string }[];
 }>(), {
   preferenceMode: 'none',
   coursesMode: 'readonly',
@@ -291,6 +299,8 @@ const props = withDefaults(defineProps<{
   periodTypes: () => [],
   periods: () => [],
   timeslots: () => [],
+  hiddenDays: () => [],
+  days: () => [],
   activeResources: () => [],
   selectedTeacherIds: () => [],
   selectedNonTeachingStaffIds: () => [],
@@ -311,6 +321,14 @@ const props = withDefaults(defineProps<{
   showPlacementAssistantToggle: true,
   pendingCounts: () => ({}),
   sidebarTabLabel: null,
+});
+
+// Créneaux affichés : sans ceux des jours masqués, sauf s'ils l'étaient tous (la grille montre alors
+// tous les jours).
+const displayedTimeslots = computed(() => {
+  if (!props.hiddenDays.length) return props.timeslots;
+  const kept = props.timeslots.filter((t) => !props.hiddenDays.includes(t.day_of_week));
+  return kept.length ? kept : props.timeslots;
 });
 
 const emit = defineEmits<{
@@ -436,6 +454,10 @@ function onResourceDrop(key: string, event: DragEvent) {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  /* Même classe que le cadre de la grille (BaseGrid.vue, règle globale de main.css) : sans ce reset,
+     ce conteneur en reprenait la bordure et la grille avait un double trait tout autour, qui la
+     décalait de 2 px sous le volet des cours à placer. */
+  border: none;
 }
 
 

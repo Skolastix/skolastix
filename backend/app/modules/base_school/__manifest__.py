@@ -2,7 +2,7 @@
 {
     "name": "base_school",
     "label": "Établissement",
-    "version": "1.10.0",
+    "version": "1.18.0",
     "description": (
         "L'établissement et ce dont toute application scolaire a besoin, emploi du temps ou non : "
         "matières et disciplines, enseignants, personnels, élèves et responsables, classes, "
@@ -10,5 +10,7 @@
         "périodes, vacances et nomenclatures générales."
     ),
     "depends": [],
+    # Dossier frontend/src/modules/base_school/ : calendrier des périodes (panneau de module).
+    "frontend_depends": ["base_school"],
     "extracted_from": {"module": "timetable_base", "version": "1.5.0"},
 }

@@ -23,8 +23,9 @@ def _types(model, key: str) -> list:
 
 
 def test_cible_par_annotation_de_propriete():
-    # Teacher.constraint_record : propriété qui cherche la contrainte par type et identifiant de
-    # ressource (lien polymorphe, aucune clé étrangère) — seule son annotation désigne la cible.
+    # Teacher.constraint_record : lien polymorphe (type et identifiant de ressource, aucune clé
+    # étrangère), autrefois une propriété annotée, aujourd'hui une relation filtrée
+    # (HasResourceConstraint, audit GEN-6) — la cible se lit dans les deux cas.
     descriptor = getattr(Teacher, "only_one_half_day_per_day")
     assert descriptor.target_model(Teacher) is ResourceConstraint
     assert descriptor.target_column(Teacher) is ResourceConstraint.__table__.c.only_one_half_day_per_day

@@ -9,16 +9,25 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.data_exchange.export import export_table
+from backend.app.core.data_exchange.fields import field_map
 from backend.app.core.data_exchange.formats import Table
 from backend.app.core.data_exchange.importer import (
-    ImportMappingError, convert_scalar, import_table, suggest_mapping,
+    ImportMappingError,
+    convert_scalar,
+    import_table,
+    suggest_mapping,
 )
-from backend.app.core.data_exchange.fields import field_map
-from backend.app.core.models import (
-    ClassPart, Division, Group, IrModelAccess, Partition, ResGroup, School, SystemSetting, Teacher, User,
-)
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
 from backend.app.core.models.base import Base
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.tests.db_test_utils import is_postgres_backend, make_test_engine
+
+# Données de départ propres au module français (`School.uai`, ajouté par base_school_french) :
+# fichier ignoré dans la passe « sans module » (architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -202,7 +211,7 @@ class TestAllOrNothing:
 class TestOne2many:
     @pytest.fixture
     def partition(self, db):
-        division = Division.create(db, {"code": "6A", "name": "6ème A", "school_id": db.scalars(select(School)).first().id})
+        Division.create(db, {"code": "6A", "name": "6ème A", "school_id": db.scalars(select(School)).first().id})
         report = _import(db, Partition, ["code", "name", "division_id", "class_part_ids/name"],
                          [["P1", "Langues", "6ème A", "Allemand"], [None, None, None, "Espagnol"]], dry_run=False)
         assert report.applied, report.errors

@@ -29,6 +29,7 @@ class EmbeddedServer:
 
     def start(self, timeout: float = 120.0) -> None:
         import uvicorn
+
         from backend.app.main import app
 
         config = uvicorn.Config(
@@ -48,7 +49,7 @@ class EmbeddedServer:
         def run():
             try:
                 self._server.run()
-            except BaseException as exc:  # SystemExit compris (uvicorn sort ainsi sur un bind raté)
+            except BaseException as exc:  # noqa: BLE001 — SystemExit compris (uvicorn sort ainsi sur un bind raté)
                 self._error = exc
 
         self._thread = threading.Thread(target=run, name="skolastix-uvicorn", daemon=True)
@@ -96,7 +97,7 @@ def active_solver_jobs() -> list:
     """Résolutions SERVEUR en cours/en file, toutes bases — voir SolverState.active_jobs."""
     try:
         from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
-    except Exception:  # serveur jamais démarré (premier lancement annulé…)
+    except Exception:  # noqa: BLE001 — serveur jamais démarré (premier lancement annulé…)
         return []
     return SolverState.active_jobs()
 

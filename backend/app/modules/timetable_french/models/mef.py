@@ -1,12 +1,22 @@
-from sqlalchemy import Boolean, false as sa_false
+from typing import TYPE_CHECKING
+
+from sqlalchemy import Boolean
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import mapped_column
 
+from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.mef import MefService
-from backend.app.core.i18n import N_
+
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _MefServiceExtension = MefService
+else:
+    _MefServiceExtension = ModelExtension
 
 
-class MefServiceSts(ModelExtension):
+class MefServiceSts(_MefServiceExtension):
     __extends__ = MefService
 
     # Exclusion de la remontée STS, niveau 3 sur 3 (voir Course.is_exported_to_sts). Pendant de la

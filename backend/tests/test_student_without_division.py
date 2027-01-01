@@ -4,12 +4,18 @@ MEF reste obligatoire ; changer ou vider sa classe clôt ses rattachements aux p
 classe ; supprimer une classe rend ses élèves « sans classe » au lieu de les supprimer.
 """
 from datetime import date, timedelta
+
 import pytest
 from sqlalchemy.orm import sessionmaker
+
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
-from backend.app.core.models import School, Division, Mef, MefDivision, RefGrade, SystemSetting, Student
-from backend.app.modules.base_school.models.group import Partition, ClassPart
-from backend.app.modules.base_school.models.student import StudentClassPartLink
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Partition
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student, StudentClassPartLink
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french")
@@ -106,6 +112,25 @@ class TestChangementDeClasse:
         student.update(db, {"division_id": ctx["six_b"].id})
         db.expire_all()
         assert db.get(StudentClassPartLink, link_id) is None
+
+    def test_changer_de_classe_garde_les_liens_de_la_nouvelle_classe(self, db):
+        """Fiche de l'élève : nouvelle classe et nouvelle partie de classe dans le même
+        enregistrement. Seuls les liens vers une AUTRE classe prennent fin. Jusqu'au 2026-12-31, le
+        filtre comparait `ClassPart.division_id`, un champ lié (propriété Python) : la comparaison
+        valait `True` (`WHERE true`) et le lien tout juste ajouté était supprimé."""
+        ctx = _scaffold(db)
+        student, german_link = self._student_in_german(db, ctx, date.today() - timedelta(days=30))
+        partition_b = Partition.create(db, {"code": "6B-LV", "name": "Langues", "division_id": ctx["six_b"].id})
+        spanish_b = ClassPart.create(db, {"partition_id": partition_b.id, "name": "Espagnol"})
+
+        student.update(db, {"division_id": ctx["six_b"].id, "class_part_link_ids": [
+            {"id": german_link.id},
+            {"class_part_id": spanish_b.id, "begin_date": date.today()},
+        ]})
+        db.expire_all()
+
+        assert db.get(StudentClassPartLink, german_link.id).end_date == date.today() - timedelta(days=1)
+        assert [part.id for part in db.get(Student, student.id).class_parts] == [spanish_b.id]
 
     def test_vider_la_classe_clot_aussi_les_liens(self, db):
         ctx = _scaffold(db)

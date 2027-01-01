@@ -15,6 +15,9 @@ Le sens montant (`emp_sts_<RNE>_<ANNEE>.xml`, racine `EDT_STS`) n'est PAS trait�
 ses quatre familles de données ont des balises inconnues.
 """
 from dataclasses import dataclass, field
+from typing import Optional
+from xml.etree.ElementTree import ParseError
+
 # `defusedxml`, pas `xml.etree` : le fichier analysé ici est fourni par l'utilisateur. La
 # bibliothèque standard ne charge pas d'entité EXTERNE (pas de XXE en Python 3), mais elle développe
 # les entités INTERNES déclarées dans le prologue — de quoi faire exploser la mémoire du serveur
@@ -23,9 +26,9 @@ from dataclasses import dataclass, field
 # `defusedxml` refuse ces déclarations au lieu de les dérouler.
 from defusedxml import ElementTree as ET
 from defusedxml.common import DefusedXmlException
-from xml.etree.ElementTree import ParseError
 
-from backend.app.core.xml_text import text as _text, first_label as _first_label
+from backend.app.core.xml_text import first_label as _first_label
+from backend.app.core.xml_text import text as _text
 
 STS_ROOT_TAG = "STS_EDT"
 # Racine du fichier montant. On la reconnaît uniquement pour produire un message utile : c'est
@@ -41,9 +44,9 @@ class StsFluxError(ValueError):
 class StsFlux:
     """Contenu exploitable d'un flux STS, sans aucune résolution d'identifiant."""
 
-    uai: str = None
-    school_year: int = None
-    school_name: str = None
+    uai: Optional[str] = None
+    school_year: Optional[int] = None
+    school_name: Optional[str] = None
     # Tout PARAMETRES/UAJ, plus les dates d'ANNEE_SCOLAIRE : repris tel quel, à charge du wizard
     # d'en faire des colonnes de School (voir wizard_sts_import, import_school).
     school: dict = field(default_factory=dict)

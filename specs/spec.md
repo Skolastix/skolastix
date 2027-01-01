@@ -69,7 +69,8 @@ En tant que planificateur, lorsque je sélectionne un ou plusieurs cours sur ma 
 4. **Given** la Fiche T affichée, **When** l'utilisateur clique-glisse l'en-tête de la popin, **Then** la popin se détache du cours, suit le mouvement de la souris et se repositionne à l'endroit désigné, sans interférer avec la grille d'emploi du temps sous-jacente ; elle se raccroche au prochain cours sélectionné.
 4bis. **Given** un cours sélectionné sur la grille, **When** la Fiche T s'ouvre, **Then** elle est accrochée à la carte du cours (flèche vers le cours), suit le cours au défilement et après un déplacement, et se masque pendant un glisser-déposer. Matière, enseignants, classes et salles ont toujours leur ligne ; groupes, parties de classe, personnels et matériels n'ont une ligne que s'ils sont renseignés, sinon un lien « Ajouter : … » les fait apparaître. L'en-tête porte la matière, la durée, l'alternance et les actions verrouiller, retirer de la grille et fermer.
 5. **Given** la Fiche T affichée avec une sélection de cours, **When** l'utilisateur navigue vers un autre écran de l'application, clique en dehors d'un cours ou appuie sur Échap, **Then** la sélection est vidée et la Fiche T disparaît.
-6. **Given** la Fiche T affichée, **When** l'utilisateur regarde son pied, **Then** il y trouve, selon ses droits sur les cours : **« Ouvrir la fiche »** (un seul cours) — la fiche complète du cours s'ouvre en fenêtre par-dessus la grille, filtres conservés, et la Fiche T se ferme ; avec <kbd>Ctrl</kbd>+clic ou un clic du milieu, la liste des cours s'ouvre dans un nouvel onglet sur ce cours ; **« Dupliquer »** (droit de création, modèle duplicable) — la copie, sans créneau ni verrou, arrive dans le volet des cours à placer, sélectionnée, pour que l'aide au placement montre aussitôt où la poser ; la **corbeille** (droit de suppression) — même parcours de confirmation que dans les listes (impact annoncé, puis confirmation) ; **« Placer les N »** (plusieurs cours, si le module de calcul est actif) — l'assistant de placement automatique s'ouvre sur la sélection (« Placer une sélection de cours »). L'en-tête, déjà plein, garde verrouiller, retirer de la grille et fermer.
+6. **Given** la Fiche T affichée, **When** l'utilisateur regarde son pied, **Then** il y trouve, selon ses droits sur les cours : **« Ouvrir la fiche »** (un seul cours) — la fiche complète du cours s'ouvre en fenêtre large (75 % de la largeur de l'écran, comme « Détail » dans la liste des cours) par-dessus la grille, filtres conservés, et la Fiche T se ferme ; avec <kbd>Ctrl</kbd>+clic ou un clic du milieu, la liste des cours s'ouvre dans un nouvel onglet sur ce cours ; **« Dupliquer »** (droit de création, modèle duplicable) — la copie, sans créneau ni verrou, arrive dans le volet des cours à placer, sélectionnée, pour que l'aide au placement montre aussitôt où la poser ; la **corbeille** (droit de suppression) — même parcours de confirmation que dans les listes (impact annoncé, puis confirmation) ; **« Placer les N »** (plusieurs cours, si le module de calcul est actif) — l'assistant de placement automatique s'ouvre sur la sélection (« Placer une sélection de cours »). L'en-tête, déjà plein, garde verrouiller, retirer de la grille et fermer.
+7. **Given** un seul cours sélectionné dont une ressource compte beaucoup de valeurs (ex. les dix parties de classe d'une barrette de langues), **When** la Fiche T s'ouvre, **Then** chaque ressource tient sur deux lignes d'étiquettes au plus, suivies de « +N » ; « +N », ou l'entrée dans le champ pour le modifier, montre toutes les valeurs, « Réduire » les replie. Le titre de la Fiche T, comme celui de la carte du cours sur la grille et dans le volet, est la matière du cours, sinon son nom (un cours composé comme « Barrette LV1 6e » n'a pas de matière), « Aucune matière » à défaut.
 
 ---
 
@@ -135,7 +136,7 @@ Charger une configuration JSON décrivant un arbre de notebooks avec au niveau 1
 ### Edge Cases
 
 - **Chevauchement de vœux et de cours verrouillés** : Si un cours est manuellement épinglé (pinned) sur un créneau qu'un professeur a marqué en rouge (Indisponible), le système doit alerter l'utilisateur de ce conflit direct.
-- **Modification de groupes contenant des élèves / ressources planifiées** : Si un groupe, une division ou une ressource (professeur, salle) est supprimée ou modifiée en profondeur alors que des séances y sont déjà placées sur la grille, le système présente une boîte de dialogue de confirmation listant les cours impactés. Après validation de l'utilisateur, les cours affectés sont automatiquement dépositionnés sur la grille (leur statut repasse en `UNPLACED` et leur créneau est libéré) afin de maintenir la cohérence de la base.
+- **Suppression d'une ressource utilisée par des cours placés** : supprimer un professeur, un personnel non enseignant, une salle, une classe ou un groupe alors que des cours qui l'utilisent sont placés sur la grille retire ces cours de la grille (leur créneau est libéré, leurs salles sont retirées, ils redeviennent « non planifiés »). Après la confirmation habituelle de la suppression, une seconde fenêtre, « Cours retirés de la grille », liste les cours touchés (nom et créneau ; ceux que l'utilisateur n'a pas le droit de voir sont seulement comptés) ; « Supprimer et retirer de la grille » confirme, « Annuler » ne change rien. La suppression et le retrait des cours forment une seule opération : si la suppression est refusée (par exemple une classe dont une partie de classe sert encore à un cours), aucun cours n'est retiré. La règle vaut pour toute suppression, y compris d'une sélection de plusieurs lignes (les cours touchés par plusieurs éléments ne sont listés qu'une fois) et par l'API (mécanisme : architecture.md § 15.AJ, « Suppression avec impact »).
 
 ## Requirements *(mandatory)*
 
@@ -186,9 +187,11 @@ exactement celui d'avant le découpage** et « Établissement », devenue vide, 
 
 **Modules actifs par base.** Les modules choisis pour l'instance sont actifs dans toutes ses bases. La
 console d'administration permet, pour une base, d'en **désactiver** : le module disparaît alors de
-cette base seulement (menus, écrans, champs qu'il ajoute, droits, rapports, accès par l'API), mais ses
-données restent et reviennent s'il est réactivé. Un module dont dépend un module actif ne se désactive
-pas ; un module ne se réactive pas avant ceux dont il dépend.
+cette base seulement (menus, écrans, champs qu'il ajoute, droits, rapports, accès par l'API, et
+règles qu'il impose aux enregistrements des autres modules : sans `base_school_french`, un
+établissement se crée sans code UAI, une matière sans code nomenclature), mais ses données restent et
+reviennent s'il est réactivé. Un module dont dépend un module actif ne se désactive pas ; un module ne
+se réactive pas avant ceux dont il dépend.
 
 ### Tableau de bord
 
@@ -219,15 +222,16 @@ partir des données, jamais coché à la main :
   (§ 2) — les points *à vérifier* n'empêchent pas une étape d'être terminée ;
 - *en cours* : dans tous les autres cas.
 
-Une étape dont le module est absent ou désactivé disparaît de la frise. **Un clic sur une étape filtre
+Les étapes suivent l'ordre des phases de la pré-rentrée (MEF, Élèves, puis Services pourvus d'un
+enseignant, Cours ; ordre revu le 2026-12-30). Une étape dont le module est absent ou désactivé disparaît de la frise. **Un clic sur une étape filtre
 les points à traiter sur cette étape** ; un second clic retire le filtre.
 
 | Étape | Module | Détail affiché | Commencée quand |
 |---|---|---|---|
 | Établissement | `base_school` | nombre de classes | au moins une classe existe |
 | MEF | `timetable_preparation` | nombre de MEF | au moins un MEF existe |
-| Services | `timetable_preparation` | services pourvus / total | au moins un service existe |
 | Élèves | `timetable_preparation` | classes avec élèves / total | au moins une classe a des élèves |
+| Services | `timetable_preparation` | services pourvus / services qui ont des heures (un service à 0 h n'est pas compté) | au moins un service existe |
 | Cours | `timetable_preparation` | nombre de cours (hors cours composés parents) | au moins un cours existe |
 | Placement | `timetable_base` | cours placés / total (hors cours composés parents) | au moins un cours est placé |
 | Salles | `timetable_base` | cours placés encore en attente de salle | au moins un cours placé a une exigence de salle |
@@ -246,7 +250,9 @@ quand plus aucun cours n'est non placé ni en violation d'une règle stricte.
 
 Une liste d'anomalies. Chaque ligne donne un libellé, un nombre, sa gravité et son étape, et ouvre, d'un
 clic, **la liste filtrée exactement sur les éléments comptés** : le nombre affiché et le nombre de lignes
-de la liste ouverte sont toujours égaux. Quand un écran permet de corriger directement (assistant de
+de la liste ouverte sont toujours égaux (le serveur compte et filtre, y compris pour le point « Projets
+d'accompagnement dont des cours n'ont aucun accompagnant », qui dépend du jour et se calcule à chaque
+filtre — voir `architecture.md` § 5.I, point 6). Quand un écran permet de corriger directement (assistant de
 ventilation, de génération…), la ligne propose cette action en plus du lien. Une anomalie à zéro n'est
 pas affichée ; sans aucune anomalie, le bloc affiche « Rien à traiter ». Pendant le chargement, une
 anomalie encore en calcul occupe déjà sa place, avec « … » à la place du nombre et sans lien, et les
@@ -303,7 +309,7 @@ libellé, dans la liste des cours en violation d'une règle stricte.
 
 **Écrans ouverts par les points à traiter.** Chaque point ouvre une liste existante filtrée (classes,
 cours, enseignants, TRMD), ou l'un des quatre écrans ajoutés pour l'occasion, tous en lecture seule :
-- **Pré-rentrée › Liste des services** : tous les services, à plat (classe, groupe, matière,
+- **Pré-rentrée › 1. Besoins › Tous les services (alignements)** (ancienne « Liste des services ») : tous les services, à plat (classe, groupe, matière,
   discipline, enseignants, effectif, durée hebdomadaire) ;
 - **Pré-rentrée › Contrôle de la remontée STS-web** : les anomalies de l'audit d'export (gravité,
   contrôle, objet en cause, anomalie), sans avoir à lancer l'assistant d'export ;
@@ -318,19 +324,23 @@ relèvent de la qualité (§ 4).
 
 #### 3. Dotation horaire globale
 
-Graphique en anneau, à partir de la synthèse TRMD (`TrmdLine`, sommée sur toutes les disciplines) et de
-la dotation saisie (`TRMDBudget`). Le centre affiche les **besoins totaux** (heures pondérées + ARE). Les
+Graphique en anneau, à partir de la synthèse de la dotation (`TrmdDotation`, une ligne par
+établissement, sommée sur tous les établissements ; 2026-12-30, lot 6 de `proposition_pre_rentree.md`,
+avant : la synthèse TRMD et la ventilation `TRMDBudget`). Le centre affiche les **besoins totaux** (heures pondérées + ARE). Les
 segments les répartissent :
 
-| Segment | Calcul (somme sur les disciplines) |
+| Segment | Calcul (somme sur les disciplines du TRMD de chaque établissement) |
 |---|---|
-| Heures postes employées | `min(total_needs, total_ressource_duration_minutes)` |
-| Heures supplémentaires nécessaires | `total_hsa_duration_minutes` |
+| Heures postes employées | `min(total_needs, total_ressource_duration_minutes)` (`covered_duration_minutes`) |
+| Heures supplémentaires nécessaires | `total_hsa_duration_minutes` (`need_hsa_minutes`) |
 
 et un troisième segment, à part (anneau extérieur ou segment grisé), pour les **heures postes non
-employées** (`total_gap_duration_minutes` : moyens au-delà des besoins). La légende donne les trois
-valeurs en heures. Sous l'anneau, une ligne compare les **HSA nécessaires** aux **HSA allouées**
-(`Σ allocated_hsa`) et passe en rouge en cas de dépassement. Un clic ouvre l'écran TRMD. Sans dotation
+employées** (`total_gap_duration_minutes` : moyens au-delà des besoins, `unused_hp_duration_minutes`).
+La légende donne les trois valeurs en heures. Sous l'anneau, une ligne compare les **HSA nécessaires**
+aux **HSA de la DHG** saisie (`dotation_hsa_minutes`, « allouées (DHG) ») et passe en rouge en cas de
+dépassement ; le point à traiter « Établissements dont les HSA nécessaires dépassent la DHG »
+(`hsa_over_dhg`) le signale par établissement, à côté de celui des disciplines (ventilation).
+Un clic ouvre l'écran « TRMD et dotation ». Sans dotation
 saisie, la ligne l'indique (« aucune dotation saisie »). Le bloc n'existe qu'avec
 `timetable_preparation`.
 
@@ -409,43 +419,61 @@ menu guidé ».
 fonctionnalités avaient été ajoutées, et mêlait trois natures d'écrans : la saisie (MEF, services),
 le contrôle (tableaux croisés, TRMD) et des assistants qui écrivent en base (génération,
 affectation). Rien ne disait par où commencer ni ce qui restait à faire. La rubrique est désormais un
-**parcours en cinq sous-groupes numérotés**, dans l'ordre du travail, chacun avec son état.
+**parcours en quatre phases numérotées, dans l'ordre du calendrier de la campagne**, chacune avec son
+état ; chaque écran de contrôle est rangé dans la phase qu'il vérifie. *Réorganisé le 2026-12-30 (lot 2
+de `proposition_pre_rentree.md`, décisions 2, 3 et 7) : la version précédente comptait cinq
+sous-groupes suivant les dépendances (1. Structure, 2. Services, 3. Contrôler, 4. Élèves,
+5. Générer).*
 
-| Sous-groupe | Écrans et assistants, dans l'ordre | État (étape du tableau de bord) |
+| Phase | Écrans et assistants, dans l'ordre | État (étape du tableau de bord) |
 |---|---|---|
-| 1. Structure | MEF | MEF |
-| 2. Services | Services par classe · Liste des services · ▶ Affecter les professeurs | Services |
-| 3. Contrôler | TRMD · Heures par discipline / MEF · Heures par professeur / division · Professeurs par discipline / division · Répartitions par discipline / division | — |
-| 4. Élèves | Élèves · Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · Seuils de spécialité · ▶ Générer les groupes de spécialité | Élèves |
-| 5. Générer | ▶ Générer les cours | Cours |
+| 1. Besoins (novembre – mars) | MEF · Services par classe · Tous les services (alignements) · Heures par discipline / MEF · Répartitions par discipline / division · Groupes de spécialité · TRMD et dotation | MEF |
+| 2. Élèves (juin) | Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · ▶ Répartir les élèves dans les groupes | Élèves |
+| 3. Équipes (juillet) | ▶ Affecter les professeurs · Heures par professeur / division · Professeurs par discipline / division | Services (services pourvus d'un enseignant) |
+| 4. Cours (juillet) | ▶ Générer les cours | Cours |
 
-**L'ordre suit les dépendances réelles entre écrans et assistants :**
-- le **MEF** d'abord : c'est le gabarit des services, et le modifier se répercute sur tous les
-  services déjà générés, même retouchés à la main ;
-- **Affecter les professeurs avant Générer les cours** : l'affectation n'écrit que dans les services,
-  et la génération recopie les enseignants des services dans les cours qu'elle crée. Dans l'ordre
-  inverse, les cours générés n'auraient pas les enseignants affectés ensuite. L'assistant d'affectation
-  est rangé avec les services, qu'il complète : l'étape « Services » est terminée quand chaque service
-  a son enseignant, à la main ou par l'assistant ;
+La **liste des élèves** n'est pas dans la pré-rentrée : c'est une ressource, rangée dans
+**Ressources › Élèves**, après « Groupes », avec ses deux voisins (**Liste · Projets
+d'accompagnement · Aménagements**). « Tous les services (alignements) » est l'ancienne « Liste des
+services » : son menu Actions propose « Aligner » et « Désaligner » sur une sélection de services de
+plusieurs classes. Les groupes de spécialité se font en deux temps (lot 4 de la proposition,
+réalisé le 2026-12-30) : l'écran « Groupes de spécialité » en « 1. Besoins », avant le TRMD, puis
+l'assistant « ▶ Répartir les élèves dans les groupes » en « 2. Élèves » (4octies).
+
+**L'ordre suit le calendrier, et respecte les dépendances entre écrans et assistants :**
+- le **MEF** d'abord : c'est le gabarit des services ; le modifier ensuite se recopie champ par champ
+  sur les services, sans écraser les retouches locales (§ 4bis) ;
+- les **besoins** se chiffrent sur des effectifs prévisionnels, avant que les élèves ne soient connus :
+  la répartition des moyens (TRMD) se fait en février – mars ;
 - **Élèves à regrouper / séparer avant Affecter les élèves aux classes**, qui lit ces contraintes et
   donne une classe aux élèves qui n'en ont pas encore (§6ter, « Élève sans classe ») ;
-  **Affecter les élèves aux classes avant Générer les groupes de spécialité**, qui répartit les élèves
-  de chaque classe ;
-- **Générer les groupes de spécialité** crée des services (un par groupe) : il faut revenir ensuite au
-  contrôle (« 3. Contrôler ») avant de générer les cours.
+  **Affecter les élèves aux classes avant Répartir les élèves dans les groupes**, qui met les élèves
+  de chaque classe dans les groupes de spécialité ; ces groupes et leurs services (un par groupe)
+  sont créés plus tôt, en « 1. Besoins › Groupes de spécialité », pour que leurs heures entrent dans
+  le TRMD (4octies) ;
+- **Affecter les professeurs avant Générer les cours** : l'affectation n'écrit que dans les services,
+  et la génération recopie les enseignants des services dans les cours qu'elle crée. L'étape
+  « Services » du tableau de bord, portée par « 3. Équipes », est terminée quand chaque service qui a
+  des heures a son enseignant, à la main ou par l'assistant ;
+- **Générer les cours protège les cours déjà placés** (2026-12-30, P8 de
+  `proposition_pre_rentree.md`) : la génération supprime tous les cours avant de les recréer ; son
+  écran de confirmation compte et nomme (dix noms au plus, les séances d'un même cours regroupées
+  en « × N », puis « … et N autres ») les cours placés qui quitteront la grille, et le serveur refuse de générer tant que la case « Je confirme : les cours
+  placés quitteront la grille » n'est pas cochée. La case n'apparaît que s'il y a des cours placés.
+  Pas de génération partielle (par niveau) : Index la déconseille aussi.
 
-Les services et leur contrôle précèdent les élèves parce que c'est l'ordre de la campagne : la
-répartition des moyens (TRMD) se fait sur des effectifs prévisionnels, avant que les élèves ne soient
-connus.
+**Un enseignement non ouvert cette année dans une classe** se met à **0 h** dans le service de la
+classe (retouche locale) ; sa ligne est grisée dans les listes de services, et il ne compte ni dans les
+besoins, ni dans l'affectation des enseignants, ni dans la génération des cours, ni dans le point à
+traiter « Services sans enseignant ». Il n'y a pas d'état « désactivé » (décision 7 de la proposition).
 
 **Guidage dans le menu :**
 - **Pastille d'état** devant chaque sous-groupe qui porte une étape : *à faire* (cercle vide),
   *en cours* (point orange), *terminée* (coche verte). C'est l'état de l'étape du même nom dans la frise
-  du tableau de bord, calculé de la même façon (§ « Tableau de bord » ci-dessus). « 3. Contrôler » n'en a
-  pas : on y consulte, il n'y a rien à terminer. Une étape illisible pour l'utilisateur (droits) ou
+  du tableau de bord, calculé de la même façon (§ « Tableau de bord » ci-dessus). Une étape illisible pour l'utilisateur (droits) ou
   absente (module désactivé) ne donne pas de pastille.
 - **Compteur** à droite d'un écran : le nombre d'un point à traiter du tableau de bord qui ouvre cet
-  écran (ex. « Services sans enseignant » sur « Liste des services »). Même nombre que sur le tableau de
+  écran (ex. « Services sans enseignant » sur « Tous les services (alignements) »). Même nombre que sur le tableau de
   bord ; masqué à zéro ; rouge pour *bloquant* et *à corriger*, orange pour *à vérifier* ; le libellé du
   point en infobulle. Un clic sur l'entrée ouvre l'écran comme d'habitude.
 - **Icône « lancer »** (▶) devant les assistants : on distingue d'un coup d'œil ce qui consulte de ce
@@ -579,7 +607,25 @@ qu'aucune version n'est publiée).
 l'appareil ; **Langue**, en sous-menu (chaque langue écrite dans sa propre langue, puis dans celle de
 l'interface : « Deutsch — Allemand »), qui s'ouvre à côté du menu sur ordinateur et à sa place sur
 téléphone ; Notifications, Installer l'application, Changer mon mot de passe (mêmes conditions
-qu'avant) ; **Console d'administration** (administrateurs seulement) ; Se déconnecter.
+qu'avant) ; **Console d'administration** (administrateurs seulement) ; Se déconnecter ; **Me
+déconnecter de tous mes appareils** (juste en dessous, absent de l'instance de démonstration).
+
+**Sessions** (décidé le 2026-12-30, audit d'architecture SEC-5) :
+
+- **Se déconnecter** ferme la session de ce navigateur pour de bon : le même cookie, recopié sur un
+  autre poste (poste partagé, logiciel espion), est refusé ensuite. Les autres appareils du compte
+  restent connectés.
+- **Me déconnecter de tous mes appareils** ferme, après confirmation, toutes les sessions du compte,
+  celle-ci comprise : tout le monde se reconnecte. Pour un compte ENT ou OpenID, dans toutes les
+  bases où il a un compte. C'est aussi l'effet d'un changement de mot de passe, à ceci près que le
+  changement de mot de passe garde ouvert le navigateur qui l'a fait. Refusé sur l'instance de
+  démonstration (compte partagé : il déconnecterait tous les visiteurs).
+- **Durée de vie** : une session expire après 12 heures sans activité, et dans tous les cas 12 heures
+  après la connexion, même en restant actif (réglages `auth.session_idle_timeout_minutes` et
+  `auth.session_absolute_timeout_minutes` d'`instance.yaml`).
+- **Console d'instance** : se déconnecter d'une session ouverte avec le mot de passe maître (ou d'une
+  session de super-administrateur) ferme toutes les sessions de console ouvertes avant ; les autres
+  super-administrateurs se reconnectent pour y revenir.
 
 ### Tablette et téléphone
 
@@ -664,7 +710,7 @@ l'ouverture. La page liste les appareils abonnés (chacun peut être retiré) et
 un par un. Un clic sur une notification ouvre Skolastix sur le bon établissement et le bon écran.
 Sur iPhone et iPad, il faut d'abord installer l'application sur l'écran d'accueil (iOS 16.4 ou plus
 récent). Premiers événements, actifs par défaut, adressés à celui qui a lancé le calcul : **calcul
-terminé**, **calcul arrêté**, **calcul en échec**. Rien ne s'affiche quand Skolastix est déjà au
+terminé**, **calcul arrêté** (avec le nom de celui qui l'a arrêté, si ce n'est pas l'auteur), **calcul en échec**. Rien ne s'affiche quand Skolastix est déjà au
 premier plan (l'écran le dit). Pour un calcul dans le navigateur, c'est l'onglet qui l'a lancé qui
 prévient, s'il n'est pas au premier plan. Le bouton « Envoyer un essai » vérifie qu'un appareil
 reçoit bien les notifications.
@@ -997,7 +1043,7 @@ après chaque calcul ; une contrainte du solveur sur la matière à remplacer.
 
 #### Écrans
 
-- **Ressources › Aménagements**, juste après **Projets d'accompagnement** (2026-12-28 ; l'entrée
+- **Ressources › Élèves › Aménagements**, juste après **Projets d'accompagnement** (2026-12-28 ; l'entrée
   était sous Emploi du temps, loin des projets qui la justifient) : toutes les lignes (élève, cours,
   mode, dispositif, dates effectives, état *en cours / à venir / passé*). La fiche range ses champs en
   deux groupes, « Aménagement » (élève, cours, mode, dispositif) et « Période » (dates ; les dates
@@ -1021,7 +1067,7 @@ après chaque calcul ; une contrainte du solveur sur la matière à remplacer.
   sinon.
 - **Fiche du projet d'accompagnement** : champ « Accompagnants » et action « Affecter les
   accompagnants aux cours » (§ suivant).
-- **Ressources › Projets d'accompagnement** (nouvelle entrée) : tous les projets, avec les heures
+- **Ressources › Élèves › Projets d'accompagnement** (nouvelle entrée) : tous les projets, avec les heures
   d'accompagnement quand le module emploi du temps est actif (§ suivant).
 
 **Emploi du temps imprimé de l'élève.** Un nouvel état imprimé **« Emploi du temps (élève) »**,
@@ -1106,7 +1152,7 @@ lise comme celui de tout personnel.
 
 **Suivi des heures d'accompagnement.** Le projet porte un champ facultatif **« Heures
 d'accompagnement notifiées »** (durée hebdomadaire, celle de la notification de la MDPH). Une
-nouvelle entrée **Ressources › Projets d'accompagnement** (module `base_school`, qui porte le modèle)
+nouvelle entrée **Ressources › Élèves › Projets d'accompagnement** (module `base_school`, qui porte le modèle)
 liste tous les projets : élève, dispositif, dates. Le module `timetable_base` y ajoute, par une
 extension du modèle, des durées hebdomadaires calculées à partir de l'emploi du temps effectif de
 l'élève et de ses liens d'accompagnement actifs :
@@ -1127,8 +1173,9 @@ par accompagnant sur chaque lien, la couleur selon l'écart à la notification.
 **Point à traiter.** « Projets d'accompagnement dont des cours n'ont aucun accompagnant »
 (*à vérifier* : la notification ne couvre pas forcément toutes les heures), module `timetable_base`.
 C'est un compteur ordinaire sur les projets d'accompagnement, avec un domaine sur le champ calculé
-`nombre de cours sans accompagnant > 0`, évalué dans le navigateur comme tous les domaines du
-tableau de bord, et marqué *différé* (calcul serveur plus coûteux). Il ouvre l'écran « Projets
+`nombre de cours sans accompagnant > 0`, compté par le serveur comme tous les domaines du tableau de
+bord (le champ, calculé chaque jour à nouveau, déclare une méthode de recherche : `architecture.md`
+§ 5.I, point 6), et marqué *différé* (calcul serveur plus coûteux). Il ouvre l'écran « Projets
 d'accompagnement » filtré sur ces projets : même ressource, même domaine, donc même nombre.
 
 **Cours sans accompagnant.** L'onglet « Emploi du temps aménagé » de la fiche de l'élève liste, dans
@@ -1186,7 +1233,7 @@ Concernant le composant `GenericList`, il doit offrir nativement les fonctionnal
       - `allowMultiSelect` : booléen permettant ou non d'activer la multisélection/les cases à cocher (par défaut `true`).
       - `columns` : configuration fine pour chaque colonne, comprenant :
         - `visibleByDefault` : booléen (par défaut `true`) coché par défaut dans le sélecteur de colonnes.
-        - `overrideLabel` : intitulé optionnel surchargé (s'il est spécifié).
+        - `label` : intitulé optionnel surchargé (s'il est spécifié).
         - `readOnly` : booléen (par défaut `false`) pour rendre un champ ou une colonne non modifiable en ligne.
         - `required` : booléen (par défaut `false`) indiquant si la saisie est obligatoire pour cette colonne lors de l'édition en ligne.
         - `help` : texte d'aide au format Markdown décrivant le rôle ou le fonctionnement de la colonne.
@@ -1199,9 +1246,9 @@ Concernant le composant `GenericForm`, il doit offrir les fonctionnalités suiva
          - `key` : clé de l'attribut (ex: `code`, `last_name`).
          - `readOnly` : booléen (par défaut `false`) indiquant si l'attribut est en lecture seule dans le formulaire.
          - `required` : booléen (par défaut `false`) indiquant si la saisie de l'attribut est obligatoire dans le formulaire.
-         - `overrideLabel` : intitulé textuel optionnel pour surcharger l'étiquette par défaut.
+         - `label` : intitulé textuel optionnel pour surcharger l'étiquette par défaut (`null` : aucun libellé, le champ prend toute la largeur).
          - `help` : texte d'aide au format Markdown pour décrire le rôle ou le fonctionnement du champ.
-       - **Structure `group`** : Définit un conteneur organisant ses enfants sous forme de colonnes (par exemple un layout sur 2 colonnes ou plus, avec un alignement soigné des étiquettes et des champs). Un groupe peut éventuellement porter une étiquette de titre (`string`). Les éléments enfants (`children`) d'un groupe peuvent être des champs ou d'autres sous-structures.
+       - **Structure `group`** : Définit un conteneur organisant ses enfants sous forme de colonnes (par exemple un layout sur 2 colonnes ou plus, avec un alignement soigné des étiquettes et des champs). Un groupe peut éventuellement porter une étiquette de titre (`label`). Les éléments enfants (`children`) d'un groupe peuvent être des champs ou d'autres sous-structures.
        - **Balise `separator`** : Ajoute un séparateur visuel horizontal (`<hr>`) accompagné d'un titre optionnel, idéal pour structurer les différentes sections logiques d'un formulaire dense.
        - **Balise `newline`** : Force un saut de ligne dans le layout en cours, permettant aux éléments suivants de commencer sur une nouvelle ligne de la grille (utile dans les mises en page multi-colonnes).
   3. **Comportement en Multi-sélection (Édition en masse)** : Lorsque plusieurs ressources sont sélectionnées dans la liste associée, le formulaire s'affiche en mode d'édition groupée :
@@ -1233,15 +1280,24 @@ Concernant le composant `GenericForm`, il doit offrir les fonctionnalités suiva
 - **FR-018**: **Barres d'actions compactes** : La barre d'actions d'une liste (sélection, « Regrouper par », « Filtrer », bascule arbre/liste, menu « Actions ») et l'en-tête d'une fiche restent entièrement utilisables quelle que soit la largeur du panneau : dès que leur contenu ne tient plus, chaque bouton n'affiche plus que son icône (et ses compteurs), son libellé restant en infobulle ; le badge de sélection se réduit à « ✓ N ». Le sélecteur de colonnes prend la hauteur de toutes ses lignes ; un ascenseur n'apparaît que si la fenêtre est trop basse pour les afficher. Mécanisme : architecture.md § 15.AG, § 15.K.
 - **FR-019**: **En-tête d'actions de la fiche** : Une fiche (formulaire d'un enregistrement, dans un panneau ou une popin) n'a plus de barre de boutons en bas : son en-tête porte, à gauche, le nom de l'enregistrement affiché (« Ajouter un élément » en création, « Modification groupée » en édition groupée) et, à droite, un menu **Actions** (actions métier de l'enregistrement, puis ses impressions sous l'intitulé « Imprimer », **Dupliquer** (FR-023), et **Supprimer** en dernière entrée, à part et en rouge — une action destructrice ne doit pas se trouver, en icône, à côté d'Enregistrer), puis deux boutons en icône seule aux couleurs habituelles : **Annuler** (croix) et **Enregistrer** (coche). Dans un panneau, Annuler et Enregistrer n'apparaissent que s'il y a une saisie en cours (ou en création) ; dans une popin, ils restent visibles. **Ctrl+S** enregistre la fiche. Annuler revient aux valeurs enregistrées. Les assistants gardent leur pied de page (« Précédent », bouton de l'étape). Mécanisme : architecture.md § 15.AH.
 - **FR-020**: **Saisie non enregistrée** : Quitter une fiche modifiée mais non enregistrée — même si la modification a été faite sur un autre onglet de la fiche que celui affiché — se confirme toujours. Changer de page dans l'application, sélectionner une autre ligne, créer un nouvel élément, revenir en arrière avec le navigateur ou suivre un lien de l'assistant ouvre la boîte **« Modifications non enregistrées »** : **Enregistrer** (la validation habituelle s'applique : si elle échoue — champ obligatoire vide, refus du serveur —, on reste sur la fiche, l'onglet en défaut affiché avec le message d'erreur), **Abandonner les modifications** ou **Rester sur la page** (la sélection de la liste revient à la fiche en cours). Rafraîchir la page, fermer l'onglet ou saisir une autre adresse déclenche l'avertissement du navigateur, dont le texte et les deux choix (partir, rester) sont imposés par le navigateur : aucun enregistrement n'y est possible. Il n'y a pas d'enregistrement automatique : une saisie n'est jamais enregistrée sans un geste de l'utilisateur. Mécanisme : architecture.md § 15.AI.
-- **FR-021**: **Supprimer une sélection** : Dès qu'au moins une ligne est sélectionnée dans la liste principale d'un écran, le menu « Actions » de sa barre propose en dernière entrée **Supprimer les N lignes sélectionnées** (en rouge, à part des autres entrées) ; en édition groupée, le menu « Actions » de la fiche propose en dernière entrée **Supprimer les N éléments**. Une confirmation précède toujours la suppression (« Voulez-vous vraiment supprimer ces N éléments ? ») ; si un module annonce un impact (ex. : séances dépositionnées), il est cumulé sur tous les éléments, une séance touchée par plusieurs d'entre eux n'étant comptée qu'une fois. La suppression est **tout ou rien** : si un seul des éléments ne peut pas être supprimé (droits, élément disparu, contrainte d'intégrité), aucun ne l'est et le motif est affiché. Absent quand la suppression est interdite (droits en lecture seule, `listConfig.disableDelete`, `formConfig.deletable: false`). Mécanisme : architecture.md § 15.AJ.
+- **FR-021**: **Supprimer une sélection** : Dès qu'au moins une ligne est sélectionnée dans la liste principale d'un écran, le menu « Actions » de sa barre propose en dernière entrée **Supprimer les N lignes sélectionnées** (en rouge, à part des autres entrées) ; en édition groupée, le menu « Actions » de la fiche propose en dernière entrée **Supprimer les N éléments**. Une confirmation précède toujours la suppression (« Voulez-vous vraiment supprimer ces N éléments ? ») ; si la suppression a un impact ailleurs (ex. : cours retirés de la grille), le serveur le fait confirmer ensuite, cumulé sur tous les éléments, un cours touché par plusieurs d'entre eux n'étant listé qu'une fois. La suppression est **tout ou rien** : si un seul des éléments ne peut pas être supprimé (droits, élément disparu, contrainte d'intégrité), aucun ne l'est et le motif est affiché. Absent quand la suppression est interdite (droits en lecture seule, `listConfig.disableDelete`, `formConfig.deletable: false`). Mécanisme : architecture.md § 15.AJ.
 - **FR-022**: **Menu « Actions » de la liste** : Les actions de la barre d'une liste sont regroupées dans un seul menu **Actions** (engrenage, à droite), sur le modèle de celui de la fiche (FR-019) ; à gauche ne restent que les outils d'affichage (sélection, « Regrouper par », « Filtrer », vue arbre/liste). Dans l'ordre : les **actions groupées** du métier sur les lignes sélectionnées (seulement s'il y a une sélection, et si l'action s'applique à cette sélection) ; les impressions sous l'intitulé **Imprimer** ; les exports et l'import sous l'intitulé **Importer / Exporter** (« Exporter » ou « Importer » selon les droits) ; **Dupliquer les N lignes sélectionnées** (FR-023) ; enfin **Supprimer les N lignes sélectionnées** (FR-021), à part et en rouge. Impression et export portent sur la sélection, sinon sur toute la liste affichée ; l'intitulé de section indique le nombre de lignes sélectionnées (« Imprimer (2) »). Le menu est absent s'il n'a aucune entrée. Mécanisme : architecture.md § 15.AK.
 - **FR-023**: **Dupliquer des enregistrements** (comme le « Dupliquer » d'Odoo) : le menu « Actions » d'une fiche propose **Dupliquer** (en édition groupée : **Dupliquer les N éléments**), et celui de la barre d'une liste **Dupliquer la ligne sélectionnée** / **Dupliquer les N lignes sélectionnées** dès qu'une ligne est sélectionnée. Chaque élément est recopié en un nouvel enregistrement, aussitôt créé ; les copies sont ensuite sélectionnées (une seule copie s'ouvre dans la fiche, plusieurs passent en édition groupée). Si la fiche porte une saisie non enregistrée, la boîte « Modifications non enregistrées » (FR-020) est proposée d'abord : on duplique toujours ce qui est enregistré. La duplication est **tout ou rien** : si une seule copie est refusée (droits, règle métier, unicité), aucune n'est créée et le motif est affiché.
   - **Ce qui est recopié** : par défaut, toutes les valeurs saisies et les liens vers d'autres enregistrements (many2one, many2many) ; **jamais** l'identifiant, l'identifiant externe, les champs d'audit (créé par, modifié par, dates), les champs calculés, les champs liés (`related_field`) ni les champs privés. Les **lignes possédées** (one2many : lignes de discipline d'un enseignant, besoins en salle d'un cours…) ne sont recopiées que si le modèle le déclare : elles sont alors recréées pour la copie, récursivement.
   - **Champs uniques** : un code ou un nom qui doit rester unique reçoit le suffixe « (copie) », puis « (copie 2) », « (copie 3) »… (raccourci si la longueur du champ l'exige ; sur un champ court, « -2 », « -3 »…). Un code national obligatoire (code MEF10, code de nomenclature d'une matière) reçoit aussi ce suffixe : il est à corriger sur la copie. Un identifiant personnel (INE, ELENOET, SIECLE, identifiant EPP) ou un compte utilisateur n'est jamais recopié, pas plus que la date de naissance et la photo d'un enseignant, ni la photo d'un élève ou d'un personnel (la copie est une autre personne), ni la conformité STS-web d'une valeur de référence (une copie n'est jamais une valeur de la nomenclature officielle).
   - **Emploi du temps** : un cours dupliqué n'est **jamais placé** (ni créneau, ni épinglage) : une copie ne peut pas créer de chevauchement.
-  - **Modèles non duplicables** : comptes, groupes et droits d'accès, paramètres système, établissement, réglages par jour de la grille, créneaux, calendrier des semaines, préférences et contraintes de ressource, services générés (services MEF, services, répartitions), et les lignes dont une règle d'unicité porte sur le couple lui-même (ex. : pondération enseignant/cours, rattachement d'un élève à une partie de classe ou à un responsable, vœu de spécialité, seuil de spécialité). L'action n'y est pas proposée, et le serveur la refuse ; ces lignes restent recopiées avec leur parent quand celui-ci le déclare (ex. : les rattachements d'un élève dupliqué).
+  - **Modèles non duplicables** : comptes, groupes et droits d'accès, paramètres système, établissement, réglages par jour de la grille, créneaux, calendrier des semaines, préférences et contraintes de ressource, services générés (services MEF, services, répartitions), et les lignes dont une règle d'unicité porte sur le couple lui-même (ex. : lien MEF/classe, pondération enseignant/cours, rattachement d'un élève à une partie de classe ou à un responsable, vœu de spécialité, seuil de spécialité). L'action n'y est pas proposée, et le serveur la refuse ; ces lignes restent recopiées avec leur parent quand celui-ci le déclare (ex. : les rattachements d'un élève dupliqué).
   - **Absent** aussi quand l'utilisateur n'a pas le droit de **création** sur la ressource, ou quand l'écran l'exclut (`listConfig.disableDuplicate`, `formConfig.duplicable: false`). Mécanisme : architecture.md § 15.AM.
+- **FR-023 bis**: **Doublons refusés avec un message clair** (depuis le 30 décembre 2026, audit d'architecture GEN-6 point 2) : enregistrer un doublon — par la fiche, la liste, un import, un assistant ou l'assistant IA — est refusé avec le message de la règle violée, dans la langue de l'utilisateur (« Ce MEF est déjà rattaché à cette classe. », « Une période de ce calendrier porte déjà ce code. »…), et non plus le message générique « Cette opération viole une contrainte d'unicité ou de référence en base. ». Une règle sans message propre (un code de classe, de salle, de matière déjà pris…) nomme le champ en cause : « La valeur du champ « Code de la classe » est déjà utilisée par un autre enregistrement. ». Deux personnes qui enregistrent le même doublon au même moment ne passent plus toutes les deux : la base de données refuse la seconde. Une règle ne s'applique qu'aux lignes dont tous les champs concernés sont remplis (un enseignant sans date de naissance ou sans prénom, une ville sans code postal ne sont pas contrôlés). Mécanisme : architecture.md § 5.K.
+- **FR-023 ter**: **Saisie refusée par le serveur, champ par champ** (depuis le 30 décembre 2026, audit d'architecture SEP-6 point 4, décision n° 14) : quand le serveur refuse l'enregistrement d'une fiche (dans un panneau ou une fenêtre) parce qu'une valeur est mal formée (nombre attendu, valeur hors bornes, texte trop long…), chaque champ en cause est **entouré de rouge avec son message en dessous**, exactement comme un champ obligatoire laissé vide ; l'onglet (ou le groupe repliable) qui contient le premier champ en erreur s'ouvre et le curseur y est placé. L'erreur d'un champ disparaît dès qu'on le modifie, celle des autres reste. La notification se contente alors de « Enregistrement refusé : un champ est à corriger. » (ou « N champs ») ; un champ cité que la fiche n'affiche pas garde son message dans la notification. Les refus qui ne portent pas sur un champ précis — chevauchement (fenêtre « Ce créneau est occupé »), doublon (FR-023 bis), règle métier — restent une notification, comme avant. **Dans une liste modifiable en ligne** (depuis le 31 décembre 2026) : la cellule en cause garde la valeur refusée, est entourée de rouge, son message s'affiche en infobulle au survol et quand le curseur y est, et le curseur y revient ; corriger la valeur la renvoie aussitôt, Échap rétablit la valeur d'avant et efface l'erreur. Tant que l'erreur reste, la ligne n'est pas enregistrée ; si l'on quitte la liste sans corriger, la modification est abandonnée et une notification le dit. Un champ cité qui n'est pas une colonne affichée et modifiable garde son message dans la notification. **Bornes des nombres** (depuis le 31 décembre 2026) : la valeur minimale et la valeur maximale d'un champ (ex. capacité d'un service de demi-pension : au moins 1) sont vérifiées par le serveur à chaque enregistrement — fiche, liste modifiable, liste intégrée, import (un message par ligne du fichier), assistants —, et plus seulement par le champ du navigateur ; le refus s'affiche comme ci-dessus (« Le champ « Capacité (élèves) » doit valoir au moins 1. »). Une valeur déjà enregistrée hors bornes reste affichée et n'empêche pas de modifier les autres champs de la ligne : seule une nouvelle valeur du champ est vérifiée. Mécanisme : architecture.md § 15.AX, « Refus du serveur », et § 5.L.
 - **FR-024**: **Texte mis en forme** (commentaires et notes de suivi) : un champ déclaré « texte mis en forme » se saisit dans la fiche avec une **barre fixe** au-dessus de la zone, et un petit jeu de formats : gras, italique, souligné, liste à puces, liste numérotée, lien (adresses `https`, `http`, `mailto` seulement, ouvertes dans un nouvel onglet), « effacer la mise en forme » ; raccourcis Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+K, et « - » ou « 1. » puis espace pour commencer une liste. Rien d'autre n'est gardé, à la saisie comme au collage (ni police, ni taille, ni couleur, ni image, ni tableau). La forme ne se voit que dans la fiche : une cellule de liste, l'export et l'assistant IA prennent le **texte brut** (« - » ou « 1. » devant un élément de liste, l'adresse d'un lien entre parenthèses) ; un tel champ ne se modifie pas dans la liste. Le serveur nettoie la valeur à **chaque** enregistrement, quelle qu'en soit l'origine ; un texte sans balise (import, ancienne valeur) devient des paragraphes. L'export « compatible import » garde la valeur stockée. Champs concernés (première vague) : commentaire d'un aménagement, mémo d'un cours, notes d'un projet d'accompagnement. Décisions : specs/archive/proposition_texte_mis_en_forme.md ; mécanisme : architecture.md, « Texte mis en forme ».
+- **FR-025**: **Listes servies par le serveur** (depuis le 30 décembre 2026, audit d'architecture SEP-5) : la liste d'une ressource ne charge que la page affichée ; le filtre, le tri, la pagination, les regroupements et leurs sous-totaux sont calculés par le serveur, quelle que soit la taille de la table. Ce que l'utilisateur voit changer :
+  - **Sélectionner tout le filtre** : la case de l'en-tête coche la page ; le lien **« Sélectionner les N lignes correspondantes »** (ou Ctrl+A) sélectionne toutes les lignes du filtre, y compris celles des autres pages. Suppression, duplication, modification groupée, impression, export et actions groupées portent alors sur ces N lignes. Au-delà de 200 lignes, la fiche groupée n'affiche pas de valeur commune (champs vides) et écrit la valeur saisie sur toute la sélection.
+  - **Regroupement** : l'effectif d'un groupe compte ses lignes (comme Odoo) ; les lignes d'un groupe déplié arrivent par paquets de la taille de page choisie en bas de la liste (1 000 pour « Tout »), puis « Voir plus » ; les groupes dépliés d'office arrivent avec leurs premières lignes, sauf au-delà de 50 groupes affichés ensemble (réglable par écran), où aucun n'est déplié d'office ; une date se regroupe par jour, semaine, mois ou année (plus de trimestre dans ces listes) ; seule une colonne dont la somme est calculable par la base a un sous-total.
+  - **Colonnes** : une colonne que le serveur ne sait pas trier (champ calculé, colonne sans champ) n'est plus présentée comme triable ; le tri d'une liste de choix suit l'ordre de ses valeurs, celui d'un lien le nom de l'enregistrement lié, les vides en dernier.
+  - **Filtre devenu invalide** : un filtre enregistré qui porte sur un champ que le serveur ne filtre plus affiche « Ce filtre ne peut pas être appliqué : … » à la place des lignes, avec **Retirer les filtres** (les filtres enregistrés ne sont pas supprimés). « Correspond à » (sous-filtre sur les enregistrements liés) est calculé par le serveur.
+  - **Ligne modifiée** : comme dans Odoo, une ligne modifiée qui ne vérifie plus le filtre, ou que le tri place ailleurs, quitte la page au rechargement qui suit l'enregistrement ; une ligne ajoutée par la saisie directe reste en tête de la page jusqu'à son enregistrement.
+  - Les listes intégrées à une fiche en cours de saisie, les lignes d'un assistant et les listes calculées sans table (TRMD, qualité de l'emploi du temps, contrôle STS…) restent filtrées et triées dans le navigateur. Le tableau de bord, le menu guidé de la pré-rentrée et les tableaux croisés demandent leurs nombres et leurs totaux au serveur ; leurs chiffres sont inchangés. Mécanisme : architecture.md § 15.AT.
 
 ### Business Rules & Solver Logic
 
@@ -1280,6 +1336,10 @@ deux niveaux (hard, soft).
 > - **Lien d'Incompatibilité (`ClassPartLink`)** : Deux parties de classe distinctes ne peuvent avoir cours en même temps si elles partagent un lien d'incompatibilité (indiquant des élèves en commun) ou si elles appartiennent à la même division sans être issues de partitions orthogonales.
 > - **Partie de classe partagée** : Deux cours qui contiennent une même `ClassPart` — un cours de classe entière contient toutes les parties de sa classe — ne peuvent pas se chevaucher (règle « Conflit de partie de classe », 2026-12-28). Sans elle, un cours de classe entière et un cours de groupe d'une classe n'ayant qu'une partition (ses seules langues, par exemple), ou deux cours d'un même groupe, n'étaient vus en conflit par aucune règle. Une paire qui partage déjà une classe directe relève du conflit de classe et n'est pas comptée deux fois.
 > - **Transitivité sur les Groupes** : Un `Group` n'étant qu'un conteneur abstrait agrégeant plusieurs `ClassParts`, le solveur interdit automatiquement le placement simultané de deux groupes si au moins une `ClassPart` du premier groupe est en conflit avec une `ClassPart` du second. Il n'y a donc aucun "lien de groupe" en base de données : tout se déduit par transitivité.
+>
+> **Contrôle immédiat au placement à la main (2026-12-30).** Placer ou déplacer un cours applique la même règle que le moteur, sur les **parties de classe** : un cours de classe entière occupe toutes les parties de sa classe, un cours de groupe les parties de ses groupes, un cours de parties ses parties. Le placement est refusé — fenêtre de conflit habituelle, cours gênants listés avec la partie en cause — si un cours qui chevauche (mêmes exceptions d'orthogonalité) a **une partie en commun** (« partie de classe commune ») ou **une partie liée** à l'une des siennes par un `ClassPartLink` (« parties de classe liées »). Une paire qui partage déjà une classe directe relève du conflit de classe et n'est pas signalée deux fois. Avant cette date, le contrôle à la main ne connaissait côté élèves que la classe directe : un cours de classe entière et un cours de groupe de cette classe, deux cours d'un même groupe ou deux cours de parties liées pouvaient être placés au même moment (constat C13 de `proposition_pre_rentree.md`) ; seule la carte de chaleur de la grille et le rapport de qualité le montraient.
+>
+> **Saisie manuelle d'une salle (contrôle immédiat).** La règle est vérifiée à chaque saisie, quel que soit le chemin : placer ou déplacer un cours, modifier ses salles depuis sa fiche, mais aussi **ajouter une salle précise seule à un cours déjà placé** (liste des salles d'un cours, import). Dans ce dernier cas, la salle est refusée si elle est déjà occupée par un autre cours qui chevauche (mêmes exceptions d'orthogonalité), avec le même message (« La salle est déjà occupée sur ce créneau »). Ce dernier chemin n'était pas contrôlé avant le 2026-12-30 (audit d'architecture, SEP-1). Une exigence de **groupe** de salles n'est pas contrôlée à la saisie (sa faisabilité relève du calcul), et les salles attribuées **par un calcul** ne sont pas revalidées à l'enregistrement (décision du 2026-12-29) : un éventuel conflit y apparaît dans le score.
 
 **BR-002: Politique d'Arbitrage des Vœux (Préférences Temporelles des Ressources)**
 > **Nature : Hybride (🔴 Hard & 🟢 Soft)**
@@ -1494,7 +1554,7 @@ deux niveaux (hard, soft).
 >
 > **Mise en œuvre en cinq lots.** Chaque lot livre son code, ses tests, ses traductions et sa documentation, et laisse la base cohérente et l'application utilisable. Ordre : 1 → 2 → 3 → 4 ; le lot 5 ne dépend que du lot 1. Tant que le lot 3 n'est pas livré, les données de site n'ont aucun effet sur le calcul.
 >
-> **Lot 1 — Données et saisie** (module timetable_base). *Fait le 2026-12-24 (timetable_base 1.9.0, migration `v1_9_0/pre_sites.py`, tests `backend/tests/test_sites.py`). À la fin : tout se saisit, le calcul n'en tient pas encore compte.* Ce qui existe déjà et reste tel quel : les tables `sites` (code, nom) et `site_travel_times` (couple de sites, durée de 0 à 180 minutes, une ligne par couple avec `from_site_id < to_site_id`), le site d'une salle (`Classroom.site_id`, déjà dans la fiche Salle), la table unique `ResourceConstraint` dont les colonnes servent aux enseignants comme aux classes, et le mécanisme des paramètres système. À faire :
+> **Lot 1 — Données et saisie** (module timetable_base). *Fait le 2026-12-24 (timetable_base 1.9.0, migration `v1_9_0/pre_sites.py`, tests `backend/app/modules/timetable_base/tests/test_sites.py`). À la fin : tout se saisit, le calcul n'en tient pas encore compte.* Ce qui existe déjà et reste tel quel : les tables `sites` (code, nom) et `site_travel_times` (couple de sites, durée de 0 à 180 minutes, une ligne par couple avec `from_site_id < to_site_id`), le site d'une salle (`Classroom.site_id`, déjà dans la fiche Salle), la table unique `ResourceConstraint` dont les colonnes servent aux enseignants comme aux classes, et le mécanisme des paramètres système. À faire :
 > - `Site.color` (couleur facultative, même sélecteur que la couleur des alternances) ;
 > - `SiteTravelTime` : les colonnes `teacher_change_moment` et `division_change_moment` (« À tout moment », par défaut, ou « Aux pauses ») ; les libellés « Site A » / « Site B » au lieu de « départ » / « arrivée » ; les deux sites rangés dans l'ordre avant l'enregistrement (aujourd'hui, une saisie dans l'autre ordre se heurte à une erreur brute de la base) ;
 > - `ResourceConstraint` : `max_site_changes_per_day` et `max_site_changes_per_week` (entiers facultatifs, vide = pas de limite) ; suppression de `max_travel_trips_per_day` et du type de ressource `Site` (jamais saisis) ;
@@ -1589,17 +1649,26 @@ Le même périmètre existe par établissement (`school_id`, US2, multi-établis
 
 **Où tourne le calcul : dans le navigateur par défaut.** Par défaut (`timetable_solver.execution_mode: client`), les résolutions 2 à 4b et la heatmap s'exécutent **dans le navigateur** de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly : le serveur fournit le problème, puis enregistre le résultat. Conséquences pour l'utilisateur :
 - la progression s'affiche et le calcul peut être arrêté comme en mode serveur ; la meilleure solution trouvée est enregistrée ;
-- **fermer l'onglet interrompt le calcul** ;
+- **fermer l'onglet interrompt le calcul, mais il peut reprendre** (décision du 29 décembre 2026, audit d'architecture SEP-1) :
+  - pendant le calcul, fermer l'onglet, le rafraîchir ou changer d'adresse demande d'abord une confirmation. Le texte de cette boîte est celui du navigateur (« Quitter le site ? Les modifications pourraient ne pas être enregistrées ») : aucun navigateur ne permet d'y écrire « calcul en cours ». Elle n'est pas garantie partout (fermeture du navigateur entier, arrêt du système, téléphone). Changer d'écran dans Skolastix, lui, n'arrête pas le calcul et ne demande rien ;
+  - le calcul est sauvegardé dans le navigateur au fil de l'eau (quand il progresse, au plus toutes les 30 s) : une reprise perd au plus 30 secondes de calcul ;
+  - à la réouverture de Skolastix dans **le même navigateur**, même après l'avoir redémarré, un bandeau propose : « Votre calcul a été interrompu à 6 min 40 s (onglet fermé). Personne n'a modifié la grille depuis. [Reprendre le calcul] [Abandonner] ». **Reprendre** rouvre la fenêtre du calcul, qui repart de la sauvegarde avec le temps qui lui restait, puis enchaîne la suite (passe souple d'un placement, phase « salles » d'« Optimiser ») ; **Abandonner** rend la grille modifiable. Tant que la question est posée, la grille reste verrouillée pour les autres ;
+  - la reprise est impossible si quelqu'un a modifié la grille ou lancé un calcul entre-temps (« Claire Martin a modifié la grille à 14 h 07 : le calcul ne peut pas reprendre », avec un bouton **Relancer** qui refait le même calcul depuis le début sur les données du jour), ou si une nouvelle version de Skolastix est arrivée (« rechargez la page, puis relancez le calcul ») ;
+  - si le calcul tourne encore dans un autre onglet du même navigateur, rien n'est proposé : cet onglet affiche le bandeau « Votre calcul tourne dans un autre onglet » ;
+  - sans sauvegarde (autre ordinateur, autre navigateur, données du site effacées), le calcul est perdu : la grille se libère au plus tard 3 minutes après la fermeture, dès que quelqu'un en a besoin ;
 - **la mise en veille aussi** : pendant un calcul dans le navigateur, Skolastix empêche l'écran de
   s'éteindre (et donc l'ordinateur ou la tablette de se mettre en veille faute d'activité), et un
   bandeau rappelle de garder l'onglet ouvert et l'appareil allumé. Cette protection cesse tant que
   l'onglet n'est pas au premier plan, et n'empêche pas une mise en veille demandée (capot fermé,
   bouton de veille) ;
-- dans ce mode, les colonnes « Sémaphore/file » et « Mode exclusif » du tableau ci-dessus ne s'appliquent pas : le serveur ignore le calcul en cours, et n'empêche donc pas d'autres modifications pendant ce temps.
+- **la base est verrouillée pendant le calcul, comme en mode serveur** (décision du 29 décembre 2026, audit d'architecture SEP-1) : la colonne « Mode exclusif » du tableau ci-dessus s'applique aussi. Le navigateur prend le verrou avant de lire les données ; personne ne peut les modifier avant l'enregistrement du résultat (refus « Une résolution automatique est en cours »). Un deuxième calcul est refusé tant que le premier tourne (« Un calcul lancé par … est déjà en cours sur cette base ») ;
+- **un onglet resté sur une ancienne version** de Skolastix (mise à jour du serveur pendant la nuit, application installée) est refusé avant de calculer : un bandeau « Une nouvelle version de Skolastix est disponible » propose de recharger la page, et le calcul ne se lance qu'après. Le même bandeau apparaît dès que le serveur sert une autre version de l'interface ;
+- **un onglet qui ne donne plus de nouvelles** (réseau coupé, onglet fermé, ordinateur en veille) garde le verrou tant que personne n'a besoin de la base. Au-delà de 3 minutes sans nouvelles, la première personne qui modifie quelque chose est prévenue (« Le calcul de A. Dupont ne donne plus de nouvelles depuis 4 min. Continuer annulera ce calcul ») et peut continuer : le calcul est alors abandonné, son auteur voit « Calcul interrompu » et rien de son résultat n'est enregistré. Un autre calcul lancé pendant ce temps reprend aussi la main. Fermer l'onglet prévient le serveur, quand le navigateur y parvient : la première personne qui a besoin de la base reprend alors la main sans attendre les 3 minutes (son auteur, lui, ne pourra plus reprendre le calcul). Si le réseau revient et que personne n'a rien modifié, le calcul continue normalement ; un résultat qui ne peut pas partir est renvoyé dès le retour du réseau ;
+- le contenu du résultat envoyé par le navigateur n'est pas revérifié par le serveur (choix assumé).
 
 Le mode serveur (`timetable_solver.execution_mode: server`) reste disponible, avec le tableau ci-dessus tel quel.
 
-**Suivre un calcul, puis son bilan (décidé le 29 décembre 2026).** Pendant un calcul (lignes 2 à 4b), une fenêtre s'affiche au centre de l'écran, sur un voile gris foncé qui bloque l'application. Elle parle en cours et en trous, jamais en score technique : le score « dur / moyen / souple » n'a pas de sens pour un utilisateur métier et n'y figure plus. Repères pris chez les concurrents : Skolengo (cours traités, sans solution, trous moyens par élève et par enseignant), EDT (cours placés, non placés, en échec ; critères suivis entre valeur de départ et valeur courante), Charlemagne (cours placés sur le total, durée). Maquettes : `specs/overlay_calcul/`. La fenêtre montre :
+**Suivre un calcul, puis son bilan (décidé le 29 décembre 2026).** Pendant un calcul (lignes 2 à 4b), une fenêtre s'affiche au centre de l'écran, sur un voile gris foncé qui bloque l'application — **chez l'auteur du calcul seulement** (voir « Les autres pendant un calcul » ci-dessous). Elle parle en cours et en trous, jamais en score technique : le score « dur / moyen / souple » n'a pas de sens pour un utilisateur métier et n'y figure plus. Repères pris chez les concurrents : Skolengo (cours traités, sans solution, trous moyens par élève et par enseignant), EDT (cours placés, non placés, en échec ; critères suivis entre valeur de départ et valeur courante), Charlemagne (cours placés sur le total, durée). Maquettes : `specs/archive/overlay_calcul/`. La fenêtre montre :
 - **le calcul et son étape** : « Placement automatique en cours… », « Attribution des salles en cours… », « Optimisation en cours… » avec ses deux étapes nommées (1. Emplois du temps, 2. Salles) quand elle en a deux ;
 - **le périmètre** : le nombre de cours à placer et, s'il y en a, de cours figés qui restent à leur place (épinglés, ou hors de la sélection placée) ;
 - **l'avancement** : une barre en trois parts — cours **placés**, **en conflit** (placés, mais en infraction à une règle stricte), **non placés**. Pour l'attribution des salles : cours avec salle, en conflit, sans salle. Ces nombres portent sur les cours que le calcul peut bouger, pas sur les cours figés ;
@@ -1608,11 +1677,13 @@ Le mode serveur (`timetable_solver.execution_mode: server`) reste disponible, av
 - en file d'attente (calcul sur le serveur), seulement la position dans la file, comme avant ;
 - un bouton **« Arrêter et garder le résultat »** : la meilleure solution trouvée est enregistrée, comme avant — le libellé le dit désormais.
 
-**Bilan.** À la fin du calcul, la même fenêtre devient un bilan : « Placement terminé » (ou « Calcul arrêté » après un arrêt), sa durée, « le résultat est enregistré », la barre finale, les trous, un lien **« Voir les N cours non placés »** (liste des cours filtrée sur les cours non placés, s'il en reste) et un bouton « Fermer ». Le résultat est enregistré directement, sans étape de validation, comme chez les concurrents. Le bilan ne s'affiche que dans l'onglet qui suivait le calcul. Un placement de sélection garde en plus son message de fin (cours de la sélection non placés, cours déplacés en gel souple).
+**Bilan.** À la fin du calcul, la même fenêtre devient un bilan : « Placement terminé » (ou « Calcul arrêté » après un arrêt, « Calcul interrompu » quand un calcul fait dans le navigateur a perdu la main — rien n'est alors enregistré, et le bilan dit qui a repris la grille), sa durée, « le résultat est enregistré », la barre finale, les trous, un lien **« Voir les N cours non placés »** (liste des cours filtrée sur les cours non placés, s'il en reste) et un bouton « Fermer ». Le résultat est enregistré directement, sans étape de validation, comme chez les concurrents. Le bilan ne s'affiche que dans l'onglet qui suivait le calcul. Un placement de sélection garde en plus son message de fin (cours de la sélection non placés, cours déplacés en gel souple).
 
 Avec le moteur Timefold (optionnel), les chiffres de cours et de trous ne sont pas calculés : la fenêtre n'affiche que le temps et le bouton d'arrêt.
 
-**Arrêt d'une résolution** : le bouton « Arrêter » interrompt la résolution et enregistre la meilleure solution trouvée. Un arrêt ou un redémarrage du **serveur** pendant une résolution serveur fait de même, dans la limite d'un délai configurable (`timetable_solver.shutdown_timeout_seconds`, 60 s par défaut).
+**Les autres pendant un calcul (décidé le 29 décembre 2026, dans les deux modes).** La fenêtre, sa progression et le bouton « Arrêter » ne s'affichent que chez l'auteur du calcul : dans tous ses onglets pour un calcul sur le serveur, dans le seul onglet qui calcule pour un calcul dans le navigateur. Partout ailleurs — autres utilisateurs, autres onglets de l'auteur d'un calcul dans le navigateur —, un **bandeau** en haut de l'écran, sans voile : « Calcul en cours, lancé par A. Dupont à 14 h 02 : la grille est en lecture seule jusqu'à la fin. » On peut consulter, imprimer, exporter ; une modification est refusée. Le bandeau disparaît à la fin du calcul (vérifié toutes les 45 s), et les données affichées sont rechargées. Quand un calcul dans le navigateur ne donne plus de nouvelles, le bandeau le dit (« Le calcul de A. Dupont ne donne plus de nouvelles depuis 4 min »).
+
+**Arrêt d'une résolution** : le bouton « Arrêter » interrompt la résolution et enregistre la meilleure solution trouvée. Il est **réservé à l'auteur du calcul**. Recours : un membre du groupe « Admin » de la base peut arrêter le calcul sur le serveur lancé par un autre (bouton « Arrêter le calcul de A. Dupont » du bandeau, après confirmation) ; la meilleure solution est enregistrée, et l'auteur est prévenu par la notification de fin de calcul, qui nomme celui qui l'a arrêté. Un calcul fait dans le navigateur ne s'arrête que depuis l'onglet qui calcule (ou en fermant cet onglet). Un arrêt ou un redémarrage du **serveur** pendant une résolution serveur fait de même, dans la limite d'un délai configurable (`timetable_solver.shutdown_timeout_seconds`, 60 s par défaut).
 
 **Pourquoi un moteur de contraintes plutôt qu'un algorithme classique pour l'attribution des salles (`CLASSROOM_ASSIGNMENT`)**
 
@@ -1639,9 +1710,9 @@ Contrairement à l'attribution des salles, ce sous-problème n'a pas de sous-pro
 
 Ce module ne vérifie pas la faisabilité agrégée multi-professeurs d'une même classe (ex. trois matières confiées chacune à un professeur disponible un seul jour, pour une classe fermée ce jour-là) — cette vérification reste le rôle de `COURSE_PLACEMENT`, en aval, qui dispose déjà de toutes les contraintes réelles.
 
-**Génération des groupes de spécialité (réforme du lycée) — pourquoi aucun alignement précalculé n'est nécessaire**
+**Groupes de spécialité (réforme du lycée) — pourquoi aucun alignement précalculé n'est nécessaire**
 
-À partir des vœux de spécialité saisis par élève (**StudentSpecialtyChoice**, 6quater), un wizard dédié (`wizard_specialty_group_generation.py`) répartit les élèves en groupes par matière (bin-packing glouton respectant **SpecialtyGroupConfig**, 4octies), génère les **Group**/**Partition**/**ClassPart** cross-division correspondants, puis un **MefService**/**Service** par groupe (jamais recréé si déjà présent pour ce couple MEF/matière, voir 4bis). Contrairement à ce que suggère l'usage du mot « barrette » chez les éditeurs concurrents, aucun **Alignment** (§4septies) n'est construit par ce wizard : la non-collision entre les spécialités d'un même élève est entièrement garantie par le mécanisme générique déjà en place (`ClassPartLink` auto-généré entre partitions d'une même division, contrainte solveur `group_link_conflict`) — un alignement précalculé resterait un raffinement optionnel (compacité des grilles élèves), pas une condition de correction. Voir `architecture.md` §21 pour le détail complet (comparatif des trois éditeurs étudiés, modèle de données, algorithme).
+Les groupes de spécialité se font en deux temps (4octies) : « Créer les groupes » crée en février – mars, avant les classes, les **Group** vides et un **Service** par groupe ; puis, une fois les élèves affectés à leurs classes, l'assistant « Pré-rentrée › 2. Élèves › ▶ Répartir les élèves dans les groupes » (`wizards/specialty_group_generation.py`, 2026-12-30) répartit, niveau par niveau, les élèves de chaque spécialité (vœux **StudentSpecialtyChoice**, 6quater) dans ces groupes, sans dépasser leur effectif prévu, en gardant autant que possible ensemble les élèves d'une même classe, et compose chaque groupe de ses **ClassPart** (une par classe, dans la **Partition** de la spécialité de chaque classe). Il ne crée ni groupe ni service. Élèves sans classe, spécialités sans groupe et élèves sans place (effectifs prévus atteints) sont signalés à l'aperçu ; une option, cochée par défaut, supprime les parties de classe restées vides ; relancer remplace la répartition précédente de la spécialité (les inscriptions ouvertes de ses parties sont supprimées, pas closes : en pré-rentrée, la répartition n'a pas d'historique). Jusqu'au 2026-12-30, cet assistant (« Générer les groupes de spécialité ») créait tout d'un coup ; il écrivait d'ailleurs les élèves par un lien en lecture seule (`ClassPart.students`), si bien qu'aucun n'entrait réellement dans les parties — les inscriptions passent par `StudentClassPartLink`. Contrairement à ce que suggère l'usage du mot « barrette » chez les éditeurs concurrents, aucun **Alignment** (§4septies) n'est construit par ces assistants : la non-collision entre les spécialités d'un même élève est entièrement garantie par le mécanisme générique déjà en place (`ClassPartLink` auto-généré entre partitions d'une même division, contrainte solveur `group_link_conflict`) — un alignement précalculé resterait un raffinement optionnel (compacité des grilles élèves), pas une condition de correction. Voir `architecture.md` §21 pour le détail complet (comparatif des trois éditeurs étudiés, modèle de données, algorithme).
 
 ### Modes de déploiement
 
@@ -1719,6 +1790,15 @@ Mise en ligne : `user_doc/superadmin_doc.md` §12. Mécanismes : architecture.md
   La cinémaique de définition des cours simples enfants est souple et permet :
   *   **Cinématique top-down** : Définir les ressources au niveau du cours → le marquer comme composé → créer ses cours simples enfants dans un second temps.
   *   **Cinématique bottom-up** : Créer des cours simples indépendants non placés → les regrouper en cours composé. **Contrainte** : un cours simple déjà placé sur un créneau ne peut pas être intégré dans un cours composé ; il doit d'abord être dépositionné.
+  *   **Regrouper et dissocier depuis la liste des cours** (actions groupées du menu « Actions », 2026-12-30) :
+      *   **Regrouper en un cours composé** (`Course.group_courses_bulk`) : au moins 2 cours sélectionnés, tous de premier niveau (ni enfant, ni déjà composé), non placés, munis d'une matière et du même établissement — sinon refus sans rien créer. Un nouveau cours parent les reçoit comme enfants : durée = la plus longue des enfants, ressources = l'union des leurs (besoins de salle : quantité maximale par salle), matière = celle des enfants s'ils la partagent, sinon aucune (pôle de plusieurs matières).
+      *   **Dissocier les cours composés** (`Course.ungroup_courses_bulk`) : chaque cours composé sélectionné rend ses enfants indépendants (ils redeviennent des cours simples avec leurs ressources) puis est supprimé. Les cours simples de la sélection sont ignorés. Un cours composé **placé** se dissocie aussi (D5, 2026-12-31) : chaque séance garde son créneau et sa semaine (retirée de la grille, le cours supprimé, puis replacée avec le contrôle de conflit habituel ; un conflit refuse tout).
+  *   **Assistant « Décomposer le cours »** (menu « Actions » de la fiche ; décisions de `proposition_decomposition_cours.md`, 2026-12-31) — sur un cours placé ou non (D5) : sur un cours placé, chaque séance prend à l'enregistrement le créneau du cours, avancé de son décalage (« Commence après »), à sa propre semaine ; une séance qui sortirait du cours, ou un conflit (le cours s'élargit sur une semaine occupée), est refusé et rien n'est enregistré ; l'aperçu montre le créneau de chaque séance (« Créneau », « mar. 10 h – 11 h ») :
+      *   **Étape 1, « Séances et organisation »** : une ligne par séance (professeurs, matière, public — groupes, parties de classe ou classes, un seul type par ligne —, salles), puis l'« Organisation dans le temps ». Les lignes proposées à l'ouverture : la dernière répartition validée dans l'assistant ; sinon, si le cours a déjà des enfants (regroupés par « Regrouper », jeu de démonstration), **une ligne par enfant** — le groupe d'un enfant l'emporte sur ses parties de classe, qui en découlent — et l'organisation « Côte à côte » si tous couvrent le cours entier à sa semaine ; sinon une ligne par professeur, ciblant les classes du cours, ou, pour un cours **sans classe** (barrette de groupes), le groupe (à défaut la partie de classe) du cours dont la matière est celle du professeur. Les listes Professeurs, Groupes, Parties de classe et Classes ne proposent **que les ressources du cours** (D1) ; les salles restent libres (la plupart des cours n'en déclarent aucune).
+      *   **Mode simplifié** (D2, par défaut) : sous les lignes, « Comment ces séances se placent-elles ? », trois cases — « Côte à côte » (en même temps, mode 1 d'EDT), « Les unes en dessous des autres » (avec « Côte à côte » : l'échange à mi-cours, mode 3 ; seule, la succession, qui attend le calcul par séance, D3), « Une semaine sur deux » (modes 2 et 4) — pré-cochées d'après la dernière organisation. Une **mini-grille** montre le résultat, recalculé au serveur à chaque changement (sans rien enregistrer), une colonne par professeur, et un **bilan** de ce qui sera créé à la validation. Les publics manquants sont proposés « à créer » (D10) : une partie de classe par matière (« Partie de classe à créer : 1G1 / PC »), deux moitiés de classe (dédoublement alphabétique) si deux séances d'une seule classe ont la même matière, un groupe par séance sur plusieurs classes ; une partition qui existe déjà est réutilisée. Rien n'est créé avant « Valider ». Le **mode complet** (les 9 modes) est un groupe replié, ouvert d'office pour une organisation 5 à 9 ou au-delà de 4 séances.
+      *   **Organisation dans le temps** (mode complet) : boutons radio en cartes, chacune avec un pictogramme et une phrase, calculées d'après les lignes saisies (une ligne compte si elle a un professeur et un public) : « Côte à côte » (mode 1 d'EDT), « Côte à côte, par quinzaine » (2), « Échange à mi-cours » (3, si la durée se coupe en deux créneaux entiers), « Échange à mi-cours, une semaine sur deux » (4), « Échange de classes chaque quinzaine » (5), « Trois groupes pour deux classes » (6), « Un groupe par période » (7), « Échange de groupes à chaque période » (8), « Un professeur par période » (9). Tant qu'aucune ligne n'a de professeur et de public, le champ dit quoi faire au lieu d'une liste vide.
+      *   **Étape 2, « Aperçu des séances »** : la mini-grille des séances générées, **au glisser-déposer** : glisser une séance la décale (au pas de la grille, sans sortir du cours), tirer son bord bas change sa durée, la poser sur la moitié gauche ou droite de sa colonne la met en semaine A ou B (au milieu : hebdomadaire), la poser sur une autre séance les échange ; au clavier, flèches haut et bas (Maj : durée), A, B ou H (semaine). Un clic sur une séance ouvre sa **Fiche T**, modifiable, et, dessous, la **barre des périodes** de la séance (un segment par période du type de période du cours, largeur selon ses dates, un clic l'allume ou l'éteint ; aucune allumée : toute l'année — D4, dans l'assistant seulement) ; à côté, la Fiche T **du cours**, en lecture seule, où les ressources portées par aucune séance sont surlignées et se glissent sur une séance. Tout reste un brouillon jusqu'à « Valider » ; le tableau des séances reste disponible, replié.
+      *   **Cours à décomposer mis en évidence** (D6) : statut « Décomposition » en pastille dans la liste des cours (« Partiel » orange, « Décomposé » vert, « Non décomposé » rouge), ligne en rouge tant qu'il n'est pas entièrement décomposé ; dans la fiche, un bandeau qui en dit les conséquences et le bouton « Décomposer le cours » sorti du menu « Actions » ; sur la grille, une pastille « à décomposer » sur la carte (infobulle : les ressources portées par aucune séance) et un bouton « Décomposer… » dans la Fiche T ; au tableau de bord, l'anomalie « Cours composés non entièrement ventilés » ouvre directement l'assistant quand elle ne vise qu'un cours. Les cours simples « Non décomposé » (D7) sont signalés de même : pastille rouge, ligne rouge, filtre « Décomposition incomplète », bandeau propre (« Décomposez-le, ou cochez « Co-enseignement » si les professeurs enseignent ensemble »), bouton « Décomposer le cours », pastille rouge sur la carte et « Décomposer… » dans la Fiche T, point à traiter « Cours à plusieurs professeurs à décomposer » (avertissement) au tableau de bord.
   *   **Ajout post-placement** : Il est possible d'ajouter des ressources à un cours composé déjà positionné. La ventilation de ces ressources dans les cours simples enfants pourra être complété ultérieurement.
 - **Ressources de base rattachables à une séance (Relations N-à-N / Many-to-Many)** :
   *   **Subjects (Matières)** : La ou les matières enseignées lors de la séance (ex : Mathématiques, Physique-Chimie).
@@ -1754,7 +1834,7 @@ Voici la définition formelle de chaque objet et de sa structure de données :
 > Un code **auto-généré** est donc construit pour être unique **par construction**, en reprenant
 > ce sur quoi porte la recherche de l'objet. La partition de la classe `6A` couvrant les matières
 > MATHS et SVT se code `6A-SCI-MATHS+SVT` : code de division (déjà unique), libellé, puis ce qui
-> distingue la partition de ses sœurs de la même division (voir `_partition_code`).
+> distingue la partition de ses sœurs de la même division (voir `partition_code`).
 
 ### 0. School (Établissement)
 Représente une entité administrative scolaire autonome (un collège, un lycée général, un lycée professionnel) coexistant au sein de la même base de données (concept de **Cité Scolaire**). Cela permet aux établissements de partager les ressources communes (professeurs partagés, salles communes, même campus) tout en conservant une gestion budgétaire, des imports/exports STSWEB et des structures de classes strictement séparés.
@@ -1887,7 +1967,8 @@ Le conteneur logique de cours — l'entité effectivement placée par le solveur
     *   **Résolution automatique par le solveur** : tout cours — simple OU composé — dont le `week_type` (agrégat, pour un composé) vaut `A`, `B` ou `Q` se voit offrir un vrai choix `{A, B}` par le moteur de résolution ; seul `W` reste hors de portée du solveur (jamais de choix). Voir `architecture.md` § 12.D pour le mécanisme (`ValueRangeProvider` à portée entité) et la cascade de write-back qui reporte la lettre choisie par le solveur à tous les enfants d'un cours composé (sûr grâce à l'uniformité garantie par `_sync_parent_week_type` ci-dessus). Un cours déjà résolu (`A`/`B`) peut donc être rebasculé par le solveur si c'est meilleur — ce n'est plus réservé aux cours nés `Q`.
 *   `period_type_id` : Clé étrangère optionnelle vers le **PeriodType** (Entier, relation N-à-1) définissant le type de période du cours
 *   `periods` : Relation N-à-N vers les **Périodes** scolaires sur lesquelles s'applique ce cours (les périodes associées doivent toutes être du type défini par `period_type_id`)
-*   `name` : Libellé du cours (Chaîne optionnelle, ex: "Pôle Sciences" pour un cours composé sans matière propre). Saisi librement, mais recalculé et enregistré dès que la matière, les classes, les groupes, les parties de classe, les enseignants ou le caractère composé du cours changent : « Matière - Classes, Groupes - Professeurs » (« Composé : Matière » pour un cours composé, « Cours » sans matière). **Nom affiché** du cours (listes, sélecteurs, colonnes « Cours ») : ce libellé, ou à défaut le même nom construit à la volée — un cours sans libellé (cours enfant créé sans toucher à ses ressources, données insérées directement en base) ne s'affiche donc jamais par son seul numéro.
+*   `name` : Libellé du cours (Chaîne optionnelle, 100 caractères, ex: "Pôle Sciences" pour un cours composé sans matière propre), champ « Nom / Libellé » de la fiche. **Calculé** tant qu'il n'a pas été saisi : recalculé et enregistré dès que la matière, les classes, les groupes, les parties de classe, les enseignants ou le caractère composé du cours changent — « Matière - Classes, Groupes - Professeurs » (« Composé : Matière » pour un cours composé, « Cours » sans matière). Un cours composé **sans matière** est nommé d'après les matières de ses enfants puis ses classes et groupes (« Composé : Français / Histoire-géographie - 2D1 », coupé à 100 caractères), recalculé quand un enfant le rejoint ou change de matière. **Saisi** : un nom différent du nom enregistré et du nom calculé n'est plus recalculé (`has_custom_name`) ; renvoyé tel quel (la fiche envoie tous ses champs), il reste calculé ; effacé, il redevient calculé. Fourni à la création, il est saisi, sauf s'il égale le nom calculé (import d'un export) ou si l'appelant transmet `has_custom_name` (copie).
+*   `has_custom_name` : Nom saisi (Booléen, `False` par défaut, caché, jamais écrit par l'API) — voir `name`. **Nom affiché** du cours (listes, sélecteurs, colonnes « Cours ») : ce libellé, ou à défaut le même nom construit à la volée — un cours sans libellé (cours enfant créé sans toucher à ses ressources, données insérées directement en base) ne s'affiche donc jamais par son seul numéro.
 *   `memo` : Texte mis en forme (FR-024, facultatif) pour les notes du planificateur
 *   `duration_minutes` : Durée du cours définie en amont du placement (Entier, exprimée en minutes, ex: `55` pour un cours standard d'une heure)
 *   `weighting_coefficient_id` : Clé étrangère vers **RefWeightingCoefficient** (Entier, défaut `1` = `1.00`), et non un flottant libre — voir plus bas « Nomenclatures fermées ». Recopiée telle quelle depuis `Service.weighting_coefficient_id` au moment de la génération (voir `wizard_course_generation.py`), reste au défaut pour un cours créé manuellement sans **Service** d'origine — aucune conversion, la FK voyage à l'identique. `Course` n'a et ne doit pas avoir de lien de retour vivant vers **Service** (cohérent avec le reste de la génération, qui copie plutôt que référence).
@@ -1907,9 +1988,9 @@ Le conteneur logique de cours — l'entité effectivement placée par le solveur
     *   `PLACED` : Le cours est planifié (`timeslot_id` renseigné).
 
 *   `decomposition_status` : État structurel de ventilation des ressources d'un cours composé (`is_composed = True`) matérialisé ou calculé en base (Chaîne, par défaut `UNVENTILATED`) — mesure uniquement la répartition des ressources du parent vers ses enfants, indépendamment de leur état de placement sur la grille (voir `status` ci-dessus, un diagnostic distinct) :
-    *   `UNVENTILATED` : Le cours composé ne possède aucun cours enfant.
-    *   `PARTIALLY_VENTILATED` : Le cours composé possède des cours enfants, mais certaines ressources du cours composé n'ont pas encore été ventilées vers au moins un enfant.
-    *   `FULLY_VENTILATED` : Toutes les ressources du cours composé ont été ventilées dans des cours enfants — que ces enfants soient ou non déjà placés sur la grille (`status`).
+    *   `UNVENTILATED` (« Non décomposé ») : un cours **simple** de premier niveau à plusieurs professeurs, non déclaré en co-enseignement (`is_co_teaching`) — le « cours complexe non précisé » d'EDT, à décomposer (D7, 2026-12-31 ; migration `timetable_base` 1.15.0) ; pour un cours composé, n'existe qu'un instant, pendant la suppression du dernier enfant. Tout autre cours sans enfant n'a pas de statut (`NULL`).
+    *   `PARTIALLY_VENTILATED` (« Partiel ») : Le cours composé possède des cours enfants, mais certaines ressources du cours composé n'ont pas encore été ventilées vers au moins un enfant.
+    *   `FULLY_VENTILATED` (« Décomposé ») : Toutes les ressources du cours composé ont été ventilées dans des cours enfants — que ces enfants soient ou non déjà placés sur la grille (`status`).
 
 *   `underventilated_resource_ids` : Détail par type de ressource des IDs insuffisamment ventilés (JSON, nullable), recalculé au même moment que `decomposition_status` (même méthode `recompute_status`) — un dict `{champ_ressource: [ids présents sur ce cours composé mais absents de TOUS ses enfants]}` (ex: `{"teacher_ids": [12]}`), ne listant que les types réellement en défaut. Exception : pour `classroom_requirement_ids` (voir ci-dessous), la valeur est `{classroom_id: quantité restant à ventiler}` (ex: `{"classroom_requirement_ids": {4: 2}}`) plutôt qu'une simple liste — la seule des relations de ressources à porter une quantité. `None` si le cours n'est pas composé, n'a aucun enfant, ou est `FULLY_VENTILATED`. Consommé par la Fiche T (User Story 3) pour surligner les ressources concernées.
 *   `has_conflict` : Indique si le cours présente un conflit de ressources (double réservation d'enseignant, salle, classe) ou le non-respect d'une indisponibilité stricte (`RED`). Cette information dynamique est séparée du statut matérialisé et calculée uniquement à la demande.
@@ -1974,26 +2055,46 @@ Le système compare en temps réel :
 *   `allocated_posts` : Nombre de postes d'enseignants titulaires (Equivalent Temps Plein / ETP) alloués à la discipline (Réel, ex: `10.0`)
 
 ### 2quinquies. TrmdLine (Synthèse TRMD calculée)
-Modèle virtuel (`TransientModel`, non stocké — voir `architecture.md` §5.A), une ligne calculée par **Discipline**, comparant en temps réel le besoin théorique en heures d'enseignement (issu de `MEFService`/`Service`/`ServiceRepartition`) aux moyens humains réellement affectés (`Teacher`, définitifs et provisoires). Distinct de **TRMDBudget** (2ter, ci-dessus) : `TRMDBudget` porte une dotation budgétaire saisie manuellement par le chef d'établissement (HP/HSA/postes alloués), `TrmdLine` calcule le besoin et la ressource RÉELS à partir des données de structure — les deux sont complémentaires pour piloter le TRMD, ni l'un ni l'autre ne remplace l'autre.
+Modèle virtuel (`TransientModel`, non stocké — voir `architecture.md` §5.A), une ligne calculée par **établissement et par Discipline** (2026-12-30, lot 6 de `proposition_pre_rentree.md`, C11), comparant en temps réel le besoin théorique en heures d'enseignement (issu de `MEFService`/`Service`/`ServiceRepartition`) aux moyens humains réellement affectés (`Teacher`, définitifs et provisoires). Distinct de **TRMDBudget** (2ter, ci-dessus) : `TRMDBudget` porte une dotation budgétaire saisie manuellement par le chef d'établissement (HP/HSA/postes alloués), `TrmdLine` calcule le besoin et la ressource RÉELS à partir des données de structure — les deux sont complémentaires pour piloter le TRMD, ni l'un ni l'autre ne remplace l'autre.
 
-*   `id` : Identifiant de ligne (Entier, pas une clé stockée — juste un compteur de restitution)
+*   `id` : Identifiant de ligne (Entier, pas une clé stockée), stable : établissement × 100 000 + discipline
+*   `school_id` : L'**établissement** de cette ligne (Entier) — le besoin vient des services de ses MEF (`Mef.school_id`), les moyens des enseignants qui y sont rattachés (« Établissement principal », `Teacher.school_id`)
 *   `discipline_id` : La **Discipline** de cette ligne (Entier)
 *   `need_ids` : Les **ServiceRepartition** dont le `Service.mef_service.discipline_id` correspond à cette discipline — dédupliquées si mutualisées entre plusieurs divisions (voir « Mutualisation de l'effectif réduit » ci-dessus : ne garder que la ligne dont la division est l'id minimal du pool `{division propre} ∪ shared_divisions`, calculé sur l'ensemble des `MEFService` de la discipline, pas MEFService par MEFService — un partage n'est pas restreint à un même MEFService).
 *   `def_teacher_ids` / `temp_teacher_ids` : Les **Teacher** rattachés à cette discipline via `TeacherDiscipline`, répartis selon `is_temporary_support` (définitifs / provisoires)
 *   `need_raw_duration_minutes` : Heures enseignées — somme des `raw_need_weekly_duration_minutes` des lignes de `need_ids`
 *   `need_weighted_duration_minutes` : Heures pondérées — somme des `weighted_need_weekly_duration_minutes` des lignes de `need_ids`
-*   `are_duration_minutes` : ARE — somme de `teacher.are_duration_minutes` (contexte `filter_discipline_id`) pour tous les `Teacher` de la discipline (définitifs + provisoires)
+*   `are_duration_minutes` : ARE — somme de `teacher.are_duration_minutes` (part de la discipline, `durations_for_discipline`) pour tous les `Teacher` de la discipline (définitifs + provisoires)
 *   `total_needs` : Besoins totaux = `need_weighted_duration_minutes + are_duration_minutes`
 *   `def_teacher_count` / `temp_teacher_count` : Nombre de postes définitifs / provisoires
-*   `def_teached_duration_minutes` / `temp_teached_duration_minutes` : Heures enseignées définitives / provisoires = somme de `teacher.discipline_duration_minutes - teacher.ara_duration_minutes` (contexte `filter_discipline_id`)
-*   `def_given_duration_minutes` / `temp_given_duration_minutes` : Heures données à un autre établissement, définitives / provisoires = somme de `teacher.other_school_duration_minutes` (contexte `filter_discipline_id`) — comptées de la même façon pour les deux statuts (rien n'empêche en pratique de saisir un `TeacherOtherSchool` pour un professeur à statut temporaire)
+*   `def_teached_duration_minutes` / `temp_teached_duration_minutes` : Heures enseignées définitives / provisoires = somme de `teacher.discipline_duration_minutes - teacher.ara_duration_minutes` (part de la discipline, `durations_for_discipline`)
+*   `def_given_duration_minutes` / `temp_given_duration_minutes` : Heures données à un autre établissement, définitives / provisoires = somme de `teacher.other_school_duration_minutes` (part de la discipline, `durations_for_discipline`) — comptées de la même façon pour les deux statuts (rien n'empêche en pratique de saisir un `TeacherOtherSchool` pour un professeur à statut temporaire)
 *   `def_gap_duration_minutes` : Écart ressources déf. − besoins déf. = `def_teached_duration_minutes - def_given_duration_minutes - total_needs`
 *   `total_ressource_duration_minutes` : Moyens totaux = `(def_teached - def_given) + (temp_teached - temp_given)`
 *   `total_gap_duration_minutes` : Ressource > besoin = `max(0, total_ressource_duration_minutes - total_needs)`
 *   `total_hsa_duration_minutes` : HSA, ressource < besoin = `max(0, total_needs - total_ressource_duration_minutes)`
-*   `imp_duration_minutes` : IMP (Indemnité pour Mission Particulière) — somme de `teacher.particular_mission_duration_minutes` (contexte `filter_discipline_id`) ; pas de modèle dédié, `RefParticularMission`/`TeacherParticularMission` (3ter) porte déjà ce concept.
+*   `imp_duration_minutes` : IMP (Indemnité pour Mission Particulière) — somme de `teacher.particular_mission_duration_minutes` (part de la discipline, `durations_for_discipline`) ; pas de modèle dédié, `RefParticularMission`/`TeacherParticularMission` (3ter) porte déjà ce concept.
 
-**Pas de filtre par école pour cette itération** : `TrmdLine.read()` traite l'intégralité de la base. Aucune interface frontend ne consomme encore cette ressource (menu/écran de restitution à construire séparément).
+**Par établissement (2026-12-30)** : `TrmdLine.read()` rend une ligne par établissement et par discipline, pour les seules disciplines qui ont, dans cet établissement, un besoin, un enseignant ou une ventilation (`TrmdBudget`) — sans quoi chaque établissement listerait toutes les disciplines de la base, la plupart vides. Filtres reconnus : `school_id` (le TRMD de l'établissement choisi dans l'écran « TRMD et dotation ») et `id`. `allocated_hsa_duration_minutes` lit la ventilation du **même** établissement.
+
+### 2sexies. Dotation horaire globale (DHG) et TrmdDotation (synthèse de la dotation)
+
+*Ajouté le 2026-12-30 (lot 6 de `proposition_pre_rentree.md`, décisions 9 à 11).* La DHG est notifiée à chaque établissement : trois valeurs saisies, annuelles, rangées sur l'établissement (`School`, extension `SchoolPreparation` de `timetable_preparation`, en minutes comme les autres durées) :
+*   `dhg_total_minutes` : dotation horaire globale (heures postes et HSA) ;
+*   `dhg_hsa_minutes` : dont HSA (refusé au-delà de la dotation globale) ;
+*   `dhg_imp_minutes` : IMP, comptées en heures comme la colonne IMP du TRMD (décision 10).
+
+**TrmdDotation** (`trmd_dotations`) : modèle virtuel, une ligne par établissement (`id` = celui de l'établissement), la grille « Gestion de la dotation » d'EDT — trois lignes, quatre colonnes, 12 valeurs dont 3 saisies :
+
+| | Global | Heures postes | HSA | IMP |
+|---|---|---|---|---|
+| **Dotation** (`dotation_*`) | saisi (`dhg_total_minutes`) | Global − HSA | saisi (`dhg_hsa_minutes`) | saisi (`dhg_imp_minutes`) |
+| **Besoins** (`need_*`) | Σ `total_needs` du TRMD de l'établissement (B) | B − H | Σ `total_hsa_duration_minutes` (H) | Σ `imp_duration_minutes` |
+| **Écart** (`gap_*`) | Dotation − Besoins | idem | idem | idem |
+
+Lire calcule ; enregistrer la fiche écrit les trois valeurs saisies sur l'établissement (`School.update`, avec ses droits et contrôles), sur le patron de la page Réglages. Le calcul n'a lieu que là où on le demande (écran « TRMD et dotation », tableau de bord), jamais à chaque lecture d'un établissement. Champs de support du tableau de bord, jamais à l'écran : `covered_duration_minutes` (Σ besoins couverts par les postes), `unused_hp_duration_minutes` (Σ heures postes non employées), `hsa_over_dhg` (HSA nécessaires au-delà de la DHG). La ventilation par discipline (`TrmdBudget`) ne change pas (décision 6) ; sa comparaison à la DHG (« Ventilé », « Reste à ventiler ») viendra plus tard.
+
+**Écran « Pré-rentrée › 1. Besoins › TRMD et dotation »** (2026-12-30, montage S2 en panneaux imbriqués, décisions 11 à 13) : en haut à gauche, la liste des établissements (`trmd_dotations`) ; en haut à droite, la fiche de dotation de l'établissement choisi, une grille sans titres de groupe (pour tenir dans un bandeau de 25 % de la hauteur, 2026-12-31) : trois lignes, Dotation, Besoins, Écart (l'étiquette de la première valeur nomme la ligne), de quatre valeurs (Global, Heures postes, HSA, IMP), **en heures décimales** comme dans EDT — seules les trois valeurs de la DHG se saisissent ; en bas, le TRMD de cet établissement (`trmd_syntheses`, liste de détail filtrée sur `school_id`), **en consultation**, aux colonnes étroites et sous-titres courts sous les sur-en-têtes (Enseignées, Pondérées, Total, Postes…) ; ses loupes n'affichent que le nombre (« 49 🔍 », `countLabel`), comme la flèche d'EDT. Avec un seul établissement, sa ligne est sélectionnée d'office (sélection d'office de l'unique ligne, `architecture.md` § 15.E). Enregistrer la fiche recharge la liste, la fiche et le TRMD.
 
 ### 2quater. Family (Famille / Catégorie)
 Regroupement transversal et hiérarchique de ressources permettant de mutualiser des contraintes ou de filtrer l'affichage (ex: familles de matières "Sciences", familles de cours "Spécialités Terminale", familles de professeurs "Sciences Humaines").
@@ -2019,6 +2120,8 @@ Un professeur est défini globalement au niveau de la cité scolaire (permettant
 
 > **Coordonnées** : `phone` (Chaîne optionnelle), `phone_diffusion_authorized` (Booléen, défaut `False`), `email` (Chaîne optionnelle), `email_diffusion_authorized` (Booléen, défaut `False`), `address_line1` à `address_line4` (Chaîne optionnelle), `address_zipcode` (Chaîne optionnelle — sert uniquement à filtrer dynamiquement les options de `address_city_id`, voir `architecture.md` §15.R), `address_city_id` (Clé étrangère optionnelle vers **RefCity**), `address_country_id` (Clé étrangère optionnelle vers **RefCountry**, pré-rempli automatiquement à la sélection de `address_city_id` via `@onchange`, librement modifiable ensuite).
 
+> **Doublon** : deux enseignants de même nom, prénom et date de naissance sont refusés (« Un enseignant avec le même nom, prénom et date de naissance existe déjà. », règle `uq_teachers_identity` tenue par la base, architecture.md § 5.K). Sans date de naissance — ou, depuis le 2026-12-30, sans prénom —, rien n'est contrôlé.
+
 > **Données administratives** : `epp_id` (Chaîne optionnelle, **unique** dans la base), `is_epp` (Booléen, défaut `True`), `is_board_member` (Membre du conseil d'administration, Booléen, défaut `False`).
 >
 > `epp_id` est l'**identifiant STS de l'individu** — `INDIVIDU/@ID` du flux `sts_emp`, dit
@@ -2043,9 +2146,9 @@ Un professeur est défini globalement au niveau de la cité scolaire (permettant
 
 > **Discipline obligatoire** : un enseignant doit toujours être rattaché à au moins une **TeacherDiscipline** (évite une ligne "Sans discipline" dans le TRMD). Garantie en deux temps, aucune des deux seule n'étant suffisante : côté backend, la suppression de la DERNIÈRE `TeacherDiscipline` restante d'un professeur est bloquée (mais la suppression du `Teacher` lui-même, qui supprime forcément toutes ses lignes en cascade, reste possible) ; côté IHM, `discipline_line_ids` bloque la soumission du formulaire tant que la collection est vide, y compris si le champ est placé sur un onglet non actif. **Limite assumée** : un `Teacher` fraîchement créé reste transitoirement sans discipline le temps que le planificateur ajoute sa première ligne dans le même formulaire, avant le premier enregistrement — impossible à empêcher autrement, le panneau détail créant les lignes après coup.
 
-> **Champs calculés pour le TRMD** (non stockés, voir 2quinquies ci-dessous et `architecture.md` §15.V) : `discipline_duration_minutes` (somme des `discipline_line_ids.duration_minutes`, filtrée ligne à ligne par un contexte ambiant `filter_discipline_id` si posé), `are_duration_minutes`, `ara_duration_minutes`, `particular_mission_duration_minutes`, `pacte_mission_duration_minutes`, `other_school_duration_minutes` (mêmes lignes annexes que ci-dessus, mais attribuées en bloc à la **discipline majeure** du professeur — celle de sa `discipline_line` au `duration_minutes` le plus élevé — plutôt que filtrées ligne à ligne, puisqu'elles ne portent elles-mêmes aucune discipline propre). Sans contexte actif (utilisation normale hors TRMD), ces 6 champs renvoient la somme totale du professeur, sans filtre.
+> **Champs calculés pour le TRMD** (**stockés**, recalculés à chaque écriture d'une ligne de volume horaire, voir 2quinquies ci-dessous et `architecture.md` § 5.I et §15.V) : `discipline_duration_minutes` (somme des `discipline_line_ids.duration_minutes`), `are_duration_minutes`, `ara_duration_minutes`, `particular_mission_duration_minutes`, `pacte_mission_duration_minutes`, `other_school_duration_minutes` (mêmes lignes annexes que ci-dessus, mais attribuées en bloc à la **discipline majeure** du professeur — celle de sa `discipline_line` au `duration_minutes` le plus élevé — plutôt que filtrées ligne à ligne, puisqu'elles ne portent elles-mêmes aucune discipline propre). Ces 6 champs valent la somme totale du professeur, toutes disciplines ; la part d'**une** discipline (filtrée ligne à ligne pour `discipline_duration_minutes`, tout ou rien selon la discipline majeure pour les cinq autres) se lit par `Teacher.durations_for_discipline(discipline_id)`, pour le TRMD et l'affectation automatique.
 
-> **Champs calculés HSA/sous-service réels** (non stockés, portée globale — jamais filtrée par discipline, contrairement aux champs TRMD ci-dessus — voir `architecture.md` §20) : `taught_raw_duration_minutes` (somme des **durées hebdomadaires moyennes** des `Course` sans enfant rattachés au professeur, placés ou non — `duration_minutes` × `week_fraction()`, voir Course en 1. : un cours une semaine sur deux compte pour moitié, comme dans le besoin ; arrondie une seule fois, sur la somme), `taught_weighted_duration_minutes` (même somme, chaque terme multiplié par la pondération du cours), `hsa_duration_minutes` = `taught_weighted_duration_minutes` + `are_duration_minutes` + `ara_duration_minutes` + `other_school_duration_minutes` − `discipline_duration_minutes`. Positif : surservice, HSA à payer. Négatif : sous-service. ARE et ARA sont toutes deux **ajoutées** (jamais décrémentées) : ce sont deux crédits qui comptent comme du service déjà rendu sans passer par un vrai `Course`.
+> **Champs calculés HSA/sous-service réels** (**stockés**, recalculés quand un cours du professeur change — durée, alternance, périodes et leurs dates, pondération, cours enfants — ou qu'il change d'enseignants ; portée globale, toutes disciplines — voir `architecture.md` §20 et § 5.I) : `taught_raw_duration_minutes` (somme des **durées hebdomadaires moyennes** des `Course` sans enfant rattachés au professeur, placés ou non — `duration_minutes` × `week_fraction()`, voir Course en 1. : un cours une semaine sur deux compte pour moitié, comme dans le besoin ; arrondie une seule fois, sur la somme), `taught_weighted_duration_minutes` (même somme, chaque terme multiplié par la pondération du cours), `hsa_duration_minutes` = `taught_weighted_duration_minutes` + `are_duration_minutes` + `ara_duration_minutes` + `other_school_duration_minutes` − `discipline_duration_minutes`. Positif : surservice, HSA à payer. Négatif : sous-service. ARE et ARA sont toutes deux **ajoutées** (jamais décrémentées) : ce sont deux crédits qui comptent comme du service déjà rendu sans passer par un vrai `Course`.
 
 > **Contrainte d'intégrité** : le triplet (`last_name`, `first_name`, `birth_date`) doit être unique dans la base — vérifié uniquement quand `birth_date` est renseignée (contrainte applicative, pas une `UniqueConstraint` SQL, `birth_date` étant nullable).
 
@@ -2062,7 +2165,7 @@ Ensemble de tables de référence en texte libre alimentant la fiche Enseignant,
 
 **Académie d'un établissement : lue sur sa ville.** Avec `base_school_french`, une ville porte en plus `department_id` (Clé étrangère optionnelle vers **RefDepartement**, `SET NULL`), **calculé et stocké, en lecture seule** — et, en champ lié, l'académie de ce département. Le département n'est calculé que pour une ville de **France** (pays de code `FR`) : d'après son **code INSEE**, toujours exact (deux premiers caractères, trois en outre-mer), à défaut d'après son **code postal** (deux premiers chiffres, trois en outre-mer ; pour la Corse, 2A en dessous de 20200, 2B au-delà) ; toute autre ville, ou une ville sans pays, n'en a pas. Le code postal se trompe pour quelques communes desservies depuis le département voisin et pour des codes CEDEX : les 39 couples commune + code postal que l'annuaire de l'Éducation nationale fait connaître sont **livrés** avec leur code INSEE (`data/ref_cities.json`, clé nom + code postal, `"update": true`). **La France est le pays par défaut d'une ville** avec ce module : dans le formulaire, et pour une ville créée sans pays par un import (STS-web, SIECLE) ; un pays vidé à la main reste vide. `School.academie_id` est un **champ lié** (ville → département → académie), en lecture seule : l'import STS-web ne l'écrit plus (la balise `ACADEMIE` du flux est ignorée) et un établissement sans commune n'a pas d'académie. Les imports retrouvent une ville par son nom et son code postal, nom comparé sans accents ni casse (`RefCity.find_by_name_zip` : « SAINT-MARTIN » retrouve la ville livrée « Saint-Martin »). **Mise à niveau 1.4.0** : la colonne `schools.academie_id` est supprimée ; les villes existantes qui correspondent à une ville livrée en prennent le nom ; les villes sans pays reçoivent la France, puis toutes leur département (`hooks.complete_french_cities`, joué aussi à l'installation du module sur une base qui a déjà des villes).
 
-**Cas particulier `RefCity`** : `name` (Chaîne, requis), `country_id` (Clé étrangère optionnelle vers **RefCountry**, `RESTRICT`), `zip_code` (Chaîne optionnelle, un seul code postal par ville). **Contrainte d'intégrité** : le couple (`name`, `zip_code`) doit être unique dans la base.
+**Cas particulier `RefCity`** : `name` (Chaîne, requis), `country_id` (Clé étrangère optionnelle vers **RefCountry**, `RESTRICT`), `zip_code` (Chaîne optionnelle, un seul code postal par ville). **Contrainte d'intégrité** : le couple (`name`, `zip_code`) doit être unique dans la base — règle tenue par la base de données (`uq_ref_cities_name_zip_code`, architecture.md § 5.K), message « Une ville du même nom avec le même code postal existe déjà. » (il citait le nom et le code postal ; une violation reconnue par la base ne les connaît plus). **Une ville sans code postal n'est pas contrôlée** (deux valeurs vides sont distinctes pour la base) : c'est le cas des arrondissements de Paris créés par l'import SIECLE à partir du seul code INSEE, tous nommés « PARIS » ; l'import cherche d'abord la commune par son code INSEE et n'en crée donc pas de doublon. Avec `base_school_french`, la règle est la même : le code INSEE n'y entre plus (avant le 2026-12-30, deux homonymes au même code postal n'étaient des doublons que de même code INSEE, et deux villes sans code postal de même nom et même code INSEE l'étaient).
 
 ### 3ter. Volumes horaires annexes de l'enseignant (`teacher_*`)
 Six objets de liaison, tous construits sur le même gabarit : `id`, `teacher_id` (Clé étrangère, `CASCADE` — supprimé automatiquement à la suppression de l'enseignant), un champ de référence (Clé étrangère, `RESTRICT` — la suppression de la référence est bloquée tant qu'une ligne l'utilise), `duration_minutes` (Entier, défaut `0`) :
@@ -2082,6 +2185,7 @@ Six objets de liaison, tous construits sur le même gabarit : `id`, `teacher_id`
 Nomenclature nationale des niveaux de formation (ex: 6ème, 5ème, ..., Terminale), seedée dans toute base de production (`init_db.py`, au même titre que `STANDARD_TIMESLOT_DURATION` — contrairement aux tables `ref_*` RH du §3bis, laissées vides). Sert de **frontière de mutualisation de l'effectif réduit** entre `Service` de `MEF` différents (voir « Mutualisation de l'effectif réduit » plus bas) : deux MEF différents peuvent mutualiser un groupe à effectif réduit dès lors qu'ils portent le même niveau (ex: MEF Général et MEF SEGPA de 6ème, cf. point 3 ci-dessous) — jamais entre deux niveaux différents.
 *   `id` : Clé primaire (Entier)
 *   `name` : Libellé du niveau (Chaîne, unique, e.g. "6EME", "TERMINALE")
+*   `sequence` : **Ordre** du niveau dans la scolarité (Entier, croissant ; 2026-12-31). C'est l'ordre naturel des niveaux : celui de leur liste, et celui de tout lien vers un niveau trié ou regroupé (colonnes d'un tableau croisé rangées par niveau, groupes d'une liste regroupée par niveau) — 6EME avant TERMINALE, et non l'ordre alphabétique (1ERE, 2NDE, 3EME…). Le référentiel livré va de 10 (6EME) à 70 (TERMINALE) ; un niveau créé sans ordre se range après les autres (le plus grand ordre + 10) ; la mise à niveau 1.18.0 de `base_school` range les niveaux existants dans leur ordre de création.
 *   `specialty_choice_limit` : Plafond de vœux de spécialité pour ce niveau (Entier optionnel, `NULL` = niveau non concerné par les enseignements de spécialité) — 3 en Première, 2 en Terminale selon le référentiel officiel. Voir **StudentSpecialtyChoice** (6quater) et `architecture.md` §21.
 *   **Suppression protégée** : `RESTRICT` — un `RefGrade` référencé par au moins un `MEF` ne peut pas être supprimé (garde-fou générique piloté par le schéma, voir `architecture.md` §15.H).
 
@@ -2114,11 +2218,18 @@ Le MEF est un concept structurant pour :
 *   *Relations (1-à-N)* : `mef_services` (Liste des dotations d'heures réglementaires par matière pour ce niveau), `division_links` (Liste des **MefDivision** rattachant ce MEF à une ou plusieurs classes)
 
 ### 4bis. MEFService (Service standard de formation)
-Gabarit réglementaire d'enseignement lié à un MEF. Il sert de « patron » pour générer un **Service** (opérationnel) par classe (`Division`) associée au MEF, évitant la saisie manuelle répétitive pour chaque classe. La propagation entre `MEFService` et `Service` n'est symétrique que dans un sens : le gabarit est **autoritaire** sur les champs miroirs (voir 4quinquies) de tous ses `Service` générés, à la création comme à toute modification ultérieure ; l'inverse n'est jamais vrai, modifier un `Service` n'impacte jamais son `MEFService` d'origine.
+Gabarit réglementaire d'enseignement lié à un MEF. Il sert de « patron » pour générer un **Service** (opérationnel) par classe (`Division`) associée au MEF, évitant la saisie manuelle répétitive pour chaque classe. La propagation entre `MEFService` et `Service` ne va que dans un sens : le gabarit donne ses valeurs à ses `Service` à la création, puis **propage ses modifications champ par champ** sans écraser les retouches locales (voir ci-dessous) ; modifier un `Service` n'impacte jamais son `MEFService` d'origine.
 
 > **Génération automatique (création)** : la création d'un `MEFService` génère automatiquement un `Service` pour chaque `MefDivision` déjà rattachée à son MEF ; symétriquement, la création d'un `MefDivision` génère automatiquement un `Service` pour chaque `MEFService` déjà existant de son MEF (voir `Service.generate_from_mef_service`).
 
-> **Propagation forcée (modification)** : toute modification d'un `MEFService` répercute ses champs miroirs sur **tous** les `Service` déjà générés à partir de lui, **y compris ceux ayant déjà divergé manuellement** (`is_synced_with_mef_service` à `False`) — ces derniers perdent alors leurs ajustements locaux, écrasés par le gabarit. `student_count` est exclu de cette propagation (voir ci-dessous).
+> **Ligne sans service par classe (`generates_class_services`, « Service par classe », 2026-12-30)** : une ligne de MEF à « non » ne génère **aucun** service de classe — ni pour les classes déjà rattachées, ni pour une classe rattachée plus tard. C'est le cas d'une spécialité enseignée en groupes : ses services sont des services de groupe, créés par « Créer les groupes » (écran « Groupes de spécialité »), qui met la ligne à « non ». Passer une ligne à « non » **met à 0 h** ses services de classe déjà créés (module `timetable_preparation`, qui porte les durées) : ils restent, grisés, et ne comptent plus nulle part (même règle qu'un enseignement non ouvert, voir « Menu de la pré-rentrée ») ; « Réinitialiser depuis le MEF » les rétablit. Repasser la ligne à « oui » ne crée rien d'office. EDT garde au contraire les services de classe d'une spécialité et les désactive avant de générer les cours (fiche 393 d'Index).
+
+> **Propagation champ par champ (modification, 2026-12-30)** : quand un `MEFService` est modifié, **seuls les champs miroirs dont la valeur a changé** sont recopiés, et chacun **seulement sur les `Service` où ce champ vaut encore l'ancienne valeur du gabarit**. Un champ retouché dans une classe garde la retouche ; les autres champs de ce même service suivent le gabarit. Exemple : la 3e D a pris « Lettres modernes » comme discipline de français ; passer le français du MEF de 4h à 4h30 la fait passer à 4h30, et elle reste en « Lettres modernes ». Une modification sans rapport avec les champs miroirs (l'effectif attendu, par exemple) ne touche aucun service — le découpage retouché d'un service n'est donc plus régénéré pour rien. Comme EDT (proposition_pre_rentree.md, décision 1). Remplace la « propagation forcée » d'avant cette date, qui réécrasait tous les champs miroirs de tous les services à chaque modification.
+> - **Alignements** : les services d'un même alignement partagent leur découpage (voir « Alignement » plus bas). Une **durée** n'est donc recopiée que sur **tout** l'alignement ou sur **aucun** de ses services : aucun si l'un d'eux l'a retouchée, ou si l'alignement compte des services d'une autre ligne de MEF.
+> - **Effectif réduit** : `reduced_group_student_count` n'est pas un champ miroir (lu en direct sur le gabarit) ; quand il change, les répartitions en effectif réduit de tous les services du gabarit sont recalculées.
+> - **Suivi** : la ligne de MEF affiche le nombre de ses services qui s'en écartent (`diverging_service_count`, « Services retouchés »), et chaque service l'indicateur `is_synced_with_mef_service` (« Conforme au MEF »).
+> - **Réinitialiser depuis le MEF** : action groupée sur une sélection de services (Services par classe, Tous les services (alignements)), qui leur redonne toutes les valeurs de leur gabarit ; seul moyen de défaire une retouche d'un coup.
+> - `student_count` n'est jamais propagé (voir ci-dessous).
 
 > **Suppression en cascade** : supprimer un `MEFService` supprime aussi tous les `Service` (et leurs `ServiceRepartition`) générés à partir de lui. Un `Service` référence toujours un `MEFService` (voir 4quinquies) — il ne peut donc jamais y avoir de `Service` orphelin après cette suppression.
 
@@ -2151,8 +2262,9 @@ Gabarit réglementaire d'enseignement lié à un MEF. Il sert de « patron » po
 *   *Relations (1-à-N)* : `mef_links` (Liste des **MefDivision** rattachant cette classe à un ou plusieurs MEF — voir ci-dessous), `partitions`, `courses`
 *   `mefs` : Raccourci en lecture seule vers les **MEF** liés (Relation N-à-N traversant `mef_links`, `viewonly`). La gestion réelle du lien passe par `mef_links`/`MefDivision`, pas par ce raccourci.
 *   `services` : Raccourci en lecture seule vers tous les **Service** de tous les MEF liés à cette classe (Relation N-à-N traversant `Division → MefDivision → Service` en un seul saut, `viewonly`). Permet d'afficher tous les services d'une classe indépendamment du nombre de MEF auxquels elle est rattachée.
-*   `total_forecast_student_count` : Effectif prévisionnel total de la classe (Entier, propriété calculée non stockée) = somme des `forecast_student_count` de tous les `mef_links`
-*   `total_computed_student_count` : Effectif calculé total de la classe (Entier, propriété calculée non stockée) = somme des `computed_student_count` de tous les `mef_links`
+*   `total_forecast_student_count` : Effectif prévisionnel total de la classe (Entier, champ calculé **stocké**, recalculé à chaque écriture d'un lien MEF–classe) = somme des `forecast_student_count` de tous les `mef_links`
+*   `total_computed_student_count` : Effectif calculé total de la classe (Entier, champ calculé **stocké**, recalculé quand un élève entre dans la classe, en sort ou change de MEF) = somme des `computed_student_count` de tous les `mef_links`, c'est-à-dire tous les élèves de la classe (le MEF d'un élève est toujours un des MEF de sa classe). Zéro : « Classes sans élève » du tableau de bord. Les deux effectifs se trient, se filtrent et se regroupent dans la liste des classes, et comptent tous les élèves, quels que soient les droits de lecture de l'utilisateur (`architecture.md` § 5.I).
+*   `ref_grade_id` : Niveau de la classe (lien vers `RefGrade`, champ calculé **stocké**, 2026-12-31) = le niveau de ses MEF quand ils sont tous du même niveau ; vide pour une classe sans MEF ou dont les MEF sont de niveaux différents (classe à plusieurs niveaux : rien ne l'interdit). Lecture seule ; il sert à regrouper la liste des classes par niveau (Pré-rentrée › Besoins › Services par classe, regroupée par niveau par défaut), comme celle des MEF.
 
 ### 4quater. MefDivision (Effectif MEF / Division)
 Objet de liaison porté par la relation N-à-N entre **MEF** et **Division**. Une classe physique peut réunir des élèves de plusieurs MEF différents (ex: double-niveau, ou classe de 3ème réunissant des élèves de MEF Général et MEF SEGPA) ; chaque couple (MEF, Division) possède donc son propre effectif attendu.
@@ -2160,7 +2272,7 @@ Objet de liaison porté par la relation N-à-N entre **MEF** et **Division**. Un
 *   `mef_id` : Clé étrangère vers le **MEF** concerné (Entier, relation N-à-1)
 *   `division_id` : Clé étrangère vers la **Division** concernée (Entier, relation N-à-1)
 *   `forecast_student_count` : Effectif prévu pour ce couple MEF/Division, saisi manuellement par le planificateur (Entier)
-*   `computed_student_count` : Effectif réellement affecté, calculé automatiquement en comptant les **Student** partageant à la fois cette division (`division_id`) et ce MEF (`mef_id`) — propriété non stockée, toujours à jour. Sur une division composite (double-niveau), chaque `MefDivision` ne compte donc que les élèves de son propre MEF.
+*   `computed_student_count` : Effectif réellement affecté, calculé automatiquement en comptant les **Student** partageant à la fois cette division (`division_id`) et ce MEF (`mef_id`) — champ calculé **stocké**, recalculé à chaque écriture d'un élève (`architecture.md` § 5.I). Sur une division composite (double-niveau), chaque `MefDivision` ne compte donc que les élèves de son propre MEF.
 *   `display_name` : Libellé d'affichage composite (Chaîne, ex: "6EME GENERALE - 6ème A") = `"{nom du MEF} - {nom de la Division}"`
 
 > **Suppression bloquée si un Service en dépend encore** (comportement confirmé explicitement, par opposition à une suppression en cascade) : contrairement à `MEFService` (suppression en cascade, voir 4bis), supprimer un `MefDivision` ne supprime jamais les `Service` qui le référencent — leur `mef_division_id` est mis à `NULL`. Si un `Service` ainsi affecté ne dispose d'aucun `group_id` de repli, il se retrouverait sans aucune structure (violation de l'exclusivité de structure, voir 4quinquies), donc la suppression du `MefDivision` est **refusée** tant que ce cas se présente. Choix délibéré : `MefDivision` représente une classe réelle (potentiellement déjà porteuse de professeurs assignés, de répartitions et de cours placés), au rayon d'action de suppression plus large et plus risqué que celui d'un gabarit `MEFService` encore en cours de paramétrage — on préfère forcer un traitement explicite (supprimer le `Service` ou lui donner un `Group` de repli) plutôt que de risquer une perte de configuration accidentelle en cascade.
@@ -2173,6 +2285,7 @@ L'affectation réelle qui lie une structure (Division via **MefDivision**, ou **
 *   `division_id` : Division ciblée (Entier, propriété calculée non stockée, dérivée de `mef_division_id.division_id`)
 *   `mef_id` : MEF ciblé (Entier, propriété calculée non stockée, dérivée de `mef_division_id.mef_id`)
 *   `ref_grade_id` : Niveau du MEFService d'origine (Entier, related field en lecture seule dérivé de `mef_service_id.ref_grade_id`, lui-même dérivé du MEF) — frontière de mutualisation de l'effectif réduit (voir « Mutualisation de l'effectif réduit » plus bas).
+*   `school_id` : Établissement du MEF d'origine (Entier, related field en lecture seule dérivé de `mef_service_id.school_id`, lui-même dérivé du MEF ; 2026-12-31) — pour filtrer ou regrouper les services par établissement (filtre personnalisé, tableau croisé).
 *   `group_id` : Clé étrangère optionnelle vers un **Group** (Entier, relation N-à-1)
 *   `subject_id` : Clé étrangère vers la **Subject** enseignée (Entier, relation N-à-1). Copiée du MEFService à la génération, éditable ensuite.
 *   `discipline_id`, `election_method_id`, `student_count`, `weighting_coefficient_id`, `weekly_duration_full_class_minutes`, `weekly_duration_reduced_minutes`, `weekly_duration_split_minutes`, `total_weekly_duration_minutes` : mêmes définitions que sur **MEFService** (voir 4bis), copiées à la génération puis librement éditables. `discipline_id` obligatoire, comme sur MEFService.
@@ -2181,7 +2294,7 @@ L'affectation réelle qui lie une structure (Division via **MefDivision**, ou **
 *   `teachers_locked` : Verrouillage explicite pour l'algorithme d'affectation automatique des besoins aux professeurs (Booléen, défaut `False`, voir `architecture.md` §20) — quand `True`, l'algorithme n'écrit jamais dans `teacher_ids` pour cette ligne, qu'elle soit vide ou déjà pourvue (couvre aussi le verrouillage partiel d'un co-enseignement). Purement une consigne pour cet algorithme précis — n'empêche pas une édition manuelle de `teacher_ids` via l'IHM/l'API.
 *   *Relations (N-à-N)* : `teacher_ids` (Professeur(s) affecté(s) à ce service — plusieurs en cas de co-enseignement)
 *   *Relations (1-à-N)* : `repartitions` (Liste des **ServiceRepartition** décomposant ce service — voir ci-dessous)
-*   `is_synced_with_mef_service` : Indicateur de dérive (Booléen, propriété calculée non stockée). Compare `subject_id`, `discipline_id`, `weighting_coefficient_id`, `election_method_id` et les trois durées hebdomadaires du service à son `MEFService` d'origine (`reduced_group_student_count` en est exclu depuis qu'il n'est plus un champ mirroré mais une lecture directe — il ne peut plus diverger). La dérive n'est **jamais durable** : toute modification ultérieure du `MEFService` d'origine réécrase ces champs sur le service (voir 4bis, « Propagation forcée »), ce qui repasse l'indicateur à vrai.
+*   `is_synced_with_mef_service` : Indicateur de dérive (Booléen, propriété calculée non stockée). Compare `subject_id`, `discipline_id`, `weighting_coefficient_id`, `election_method_id` et les trois durées hebdomadaires du service à son `MEFService` d'origine (`reduced_group_student_count` en est exclu depuis qu'il n'est plus un champ mirroré mais une lecture directe — il ne peut plus diverger). La dérive est **durable** : une modification ultérieure du `MEFService` ne recopie un champ que sur les services où il n'a pas été retouché (voir 4bis, « Propagation champ par champ »). Affiché dans Services par classe (colonne « Conforme au MEF ») ; l'action « Réinitialiser depuis le MEF » remet le service aux valeurs de son gabarit.
 
 > **Contraintes d'intégrité de Service :**
 > - **Gabarit obligatoire :** `mef_service_id` doit toujours être renseigné — un `Service` sans `MEFService` d'origine n'est pas permis (voir aussi « L'IHM ne propose ni création ni suppression directe » ci-dessus).
@@ -2283,6 +2396,11 @@ Seuils de constitution des groupes de spécialité (réforme du lycée), pour un
 *   `max_students_per_group` : Effectif maximal accepté par groupe (Entier, obligatoire, strictement > 0)
 *   `max_groups_count` : Nombre maximal de groupes acceptable (Entier optionnel, `NULL` = aucun plafond) — si le besoin calculé le dépasse, le nombre de groupes est plafonné et un avertissement explicite est renvoyé au wizard (jamais une troncature silencieuse).
 *   **Contrainte d'intégrité** : le couple (`subject_id`, `ref_grade_id`) doit être unique dans la base.
+*   *Champs calculés (non stockés), 2026-12-30* : `wish_count` (« Vœux » : élèves du niveau, par leur MEF, qui ont demandé la spécialité, avec ou sans classe) ; `groups_needed` (« Groupes nécessaires » : vœux ÷ effectif max, arrondi au-dessus, plafonné à `max_groups_count`) ; `unserved_wish_count` (« Vœux non servis » : vœux au-delà de groupes × effectif max, quand le plafond bloque) ; `group_weekly_duration_minutes` (« Horaire d'un groupe » : la ligne de MEF de la spécialité au niveau, la plus longue s'il y en a plusieurs, sinon 4h en Première et 6h en Terminale) ; `need_minutes` (« Besoin » : groupes nécessaires × horaire) ; `group_ids` (« Groupes créés » : les groupes qui portent un service de cette spécialité à ce niveau — le lien seuil → groupes passe par les services de groupe, sans champ sur le groupe ; affichés en loupe, le nombre puis leur liste au clic) ; `planned_group_sizes` (« Effectifs prévus » : l'effectif prévu de chaque groupe créé, « 30 · 30 · 30 »).
+
+> **Écran « Pré-rentrée › 1. Besoins › Groupes de spécialité » (2026-12-30, remplace « Seuils de spécialité »)** : une liste pleine largeur, triée par niveau, d'une ligne par spécialité et par niveau — seuils modifiables dans la ligne (spécialité et niveau figés une fois la ligne enregistrée), vœux, groupes nécessaires, vœux non servis (ligne en rouge s'il y en a), besoin, groupes créés (loupe : leur liste, d'où ouvrir la fiche d'un groupe, dont l'effectif prévu reste modifiable), effectifs prévus, total du besoin en pied ; une ligne qui a des groupes, mais pas autant que de groupes nécessaires, est en orange (seuil changé depuis la création : relancer « Créer les groupes »). Jusqu'au 2026-12-31, un panneau de droite montrait les groupes de la ligne choisie : vide jusqu'à « Créer les groupes », il a été retiré au profit de la loupe. Menu Actions : **« Ajouter les spécialités demandées »**, offerte même sans sélection, crée une ligne pour chaque couple (spécialité, niveau) demandé par au moins un élève et qui n'en a pas, avec l'effectif max du réglage **Paramètres › Réglages › Pré-rentrée › « Effectif max. d'un groupe de spécialité par défaut »** (35 au départ). C'est le premier temps des groupes de spécialité (proposition_pre_rentree.md, décision 4) ; la création des groupes et la répartition des élèves sont décrites plus bas.
+
+> **« Créer les groupes » (menu Actions de l'écran, sur les lignes sélectionnées, 2026-12-30)** : un assistant (« Prévisualiser », puis « Créer les groupes ») qui crée pour chaque ligne les groupes nécessaires, **vides** (aucune partie de classe : les élèves y entrent au second temps), chacun avec son **effectif prévu** (les vœux répartis au plus juste, jamais au-delà du seuil) et **un service de groupe**. Ces services sont rattachés à la ligne de MEF de la spécialité du MEF le plus demandé du niveau — créée au besoin avec l'horaire par défaut, et passée à « pas de service par classe » (§ 4bis), ce qui met ses services de classe existants à 0 h : le besoin compte dans le TRMD par les services de groupe dès la phase 1, jamais en double (constat C7). Ces groupes ne sont pas « générés par le système » : le nettoyage automatique des groupes sans partie de classe ne les efface pas. **Relancer remplace**, comme EDT : les groupes précédents de la ligne, leurs services, leurs cours (même placés) et leurs parties de classe disparaissent ; l'aperçu le dit (groupes remplacés, élèves retirés, cours retirés dont placés, avec les noms des cours placés).
 
 ### 5. ClassPart (Partie de classe)
 Une composante élémentaire issue d'une partition de classe (ex : Demi-classe 1, Esp1, Latin).
@@ -2351,7 +2469,7 @@ Regroupement d'élèves (éventuellement à effectif variable) constitué par l'
 > - **Résolution dynamique (`find_or_create_group`, `backend/app/modules/base_school/models/group.py`) :** point d'entrée réutilisable (composition de cours, mais pas seulement) qui, à partir d'une liste de `ClassPart` et d'une matière, cherche le `Group` composé EXACTEMENT de ces `ClassPart` (même ensemble, ordre indifférent — jamais un `Group` qui en contiendrait un sous-ensemble ou un sur-ensemble) ; s'il n'existe pas, en crée un nouveau (`is_system_generated=True`).
 
 > **Partition** : son `code` est unique dans toute la base comme n'importe quel autre `code`
-> (voir la convention en tête de section), et unique **par construction** : `_partition_code` le
+> (voir la convention en tête de section), et unique **par construction** : `partition_code` le
 > compose du code de division, du libellé, puis de ce qui distingue la partition de ses sœurs de
 > la même division — l'ensemble des matières couvertes (`6A-SCI-MATHS+SVT`) ou le nombre de
 > parties. Le libellé seul n'y suffit pas : deux partitions d'une même division peuvent porter le
@@ -2362,14 +2480,21 @@ Lien d'incompatibilité logique. L'existence d'un lien entre deux parties de cla
 *   `id` : Clé primaire (Entier)
 *   `class_part_a_id` : Clé étrangère vers la première **ClassPart** (Entier)
 *   `class_part_b_id` : Clé étrangère vers la seconde **ClassPart** (Entier)
-*   `is_system_generated` : Vrai si le lien a été généré automatiquement par le système lors de la création de partitions croisées (Booléen, par défaut `True`)
+*   `division_id` : Clé étrangère vers la **Division** des deux parties (Entier) — posée par `create`, jamais saisie ; porte l'onglet « Liens entre parties » de la fiche Classe (2026-12-30, lot 5 de `proposition_pre_rentree.md`). Facultative en base pour s'ajouter à une table existante (migration `base_school` 1.16.0, qui la remplit), toujours remplie par `create`.
+*   `is_system_generated` : « Créé automatiquement » (Booléen, par défaut `False`) — vrai pour un lien posé par l'application (création d'une partie de classe, élève inscrit dans deux parties non liées), faux pour un lien saisi à la main ; jamais saisi, déduit par `create` (`_system_write`). « Supprimer les liens facultatifs » ne touche qu'aux liens automatiques.
+*   `common_student_count` : « Élèves en commun », calculé (non stocké, en une requête groupée pour une liste) — les élèves inscrits aujourd'hui dans les deux parties (rattachements en cours). Une seule définition (`common_student_counts`, `group.py`), partagée par cette colonne, le refus de suppression et « Supprimer les liens facultatifs ».
 
 > **Contraintes et règles métier de ClassPartLink :**
-> - **Tri des IDs :** La base de données impose `class_part_a_id < class_part_b_id` afin d'éviter les doublons de paires désordonnées.
+> - **Tri des IDs :** La base de données impose `class_part_a_id < class_part_b_id` afin d'éviter les doublons de paires désordonnées ; `create` remet la paire dans l'ordre, et refuse une partie liée à elle-même.
+> - **Même classe (Surcharge create) :** les deux parties d'un lien sont de la même classe (un élève n'appartient qu'aux parties de sa classe) ; la classe passée par l'onglet d'une fiche Classe doit être la leur.
+> - **Cours déjà placés (module `timetable_base`, @constrains) :** un lien **saisi à la main** est refusé si des cours des deux parties sont déjà placés en même temps (même chevauchement et mêmes parties occupées que le contrôle au placement), avec les cours en cause. Un lien posé par l'application n'est pas bloqué — une inscription ou un import ne doit pas échouer pour un emploi du temps déjà placé : le conflit est alors signalé par le placement.
 > - **Unicité :** Il existe une contrainte d'unicité sur le couple `(class_part_a_id, class_part_b_id)`.
 > - **Orthogonalité stricte (@constrains) :** Il est strictement interdit de lier deux `ClassPart` appartenant à la même `Partition`. Au sein d'une même partition, les parties sont disjointes par nature.
 > - **Immutabilité (Surcharge update) :** Il est strictement impossible de modifier un `ClassPartLink` après sa création. Pour changer un lien, il faut le supprimer et le recréer.
 > - **Validation de suppression (Surcharge delete) :** Un utilisateur ne peut supprimer un lien d'incompatibilité que si et seulement si l'intersection des élèves inscrits dans les deux parties de classe est vide (aucun élève n'est membre des deux parties à la fois).
+> - **Écran (2026-12-30, lot 5 de `proposition_pre_rentree.md`) :** onglet « Liens entre parties » de la fiche Classe (Ressources › Classes), une liste intégrée — partie A, partie B, élèves en commun, créé automatiquement. La corbeille ôte un lien, « Ajouter un lien » en pose un, parties proposées limitées à la classe ; tout s'applique à l'enregistrement de la fiche. Les parties d'une ligne déjà enregistrée ne se modifient pas (`readOnlyExpr` : `id` renseigné) ; `update` accepte une ligne renvoyée inchangée et ne refuse que la modification d'une partie ou de la classe.
+> - **Le lien suit les élèves (2026-12-30, lot 5) :** une inscription en cours dans une partie (`StudentClassPartLink`, créée ou rouverte) recrée, « créé automatiquement », le lien avec chaque autre partie de la classe où l'élève est inscrit, s'il avait été ôté — écrit après l'enregistrement (`create` / `update`), le `@constrains` ne faisant que vérifier. Ôter un lien reste ainsi sans danger.
+> - **« Supprimer les liens facultatifs » (2026-12-30, lot 5) :** Ressources › Classes › Actions, sur les classes sélectionnées (assistant `wizards/optional_link_removal.py` de `base_school` : présentation, aperçu par classe — liens, facultatifs ôtés, avec élèves en commun, saisis à la main —, résultat). Un lien est **facultatif** s'il a été créé automatiquement et qu'aucun élève n'est inscrit aujourd'hui dans ses deux parties ; un lien saisi à la main ou qui a des élèves en commun reste. Chaque lien est ôté par `delete`, qui revérifie. « Répartir les élèves dans les groupes » le propose aussi, en option décochée, pour les classes du niveau. À lancer une fois les élèves dans leurs groupes : avant, seul l'utilisateur sait quels liens sont inutiles (Index).
 
 ### 6ter. Student (Élève)
 Représente un élève physique inscrit dans l'établissement, rattaché à un MEF (sa formation propre), en général à une division, et éventuellement à plusieurs parties de classe.
@@ -2394,7 +2519,10 @@ Représente un élève physique inscrit dans l'établissement, rattaché à un M
 
 > **Élève sans classe** — *spécifié et implémenté le 2026-12-24 (base_school 1.5.0).* À la pré-rentrée, les élèves sont connus avant d'être affectés à une classe : SIECLE livre les nouveaux inscrits avec leur MEF mais sans classe, et c'est l'assistant « Affecter les élèves aux classes » qui doit la leur donner. La classe d'un élève est donc facultative ; son MEF, qui dit dans quel niveau et quelle formation il entre, reste obligatoire.
 > - **Import SIECLE** : un élève que le fichier ne rattache à aucune classe (pas de structure de type D) est **créé sans classe**, au lieu d'être écarté comme aujourd'hui, pourvu que son MEF existe dans la base. Ses groupes restent écartés, comme aujourd'hui : on ne peut pas rattacher à un groupe un élève sans classe.
-> - **Affecter les élèves aux classes** : le périmètre de l'assistant (les élèves des MEF du niveau choisi) comprend les élèves sans classe, qu'il place dans les classes liées à leur MEF, en même temps qu'il peut redistribuer les autres. C'est le moyen normal de donner une classe à un nouvel inscrit ; la fiche de l'élève permet aussi de la choisir à la main.
+> - **Affecter les élèves aux classes** : l'assistant ne place que les élèves **sans classe** des MEF du niveau choisi, dans les classes liées à leur MEF (décision du 2026-12-31 ; il redistribuait auparavant tout le niveau). Un élève qui a déjà une classe y reste, et compte dans l'effectif de sa classe, dans ses critères « Répartir »/« Regrouper » et dans les contraintes nominatives : un élève à séparer d'un élève déjà placé va dans une autre classe, un élève à regrouper avec des élèves déjà tous dans la même classe les y rejoint. Pour tout redistribuer, on retire d'abord la classe des élèves concernés (Ressources › Élèves, modification groupée), puis on relance ; il n'y a donc pas de verrouillage d'élèves. Sans élève à placer, l'assistant le dit et ne calcule rien. L'aperçu donne par classe le nombre d'élèves et ceux placés maintenant ; le bilan, le nombre d'élèves placés. C'est le moyen normal de donner une classe à un nouvel inscrit ; la fiche de l'élève permet aussi de la choisir à la main.
+> - **Élèves non placés ou placés malgré une règle** (2026-12-31) : l'aperçu de l'assistant nomme chaque élève que le calcul n'a pas pu placer comme demandé, avec sa classe proposée et la raison — non placé faute de classe rattachée à son MEF (en tête de liste), placé au-delà de l'effectif prévu (toutes les classes possibles pleines), placé avec un élève à séparer (chaque classe possible en avait déjà un, nommé), placé seul (les élèves à regrouper avec lui n'ont aucune classe commune à leurs MEF). La liste n'apparaît que s'il y en a ; les avertissements chiffrés restent au-dessus.
+> - **Critères « Répartir » / « Regrouper »** (calcul corrigé le 2026-12-31) : pour chaque critère, un élève compte le nombre d'élèves de sa case (même sexe, redoublant ou non…) déjà dans une classe, rapporté à la part attendue de cette case par classe (son effectif sur le niveau divisé par le nombre de classes) ; « Répartir » pénalise une classe au-dessus de sa part, « Regrouper » la favorise. Le calcul comparait une proportion, indifférente à la taille de la classe : une case très majoritaire (presque aucun redoublant) remplissait une classe sans fin (54 élèves contre 18 en 6e sur la démonstration).
+> - **Plafond d'une classe** (2026-12-31) : son effectif prévisionnel (somme de ses liens MEF), sinon la « Capacité maximale par classe » de ses MEF — la plus grande, une classe pouvant mêler un MEF à petit effectif et un MEF ordinaire —, affichée « 30 (capacité du MEF) » dans l'aperçu. Une classe n'est sans plafond (« Illimité ») que si ni l'un ni l'autre n'est renseigné.
 > - **Changement ou retrait de classe** : quand la classe d'un élève change ou est vidée, ses appartenances ouvertes aux parties de son ancienne classe sont closes (date de fin), puisqu'il ne peut appartenir qu'aux parties de sa classe.
 > - **Suppression d'une classe** : ses élèves ne sont plus supprimés avec elle (l'ancien `CASCADE`) ; ils redeviennent **sans classe** (`SET NULL`), et leurs appartenances aux parties de cette classe disparaissent avec elles.
 > - **Emploi du temps** : un élève sans classe ne suit que les cours où il est détaché, le cas échéant ; son emploi du temps est sinon vide. Les listes d'élèves d'une classe, les profils d'élèves et la génération des groupes de spécialité (qui répartit les élèves de chaque classe) l'ignorent ; l'assistant de génération des groupes de spécialité signale le nombre d'élèves du niveau encore sans classe.
@@ -2524,7 +2652,11 @@ Découpage temporel de l'année d'enseignement (ex: Semestres, Trimestres, Péri
 *   `id` : Clé primaire (Entier)
 *   `period_type_id` : Clé étrangère vers le **PeriodType** (Entier, relation N-à-1)
 *   `school_id` : Clé étrangère vers l'**School** (Entier, relation N-à-1)
-*   `code` : Code abrégé unique (Chaîne, e.g. "T1", "T2", "T3", "S1", "S2")
+*   `code` : Code abrégé (Chaîne, e.g. "T1", "T2", "T3", "S1", "S2"), **unique dans le calendrier** :
+    deux périodes d'un même type et d'un même établissement n'ont jamais le même code, mais « P1 »
+    peut exister pour le trimestre et le semestre, ou pour le collège et le lycée d'une cité
+    scolaire (jusqu'au 2026-12-30, le code était unique dans toute la base et l'écran, qui propose
+    P1, P2… pour chaque calendrier, échouait au deuxième)
 *   `name` : Libellé de la période (Chaîne, e.g. "Trimestre 1", "Semestre 1")
 *   `start_date` : Date de début de la période (Date)
 *   `end_date` : Date de fin de la période (Date)
@@ -2541,6 +2673,29 @@ Représente une catégorie ou un modèle de découpage de l'année scolaire de l
 > 2. **Absence de recouvrement et de trou** : Il ne doit y avoir aucun trou ni aucun recouvrement entre les périodes d'un même type pour cet établissement (l'intersection deux à deux des plages de dates doit être vide, et les périodes doivent être contiguës).
 > 3. **Types par défaut à l'initialisation** : Par défaut, à la création de la base de données, deux types de périodes doivent être créés : "Trimestre" et "Semestre".
 >
+> **Ces règles sont tenues par le serveur** (depuis le 2026-12-30, audit d'architecture GEN-6),
+> quel que soit le chemin d'écriture — écran, route générique, import, assistant IA :
+> * toute création ou modification d'une période contrôle son calendrier (type et établissement) :
+>   une période qui finit avant de commencer, un trou, un chevauchement, une première période qui ne
+>   commence pas à la rentrée ou une dernière qui ne finit pas à la sortie sont refusés, avec un
+>   message qui nomme les périodes en cause. Sans dates de rentrée et de sortie sur la fiche
+>   établissement, seules la continuité et l'ordre des dates sont contrôlés ;
+> * supprimer une période qui laisserait un trou est refusé ; supprimer la seule période d'un
+>   calendrier, ou supprimer l'établissement ou le type de période (et leurs périodes avec), est
+>   permis ;
+> * **un calendrier de plusieurs périodes s'enregistre en une fois** : couper une période en deux,
+>   c'est raccourcir l'une et créer l'autre, et la première écriture seule laisserait un trou. L'écran
+>   envoie donc tout le calendrier en un seul appel (`PeriodType.set_calendar`), qui supprime les
+>   périodes retirées, modifie les autres, crée les nouvelles et ne contrôle qu'à la fin — tout ou
+>   rien. Conséquence : un calendrier de plusieurs périodes ne s'importe pas ligne à ligne (la
+>   première ligne seule ne couvre pas l'année) ; il se saisit dans **Paramètres › Calendrier ›
+>   Périodes** ;
+> * **changer la rentrée ou la sortie de l'établissement déplace le début de la première période et
+>   la fin de la dernière** de chaque calendrier ; un déplacement qui viderait une période est
+>   refusé. Enregistrer la fiche établissement sans changer ces dates ne contrôle pas les calendriers
+>   (une base ancienne peut en avoir d'incomplets : ils se corrigent à l'écran des périodes, qui les
+>   recale à l'ouverture).
+>
 > **Facilitation de saisie dans l'IHM (UX) pour respecter ces contraintes :**
 > Afin de garantir le respect strict et sans effort de ces contraintes par l'utilisateur :
 > * Un sélecteur d'établissement est présent en haut du panel de droite pour filtrer les périodes configurées.
@@ -2548,6 +2703,11 @@ Représente une catégorie ou un modèle de découpage de l'année scolaire de l
 > * L'utilisateur édite uniquement les **dates de transition** (les dates de basculement entre deux périodes successives).
 > * La modification d'une date de fin d'une période $N$ met à jour automatiquement la date de début de la période suivante $N+1$ au jour suivant.
 > * Les bornes extérieures (début de la première période et fin de la dernière période) sont verrouillées sur les dates de rentrée (`student_start_date`) et de sortie (`student_end_date`) de l'établissement sélectionné.
+> * « Ajouter une période » coupe la dernière période en deux à mi-chemin et propose le code `P{n}` ;
+>   une période de deux jours ou moins ne se coupe pas (message). « Supprimer » fusionne l'intervalle
+>   avec la période voisine.
+> * « Enregistrer » envoie tout le calendrier en un appel ; le succès comme le refus du serveur
+>   s'affichent dans les notifications de l'application.
 
 ### 14ter. Modality (Modalité de cours)
 Type d'enseignement dispensé, issu de la Base Académique des Nomenclatures. C'est le
@@ -2732,6 +2892,15 @@ La structure générale de l'interface de l'application est définie par un arbr
         *   `PreferenceGrid` : La grille de saisie des vœux et indisponibilités tricolores.
     *   `resourceKey` : Clé d'entité pour les composants génériques (`GenericList` ou `GenericForm`), désignant l'entité à charger (ex: "teachers", "classrooms").
 
+**Toute la structure est vérifiée au démarrage** (audit d'architecture GEN-4, 2026-12-30) : chaque clé
+de chaque niveau (menus, panneaux, listes, colonnes, fiches, tuiles…) est déclarée une fois, avec son
+type, dans le schéma des écrans (`architecture.md` § 28.R). Une clé inconnue — une faute de frappe —,
+une valeur du mauvais type ou un domaine mal formé empêche l'application de démarrer, avec un
+message qui dit où (menu, panneau, champ), quel module l'a écrite, et propose la clé la plus proche.
+Avant, une faute de frappe était ignorée en silence. Un libellé s'écrit toujours `label` (titre d'un
+groupe ou d'un onglet, libellé d'un champ ou d'une colonne) ; `title` reste le titre d'un menu, d'un
+panneau ou d'une tuile.
+
 **Exemple de structure de configuration JSON par défaut de l'application :**
 ```json
 [
@@ -2890,17 +3059,19 @@ Maquettes : [`archive/visualiseur_ergonomie/maquettes.html`](archive/visualiseur
     *   le **nombre de cours à placer** de chaque ressource, en orange quand il en reste ;
     *   le clavier : ↑ ↓ pour parcourir, Espace pour cocher, Échap pour fermer.
     Quand une seule ressource est choisie, des **flèches ◀ ▶** passent à la précédente ou à la suivante (relecture classe par classe).
-*   **Puces des filtres cachés** : dès que les semaines ou la période ne sont plus à leur valeur par défaut, une puce le rappelle dans la barre (« Semaine B seule × », « T1, T2 × ») ; sa croix rétablit le défaut.
+*   **Ce que montre une classe (2026-12-30)** : choisir une classe montre ses cours de classe entière **et les cours de ses groupes et de ses parties de classe** — un cours de groupe est un cours « partiel » de la classe, une partie seulement de ses élèves y assiste (son nom de groupe le dit sur la carte). Les classes atteintes par un cours sont ses classes directes et celles des parties de classe de ses groupes et de ses parties ; la même règle vaut pour le nombre de cours à placer d'une classe et pour l'impression « Emploi du temps (classe) ». Avant cette date, un cours de groupe, qui n'a pas de classe directe, n'apparaissait dans la vue d'aucune classe (constat C14 de `proposition_pre_rentree.md`).
+*   **Puces des filtres cachés** : dès que les semaines, la période ou les jours affichés ne sont plus à leur valeur par défaut, une puce le rappelle dans la barre (« Semaine B seule × », « T1, T2 × », « Lun., mar., jeu., ven. × ») ; sa croix rétablit le défaut.
 *   **Engrenage** : ouvre le panneau de réglages ; une pastille signale qu'au moins un réglage diffère du défaut.
 
 **Dans le panneau de réglages :**
 *   **Semaines** : deux interrupteurs côte à côte, « Semaine A » (bleu ciel) et « Semaine B » (ambre), aux couleurs des pastilles A et B des cartes de cours. Un clic allume ou éteint ; éteint, l'interrupteur est gris, en pointillé et barré. Les cours hebdomadaires restent toujours affichés. Au moins une semaine reste allumée (un clic sur la dernière allumée est sans effet) ; les deux allumées correspondent à « Toutes » (`W`), une seule à `A` ou `B`. En position « Toutes », déposer un cours non-`W` déclenche la Couche de Résolution de Semaine (voir section « Structure du Composant Grille » ci-dessus) ; avec une seule semaine affichée, aucune ambiguïté n'existe et la cellule entière est le seul point de dépose.
 *   **La période scolaire active (Sélection dynamique)** : sélection d'un type de période par menu déroulant, puis cases à cocher pour chaque période de ce type. *Règle* : sélection obligatoire d'au moins une période (voir détails dans l'US 4b).
+*   **Jours (2026-12-30)** : une case par jour où l'établissement a des créneaux, dans l'ordre de sa semaine (premier jour réglé dans les paramètres), toutes cochées par défaut. Décocher un jour retire sa colonne de la grille : ses cours ne s'y affichent plus, mais restent placés (volet des cours à placer, score et contrôles inchangés). Au moins un jour reste coché (décocher le dernier est sans effet). Un jour masqué qui n'a plus de créneau est ignoré, et un jour ajouté à la grille horaire apparaît d'office. Les onglets « Emploi du temps » des fiches, sans réglages, montrent toujours tous les jours. Le visualiseur de la gestion quotidienne reprendra ce réglage avec des valeurs relatives (`reflexion_annees_versions_edt_quotidien.md` §11.2).
 *   **Mise en page** : trois vignettes dessinées, nom dessous, explication en infobulle :
     *   *Assemblé sur la grille (Défaut)* : Affiche tous les cours correspondants aux ressources sélectionnées sur une même grille standard (les jours forment les seules colonnes).
     *   *Une colonne par ressource* : Divise chaque jour en sous-colonnes (une par ressource active sélectionnée), permettant de visualiser la journée de chaque ressource en parallèle. L'en-tête de la grille affiche le jour sur la première ligne, et le nom de chaque ressource sur la deuxième ligne.
     *   *Une grille par ressource* : Divise la zone principale en plusieurs quadrants (jusqu'à 4 grilles affichées simultanément, sur deux lignes dès trois grilles). Chaque grille affiche indépendamment l'emploi du temps complet d'une des ressources sélectionnées, **dans l'ordre où l'utilisateur les a choisies** (en ciblage automatique : classes, enseignants, salles, personnels). L'en-tête de chaque grille est un **sélecteur** (toutes ressources, tous types, avec recherche) qui remplace la ressource à la même place, avec **◀ ▶** pour la précédente ou la suivante du même type et **×** pour fermer la grille. Une tuile **« Ajouter une grille »** occupe la place libre tant qu'il y a moins de 4 grilles. Au-delà de 4 ressources, la dernière grille annonce les autres (« +1 non affichée ») ; en choisir une l'affiche à sa place. Une ressource de la Fiche T (enseignant, classe, salle ou groupe de salles, personnel) **glissée et lâchée n'importe où sur une grille** la remplace ; sur la tuile, elle s'ajoute. L'alternative sans glisser est le sélecteur de l'en-tête.
-*   **Cours composés (Compact / Détaillé)** : deux vignettes ; la vue compacte montre les cours composés, la vue détaillée le détail de leurs composants.
+*   **Cours composés (Compact / Détaillé)** : deux vignettes ; la vue compacte montre les cours composés, la vue détaillée le détail de leurs composants — sauf un cours composé **partiel** (une ressource portée par aucune séance), montré d'un bloc dans les deux vues, pour que rien de ce qu'il réserve ne disparaisse de la grille (2026-12-31, `proposition_decomposition_cours.md` D9).
 *   **Afficher le volet « Cours à placer »** : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* (voir § 2).
 *   **Gestes sur la grille** : « Créer un cours en dessinant » et « Changer la durée à la souris » (§ 8), activés par défaut, pour qui ne veut que le glisser-déposer.
 *   **Aide au placement (Heatmap)** : interrupteur, **activé par défaut** (proposé seulement si un module fournit la heatmap), qui, lorsqu'un seul cours est sélectionné **ou pendant qu'on glisse un cours**, colore chaque créneau en arrière-plan selon le score du solveur : vert (libre), orange (possible, pénalisé), rouge (impossible). Sans cours sélectionné ni glissé, la grille reste blanche. Au survol d'un créneau, et pendant un glisser sur la case visée, une **infobulle en français** donne le verdict en mots, une ligne par règle enfreinte et, pour un conflit de ressource, le cours qui l'occupe déjà (« Prof X a déjà Maths avec 6B », même si 6B n'est pas affichée) ; le score brut reste en pied d'infobulle. **Note d'intelligence du moteur** : La heatmap ne se contente pas de vérifier la disponibilité du créneau unitaire ciblé ; elle simule le démarrage complet du cours sélectionné à ce créneau précis. Si le cours possède une durée (`step`, ex: 1 heure) supérieure à la durée d'un créneau de base (ex: 30 minutes), la heatmap anticipe les débordements. Elle colorera ainsi en rouge (conflit) un créneau apparemment libre à l'instant T, s'il s'avère que le cours, en se prolongeant, entrera en collision avec une ressource occupée (salle, professeur, classe) sur le créneau suivant.
@@ -2940,6 +3111,28 @@ propose :
 Seuls les conflits stricts ouvrent la fenêtre : un dépôt qui ne fait que dégrader un objectif (vœu
 indisponible, trou) reste une simple notification. Écart avec la proposition : pas de case par cours
 gênant, puisque le placement exige de les retirer tous.
+
+**La même fenêtre, d'où que vienne le refus** (2026-12-30). Le chevauchement est contrôlé par le
+serveur, quelle que soit la façon de modifier le cours : dépôt sur la grille, Fiche T (enseignant,
+salle, semaine…), ou **fiche du cours** (créneau, semaine, durée, enseignants, salles changés dans le
+formulaire puis enregistrés). Dans tous les cas, la même fenêtre s'ouvre, avec les mêmes choix. Un
+cours **en cours de création** dont le créneau est pris n'ouvre pas la fenêtre (il n'existe pas
+encore) : un message dit quel conflit empêche l'enregistrement.
+
+**Depuis une fiche : la saisie part avec la place** (décidé le 2026-12-30). Quand le refus vient de
+l'enregistrement d'une fiche — formulaire du cours, ligne d'une liste, champ de la Fiche T —,
+l'enregistrement attend la décision prise dans la fenêtre :
+*   **« Retirer N cours et placer »** retire les cours gênants, pose le cours à la place demandée **et
+    enregistre toutes les autres modifications de la fiche** (enseignants, salles, options…), en une
+    seule opération : **tout passe ou rien**. Si l'une de ces modifications est refusée (durée qui
+    n'est pas un multiple du créneau, valeur mal formée…), rien n'est enregistré — ni la fiche, ni la
+    place, ni le retrait des cours gênants — et le message s'affiche ; la fiche garde sa saisie. Si un
+    autre cours gêne encore, la fenêtre se rouvre avec lui, la saisie toujours en attente. Après
+    succès, la fiche n'est plus « modifiée » : elle montre l'enregistrement relu. La notification
+    n'offre pas « Annuler », qui ne saurait remettre que les places ;
+*   **« Échanger les deux cours »** ne pose que les places : la fiche reste « modifiée », ses autres
+    changements sont à enregistrer de nouveau ;
+*   **« Annuler »** : rien n'est enregistré, la fiche garde sa saisie.
 
 
 ### 8. Allonger ou raccourcir un cours

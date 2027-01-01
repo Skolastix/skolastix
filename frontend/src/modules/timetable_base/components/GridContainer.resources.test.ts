@@ -7,7 +7,8 @@ import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GridContainer from './GridContainer.vue';
-import { useGridStore } from '../../../stores/grid';
+import { useGridStore } from '../stores/grid';
+import type { GridResource } from '../types';
 
 const res = (type: string, id: number, name: string) => ({ type, id, display_name: name });
 const OPTIONS = [
@@ -16,7 +17,7 @@ const OPTIONS = [
   { value: 'classroom:4', label: 'Salle 104 · salle' },
 ];
 
-function monter(activeResources: any[]) {
+function monter(activeResources: GridResource[]) {
   setActivePinia(createPinia());
   useGridStore().layoutMode = 'resource_grids';
   return mount(GridContainer, {
@@ -47,7 +48,7 @@ describe('GridContainer — grilles par ressource', () => {
     const w = monter([res('division', 1, '6A')]);
     const add = w.find('.resource-grid-add');
     expect(add.exists()).toBe(true);
-    const options = add.findComponent({ name: 'SearchableSelect' }).props('options').map((o: any) => o.value);
+    const options = add.findComponent({ name: 'SearchableSelect' }).props('options').map((o: { value: string }) => o.value);
     expect(options).not.toContain('division:1');
     expect(w.find('.resource-grids-container').classes()).toContain('grid-count-2');
   });
@@ -55,7 +56,7 @@ describe('GridContainer — grilles par ressource', () => {
   it('plus de 4 ressources : la dernière grille annonce les autres et peut en amener une', () => {
     const w = monter([res('division', 1, '6A'), res('teacher', 2, 'P2'), res('teacher', 3, 'P3'), res('teacher', 9, 'P9'), res('classroom', 4, 'Salle 104')]);
     expect(w.find('.resource-grid-add').exists()).toBe(false);
-    const more = w.findAllComponents({ name: 'SearchableSelect' }).find((c: any) => String(c.props('placeholder') || '').includes('+1'));
+    const more = w.findAllComponents({ name: 'SearchableSelect' }).find((c) => String(c.props('placeholder') || '').includes('+1'));
     expect(more).toBeTruthy();
     more!.vm.$emit('update:modelValue', 'classroom:4');
     expect(w.emitted('bring-resource')).toEqual([['classroom:4', 'teacher:9']]);

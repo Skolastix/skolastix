@@ -1,7 +1,7 @@
 // Appels du module llm_base à son backend (/api/llm, voir backend/app/modules/llm_base/routes.py).
 import { apiFetch } from '../../services/api';
-import { $gettext } from '../../i18n';
 import type { ChatContext } from './prompt';
+import type { LlmJsonSchema } from '../registry';
 
 export interface LlmStatus {
   configured: boolean;
@@ -28,32 +28,27 @@ export interface ApiMessage {
 
 export interface ToolDefinition {
   type: 'function';
-  function: { name: string; description: string; parameters: Record<string, any> };
-}
-
-async function errorMessage(response: Response): Promise<string> {
-  try {
-    const body = await response.json();
-    if (typeof body?.detail === 'string') return body.detail;
-  } catch {
-    // corps illisible : message générique ci-dessous
-  }
-  return $gettext("L'assistant ne répond pas (erreur %{status}).", { status: String(response.status) });
+  function: { name: string; description: string; parameters: LlmJsonSchema };
 }
 
 export async function fetchLlmStatus(): Promise<LlmStatus> {
   const response = await apiFetch('/api/llm/status');
-  if (!response.ok) throw new Error(await errorMessage(response));
   return response.json();
+}
+
+/** Message tel qu'envoyé au relais : sans `turn`, propre au navigateur. */
+function withoutTurn(message: ApiMessage): ApiMessage {
+  const sent = { ...message };
+  delete sent.turn;
+  return sent;
 }
 
 export async function relayChat(messages: ApiMessage[], tools: ToolDefinition[], context?: ChatContext): Promise<{ message: ApiMessage; finish_reason?: string }> {
   const response = await apiFetch('/api/llm/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: messages.map(({ turn: _turn, ...message }) => message), tools: tools.length ? tools : undefined, context }),
+    body: JSON.stringify({ messages: messages.map(withoutTurn), tools: tools.length ? tools : undefined, context }),
   });
-  if (!response.ok) throw new Error(await errorMessage(response));
   return response.json();
 }
 
@@ -64,12 +59,10 @@ export async function postJson<T>(url: string, body: unknown): Promise<T> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error(await errorMessage(response));
   return response.json();
 }
 
 export async function fetchJson<T>(url: string): Promise<T> {
   const response = await apiFetch(url);
-  if (!response.ok) throw new Error(await errorMessage(response));
   return response.json();
 }

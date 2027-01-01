@@ -1,14 +1,19 @@
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, Session
-from sqlalchemy import Integer, String, ForeignKey, UniqueConstraint, CheckConstraint
-from sqlalchemy.orm import relationship
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import CheckConstraint, ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, mark_as_copy
-from backend.app.core.i18n import _, N_
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.timetable_base.models.classroom import Classroom
+
 
 class Site(Base):
     __tablename__ = "sites"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code du site"), "placeholder": N_("ex: SITE_A")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom du site"), "placeholder": N_("ex: Site Principal")})
     # Couleur facultative, pour colorer les cours selon leur site sur la grille (spec.md BR-007, lot 5).
@@ -39,7 +44,7 @@ class SiteTravelTime(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple de sites.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     from_site_id: Mapped[int] = mapped_column(Integer, ForeignKey("sites.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Site A")})
     to_site_id: Mapped[int] = mapped_column(Integer, ForeignKey("sites.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Site B")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=15, info={"label": N_("Durée (min)"), "min": 0, "max": 180, "help": N_("Temps minimal entre deux cours qui se suivent, l'un sur chaque site, dans un sens comme dans l'autre. 0 : pas de délai.")})
@@ -56,8 +61,17 @@ class SiteTravelTime(Base):
     from_site: Mapped[Optional["Site"]] = relationship("Site", foreign_keys=[from_site_id])
     to_site: Mapped[Optional["Site"]] = relationship("Site", foreign_keys=[to_site_id])
 
+    # La paire est rangée dans l'ordre des identifiants avant toute écriture (`_order_sites`, appelé
+    # par create() et update(), par où passent la route générique, l'import et les listes intégrées)
+    # et la base refuse une paire non rangée (CHECK `check_travel_site_order`) : la règle d'unicité
+    # sur la paire rangée vaut donc dans les deux sens (A→B puis B→A : même ligne). Plus de contrôle
+    # écrit à la main avant l'écriture (décision n° 18 du suivi de l'audit, 2026-12-30) : la base
+    # refuse le doublon, avec ce message (core/models/unique.py), même entre deux écritures simultanées.
+    _unique = [
+        ("uq_site_travel_pair", ("from_site_id", "to_site_id"),
+         N_("Un temps de trajet existe déjà entre ces deux sites : il vaut dans les deux sens.")),
+    ]
     __table_args__ = (
-        UniqueConstraint("from_site_id", "to_site_id", name="uq_site_travel_pair"),
         CheckConstraint("from_site_id < to_site_id", name="check_travel_site_order"),
     )
 
@@ -73,28 +87,14 @@ class SiteTravelTime(Base):
         vals["from_site_id"], vals["to_site_id"] = min(a, b), max(a, b)
 
     @classmethod
-    def _refuse_duplicate_pair(cls, db: Session, vals: dict, current_id: Optional[int] = None) -> None:
-        a, b = vals.get("from_site_id"), vals.get("to_site_id")
-        if a is None or b is None:
-            return
-        query = db.query(cls).filter(cls.from_site_id == a, cls.to_site_id == b)
-        if current_id is not None:
-            query = query.filter(cls.id != current_id)
-        if query.first() is not None:
-            raise ValueError(_("Un temps de trajet existe déjà entre ces deux sites : il vaut dans les deux sens."))
-
-    @classmethod
     def create(cls, db: Session, vals: dict):
         vals = dict(vals)
         cls._order_sites(vals)
-        cls._refuse_duplicate_pair(db, vals)
         return super().create(db, vals)
 
     def update(self, db: Session, vals: dict):
         vals = dict(vals)
         self._order_sites(vals, self)
-        if "from_site_id" in vals or "to_site_id" in vals:
-            self._refuse_duplicate_pair(db, vals, self.id)
         return super().update(db, vals)
 
     @constrains("teacher_change_moment", "division_change_moment")

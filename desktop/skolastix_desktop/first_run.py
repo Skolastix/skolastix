@@ -40,6 +40,7 @@ def default_database_exists() -> bool:
     par une simple connexion, par exemple le nettoyage du mode exclusif au démarrage du serveur
     lors d'un premier lancement interrompu) compte comme absent."""
     import sqlite3
+
     from backend.app.core import db_registry
 
     path = db_registry._sqlite_directory() / f"{db_registry.DEFAULT_DB_NAME}.db"
@@ -70,6 +71,7 @@ def initialize_empty(account: AdminAccount) -> None:
     validate_admin(account)
     from argon2 import PasswordHasher
     from sqlalchemy import text
+
     from backend.app.core.database import SessionLocal
     from backend.app.core.init_db import init_prod_data
 
@@ -97,7 +99,8 @@ def initialize_empty(account: AdminAccount) -> None:
         raise
     finally:
         db.close()
-    logger.info("Base vide initialisée, compte administrateur %s créé.", email)
+    # Pas d'adresse dans le journal (audit d'architecture, SEC-5 point 8).
+    logger.info("Base vide initialisée, compte administrateur créé.")
 
 
 def initialize_demo() -> None:

@@ -30,10 +30,10 @@ inscrit en 1.0.0, sans installation ; ses scripts de migration suivants s'appliq
 from __future__ import annotations
 
 import importlib
-from contextlib import contextmanager
 import logging
 import re
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -88,8 +88,9 @@ def read_installed(connection) -> Optional[dict]:
 
 def detect_core_changes(connection) -> list[str]:
     """
-    Ajouts du SOCLE que la base n'a pas encore : tables et colonnes déclarées par les modèles
-    (ex. une colonne posée sur `Base`, comme `external_id`), groupes système déclarés par
+    Ajouts du SOCLE que la base n'a pas encore : tables, colonnes et index déclarés par les modèles
+    (ex. une colonne posée sur `Base`, comme `external_id` ; les index des clés étrangères), index
+    redondants à retirer, ligne unique du mode exclusif, groupes système déclarés par
     `core/security.json` (ex. « Export de données »). Le socle n'a pas de numéro de version comme
     un module : sans cette détection, une base existante ne les recevrait qu'à la prochaine montée
     de version d'un module. Lecture seule ; une base sans table `ir_modules` (création, ou base
@@ -102,6 +103,11 @@ def detect_core_changes(connection) -> list[str]:
 
     changes = missing_schema(connection, Base.metadata)
     tables = set(inspect(connection).get_table_names())
+    from backend.app.core.exclusive_mode import exclusive_mode_state, row_missing
+
+    if exclusive_mode_state.name in tables and row_missing(connection):
+        # La ligne naît avec la table ; une base plus ancienne la reçoit ici (BACK-8 point 3).
+        changes.append(f"ligne {exclusive_mode_state.name}")
     if "res_groups" in tables:
         from backend.app.core.models.access import IrModelAccess, ResGroup
 
@@ -213,11 +219,11 @@ def _run_migrations(db: Session, manifest: Manifest, installed: Version, phase: 
 
 def apply_plan(db: Session, plan: Plan, modules: list[Manifest]) -> None:
     """Les quatre temps de la mise à niveau, dans une transaction (l'appelant valide ou annule)."""
+    from backend.app.core.models.base import Base
     from backend.app.core.modules.data import load_data
     from backend.app.core.modules.schema import add_missing_schema
     from backend.app.core.modules.security import sync_rights
     from backend.app.core.modules.state import ir_modules
-    from backend.app.core.models.base import Base
 
     upgraded = {manifest.name: version for manifest, version in plan.upgraded}
     new = {manifest.name for manifest in plan.new}
@@ -231,9 +237,13 @@ def apply_plan(db: Session, plan: Plan, modules: list[Manifest]) -> None:
         elif manifest.name in upgraded:
             _run_migrations(db, manifest, upgraded[manifest.name], "pre")
 
-    # 2. ajouts automatiques
+    # 2. ajouts automatiques (dont la ligne unique du mode exclusif, lue à chaque requête sans
+    # être recréée à la volée)
     for change in add_missing_schema(db.connection(), Base.metadata):
         logger.info("Ajout automatique : %s", change)
+    from backend.app.core.exclusive_mode import ensure_row
+
+    ensure_row(db.connection())
 
     # 3. données initiales, post_install / scripts post_
     for manifest in modules:
@@ -282,6 +292,15 @@ def install_new_database(session_factory) -> None:
         db.close()
 
 
+# Base en retard sur les modules chargés, ou dont la mise à niveau a échoué (resolve_database : 503).
+from backend.app.core.errors import declare_error_code as _declare_error_code  # noqa: E402
+from backend.app.core.i18n import N_ as _N  # noqa: E402
+
+DATABASE_UPGRADE_REQUIRED = _declare_error_code(
+    "DATABASE_UPGRADE_REQUIRED", 503, _N("Cette base doit être mise à niveau avant d'être utilisée."))
+DATABASE_UPGRADE_FAILED = _declare_error_code("DATABASE_UPGRADE_FAILED", 503, _N("La mise à niveau de cette base a échoué."))
+
+
 class DatabaseUnavailable(Exception):
     def __init__(self, slug: str, code: str, message: str):
         super().__init__(message)
@@ -322,26 +341,35 @@ def upgrade_database(slug: str, *, backup: bool = True) -> Plan:
     )
     backup_path = db_admin_ops.backup_database(slug) if backup else None
     restored = True
-    # MODE SYSTÈME assumé : mise à niveau d'une base au démarrage ou en ligne de commande, hors de
-    # toute requête — aucun utilisateur à qui rapporter ces écritures (schéma, données livrées,
-    # droits), qui ne doivent de toute façon dépendre des droits de personne.
-    db = db_registry.sessionmaker_for(slug)()
+    from backend.app.core.models.base import sqlite_foreign_keys_suspended
+
     try:
-        apply_plan(db, plan, modules)
-        db.commit()
+        # Clés étrangères suspendues sous SQLite : les scripts de migration recréent des tables
+        # (schema.py), dont le `DROP TABLE` déclencherait sinon les `ON DELETE CASCADE` des tables
+        # qui les référencent (audit BACK-7). Comme avant que SQLite ne les applique.
+        with sqlite_foreign_keys_suspended(engine) as connection:
+            # MODE SYSTÈME assumé : mise à niveau d'une base au démarrage ou en ligne de commande,
+            # hors de toute requête — aucun utilisateur à qui rapporter ces écritures (schéma,
+            # données livrées, droits), qui ne doivent de toute façon dépendre des droits de personne.
+            db = db_registry.sessionmaker_for(slug)(bind=connection)
+            try:
+                apply_plan(db, plan, modules)
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+            finally:
+                db.close()
     except Exception:
-        db.rollback()
-        db.close()
         if backup_path is not None:
             try:
-                db_admin_ops.restore_database(slug, backup_path.read_bytes())
+                db_admin_ops.restore_database(slug, backup_path.read_bytes(), trusted=True)
             except Exception:
                 # Restauration impossible : la sauvegarde est la seule copie saine, on la garde.
                 restored = False
                 logger.exception("Base %s : restauration impossible ; sauvegarde conservée dans %s", slug, backup_path)
         raise
     finally:
-        db.close()
         if backup_path is not None and restored:
             backup_path.unlink(missing_ok=True)
     return plan
@@ -369,7 +397,7 @@ def ensure_database_ready(slug: str) -> None:
                     _STATUS[slug] = status
     state, message = status
     if state != "ready":
-        raise DatabaseUnavailable(slug, "DATABASE_UPGRADE_REQUIRED" if state == "upgrade_required" else "DATABASE_UPGRADE_FAILED", message)
+        raise DatabaseUnavailable(slug, DATABASE_UPGRADE_REQUIRED if state == "upgrade_required" else DATABASE_UPGRADE_FAILED, message)
 
 
 @contextmanager

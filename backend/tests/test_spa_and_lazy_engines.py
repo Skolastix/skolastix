@@ -1,8 +1,11 @@
 """
 Service de l'IHM compilée par le process FastAPI (core/spa.py), commun à tous les déploiements
 compilés (serveur derrière Caddy, distribution Windows autonome), et registres de moteurs
-paresseux (engine_protocol.lazy_engine — démarrer sans le paquet `timefold`).
+paresseux (engine_protocol.register_engine — démarrer sans le paquet `timefold`).
 """
+import sys
+from pathlib import Path
+
 import pytest
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
@@ -10,7 +13,6 @@ from starlette.routing import Mount, Route
 from starlette.testclient import TestClient
 
 from backend.app.core.spa import UI_CSP, SpaStaticFiles
-from backend.app.modules.timetable_solver.models.engine_protocol import lazy_engine, resolve_engine
 
 
 @pytest.fixture
@@ -37,6 +39,13 @@ def test_index_is_served_with_ui_csp_and_no_cache(spa_client):
     assert response.headers["cache-control"] == "no-cache"
     assert response.headers["content-security-policy"] == UI_CSP
     assert "'wasm-unsafe-eval'" in UI_CSP and "'unsafe-eval'" not in UI_CSP.replace("'wasm-unsafe-eval'", "")
+
+
+def test_ui_csp_allows_no_third_party_origin():
+    """Les polices sont hébergées avec l'application : plus aucun domaine tiers dans la CSP, Google
+    Fonts compris (audit d'architecture, SEC-5 point 4)."""
+    assert "googleapis" not in UI_CSP and "gstatic" not in UI_CSP
+    assert "https://" not in UI_CSP and "http://" not in UI_CSP
 
 
 def test_unknown_route_falls_back_to_index(spa_client):
@@ -108,25 +117,75 @@ def test_the_real_application_serves_the_ui_and_keeps_api_404s_as_json():
     assert client.get("/api/health").json()["status"] == "online"
 
 
-def test_lazy_engine_resolves_only_when_selected():
-    registry = {
-        "solverforge": lazy_engine("backend.app.modules.timetable_solver.models.engine_protocol", "TerminationPolicy"),
-        "absent": lazy_engine("module_qui_n_existe_pas.adapter", "ENGINE"),
-    }
-    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
-    assert resolve_engine(registry, "solverforge") is TerminationPolicy
-    with pytest.raises(NotImplementedError, match="indisponible dans cette installation"):
-        resolve_engine(registry, "absent")
-    with pytest.raises(NotImplementedError, match="non disponible"):
-        resolve_engine(registry, "inconnu")
+@pytest.mark.requires_modules("timetable_solver")
+def test_registered_engine_resolves_only_when_selected():
+    """Registre unique des moteurs (engine_protocol.register_engine, audit d'architecture MOD-3) :
+    une inscription est une chaîne « module:NOM », chargée au premier `resolve_engine` qui la
+    choisit ; un moteur absent ou non inscrit lève une erreur explicite."""
+    # Import dans le test : sans le module (passe « sans module », architecture.md § 28.D), le
+    # reste du fichier tourne.
+    from backend.app.modules.timetable_solver.models import engine_protocol as ep
+
+    domain = "TEST_DOMAIN_LAZY"
+    try:
+        ep.register_engine(domain, "solverforge", "backend.app.modules.timetable_solver.models.engine_protocol:TerminationPolicy")
+        ep.register_engine(domain, "timefold", "module_qui_n_existe_pas.adapter:ENGINE")
+        assert ep.resolve_engine(domain, "solverforge") is ep.TerminationPolicy
+        with pytest.raises(NotImplementedError, match="indisponible dans cette installation"):
+            ep.resolve_engine(domain, "timefold")
+        assert ep.missing_requirements(domain, "timefold") == ["module_qui_n_existe_pas.adapter"]
+        with pytest.raises(NotImplementedError, match="non disponible pour le domaine"):
+            ep.resolve_engine("COURSE_PLACEMENT", "inconnu")
+        with pytest.raises(NotImplementedError, match="Domaine de calcul inconnu"):
+            ep.resolve_engine("DOMAINE_INCONNU", "solverforge")
+    finally:
+        ep._REGISTRY.pop(domain, None)
 
 
 @pytest.mark.requires_modules("timetable_solver")
-def test_entry_registries_do_not_import_timefold_eagerly():
+def test_engines_register_themselves_without_loading_timefold():
+    """Chaque moteur s'inscrit pour chaque domaine qu'il traite, et l'inscription ne charge ni
+    Timefold ni la JVM : les points d'entrée n'ont plus de dictionnaire de moteurs."""
     import importlib
+    import subprocess
+
+    from backend.app.modules.timetable_solver.models import engine_protocol as ep
+
+    for domain in (ep.COURSE_PLACEMENT, ep.CLASSROOM_ASSIGNMENT):
+        engines = ep.registered_engines(domain)
+        assert "solverforge" in engines, domain
+        assert all(":" in entry.ref for entry in engines.values())
     for name in ("course_placement_solver", "classroom_assignment_solver", "optimize_pipeline_solver"):
         module = importlib.import_module(f"backend.app.modules.timetable_solver.models.{name}")
-        registries = [v for k, v in vars(module).items() if k.endswith("_ENGINES")]
-        assert registries, name
-        for registry in registries:
-            assert all(isinstance(entry, str) for entry in registry.values()), name
+        assert not [key for key in vars(module) if key.endswith("_ENGINES")], name
+    # Processus neuf : inscrire les moteurs, charger les trois points d'entrée et vérifier au
+    # démarrage n'importent ni Timefold ni JPype.
+    code = (
+        "import sys\n"
+        "from backend.app.modules.timetable_solver.models import course_placement_solver, classroom_assignment_solver, optimize_pipeline_solver\n"
+        "from backend.app.modules.timetable_solver.models.engine_protocol import assert_engine_available\n"
+        "assert_engine_available('solverforge')\n"
+        "loaded = [m for m in sys.modules if m.startswith(('timefold', 'jpype')) or m.endswith('timefold_engine.course_placement_adapter')]\n"
+        "print(loaded)\n"
+    )
+    repo = Path(__file__).resolve().parents[2]
+    result = subprocess.run([sys.executable, "-c", code], cwd=repo, capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().splitlines()[-1] == "[]"
+
+
+@pytest.mark.requires_modules("timetable_solver")
+def test_register_engine_refuses_unknown_names_and_conflicts():
+    from backend.app.modules.timetable_solver.models import engine_protocol as ep
+
+    with pytest.raises(ValueError, match="Moteur inconnu"):
+        ep.register_engine("TEST_DOMAIN_X", "solverforg", "a.b:C")
+    with pytest.raises(ValueError, match="Référence de moteur invalide"):
+        ep.register_engine("TEST_DOMAIN_X", "solverforge", "a.b")
+    try:
+        ep.register_engine("TEST_DOMAIN_X", "solverforge", "a.b:C")
+        ep.register_engine("TEST_DOMAIN_X", "solverforge", "a.b:C")  # réinscription identique : sans effet
+        with pytest.raises(ValueError, match="déjà inscrit"):
+            ep.register_engine("TEST_DOMAIN_X", "solverforge", "a.b:D")
+    finally:
+        ep._REGISTRY.pop("TEST_DOMAIN_X", None)

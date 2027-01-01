@@ -10,15 +10,17 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models import School
 from backend.app.core.models.base import Base
 from backend.app.core.modules.data import load_data
 from backend.app.core.modules.manifest import read_manifest
 from backend.app.modules.base_school.models.ref_city import RefCity
 from backend.app.modules.base_school.models.ref_country import RefCountry
+from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school_french.models.ref_academie import RefAcademie
 from backend.app.modules.base_school_french.models.ref_department import (
-    RefDepartement, department_code_from_insee, department_code_from_zip,
+    RefDepartement,
+    department_code_from_insee,
+    department_code_from_zip,
 )
 from backend.tests.db_test_utils import make_test_engine
 

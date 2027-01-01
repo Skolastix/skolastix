@@ -19,8 +19,8 @@ dépend et lit `.get()` juste après — retourne bien la valeur par défaut, pa
 d'une requête (vérifié de la même façon : `.set(...)` au niveau middleware, lu correctement par la
 suite, sync ou async) — c'est le seul endroit qui garantisse la propagation.
 """
-from contextvars import ContextVar
 import logging
+from contextvars import ContextVar
 
 current_db_slug: ContextVar[str] = ContextVar("current_db_slug", default="-")
 

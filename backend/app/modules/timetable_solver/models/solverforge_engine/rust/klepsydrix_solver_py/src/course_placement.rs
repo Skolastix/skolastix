@@ -15,7 +15,8 @@ use klepsydrix_solver_core::course_placement::{
     TimeslotInput, MANAGER,
 };
 use klepsydrix_solver_core::course_placement::quality::{placement_issues, progress_metrics, timetable_quality, QualityProfile};
-use solverforge::{analyze, SolverEvent};
+use klepsydrix_solver_core::course_placement::score::score_detail;
+use solverforge::SolverEvent;
 
 /// Miroirs PyO3 de `TimeslotInput`/`PreferenceInput`/`CourseInput`/... (`klepsydrix_solver_core::
 /// course_placement`, voir le commentaire de module juste avant `TimeslotInput` dans `domain.rs`)
@@ -560,23 +561,16 @@ fn score_course_placement(
         timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
         divisions, course_to_course_constraints, group_demands, half_board, sites, 0, false, None,
     );
-    let analysis = analyze(&schedule);
-    // `fold`, PAS `.collect()` direct : `subject_default_incompatible_same_day` (constraints.rs)
-    // est portée comme DEUX `IncrementalConstraint` Rust distincts partageant le MÊME `.named()`
-    // (une pénalité "de base" + une récompense d'annulation en cas d'override — voir son docstring
-    // pour la justification complète). Un `.collect()` naïf vers `HashMap` écraserait silencieusement
-    // la première entrée par la seconde (clé dupliquée) au lieu de sommer leurs scores — jamais un
-    // souci pour les 55 autres contraintes (noms tous uniques), mais une vraie régression pour
-    // celle-ci spécifiquement si on n'y prend pas garde.
-    let mut breakdown: HashMap<String, (i64, i64, i64, usize)> = HashMap::new();
-    for c in analysis.constraints {
-        let entry = breakdown.entry(c.name).or_insert((0, 0, 0, 0));
-        entry.0 += c.score.hard();
-        entry.1 += c.score.medium();
-        entry.2 += c.score.soft();
-        entry.3 += c.match_count;
-    }
-    (analysis.score.hard(), analysis.score.medium(), analysis.score.soft(), breakdown)
+    // Même calcul que le navigateur (`klepsydrix_solver_wasm::course_placement_score`) : un seul
+    // code, `score::score_detail` (un `analyze()` agrégé par nom de règle, doublons de nom sommés —
+    // voir son commentaire), pour que le score du mode client soit identique à celui du serveur.
+    let detail = score_detail(&schedule);
+    let breakdown: HashMap<String, (i64, i64, i64, usize)> = detail
+        .constraints
+        .into_iter()
+        .map(|c| (c.name, (c.hard, c.medium, c.soft, c.count)))
+        .collect();
+    (detail.hard, detail.medium, detail.soft, breakdown)
 }
 
 /// Trous hebdomadaires de l'emploi du temps en base (tableau de bord, architecture.md § 28.Q) —

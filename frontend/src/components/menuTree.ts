@@ -6,33 +6,34 @@
 // déjà l'arbre récursivement (assemblage des ui.json, validation des ids, filtrage par droits).
 import type { InjectionKey, Ref } from 'vue';
 import type { Panel } from '../types';
+import type { MenuNode } from '../types/ui';
 import type { ScreenBadge, StepState } from '../utils/tiles';
 
-export interface NotebookNode {
-  id: string;
-  title: string;
-  icon?: string;
-  backgroundColor?: string;
-  // Teinte du module, sur une racine du menu : nom de la palette contrôlée (teal, slate, violet,
-  // raspberry), voir hueClass.
-  borderColor?: string;
+/**
+ * Nœud du menu tel que `/api/ui/menus` le renvoie : celui du ui.json (`MenuNode`, une seule
+ * définition, types/ui.ts — rubrique `children`, écran `panels`, action `action`, teinte
+ * `borderColor`, rubrique guidée `guided` et étape `step`, `wideScreenOnly`, page du guide `guide`…),
+ * dont les panneaux portent les droits ajoutés par le serveur (`Panel`).
+ */
+export type NotebookNode = Omit<MenuNode, 'children' | 'panels'> & {
   children?: NotebookNode[];
-  layout?: 'VERTICAL' | 'HORIZONTAL';
   panels?: Panel[];
-  // Feuille "action pure" (pas de navigation) : au lieu de devenir la feuille active et de changer
-  // le contenu affiché, un clic déclenche uniquement trigger-action — le contenu déjà à l'écran
-  // reste inchangé derrière la popin ouverte par cette action (voir App.vue, onTriggerAction).
-  action?: { resourceKey: string; actionId: string };
-  // Rubrique guidée (racine) et étape du tableau de bord d'un de ses sous-groupes : pastilles
-  // d'état et compteurs (useMenuGuidance, architecture.md § 28.Q).
-  guided?: boolean;
-  step?: string;
-  // Entrée réservée aux écrans d'au moins 640 px (ex. lancer un calcul) : masquée sur téléphone par
-  // une seule règle CSS (spec.md, « Tablette et téléphone »).
-  wideScreenOnly?: boolean;
-  // Page du guide en ligne (et ancre) qui traite cet écran, ouverte par le menu « Aide »
-  // (`school-head-guide#52-classes`) ; héritée de la rubrique parente si l'écran n'en a pas.
-  guide?: string;
+};
+
+/**
+ * Feuilles « action » qui demandent à s'ouvrir d'elles-mêmes tant qu'une ressource est vide
+ * (`action.autoOpenWhenEmpty`, déclaré dans ui.json — ex. l'assistant « Grille horaire » du module
+ * timetable_base tant qu'aucun créneau n'existe), dans l'ordre du menu. Mécanisme déclaratif : le
+ * menu ne connaît ni l'assistant ni la ressource (audit d'architecture MOD-2). L'arbre reçu de
+ * /api/ui/menus est déjà filtré par droits (filter_menu_for_user) : une action n'y survit que si
+ * l'utilisateur a le droit d'ÉCRITURE sur son resourceKey.
+ */
+export function autoOpenActionNodes(nodes: NotebookNode[], found: NotebookNode[] = []): NotebookNode[] {
+  for (const node of nodes) {
+    if (node.action?.autoOpenWhenEmpty) found.push(node);
+    if (node.children) autoOpenActionNodes(node.children, found);
+  }
+  return found;
 }
 
 /** Une feuille et ses ancêtres, de la racine du menu à son parent direct. */

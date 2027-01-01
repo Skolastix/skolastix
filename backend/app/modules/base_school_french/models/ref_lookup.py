@@ -10,9 +10,10 @@ référentiels à nomenclature OUVERTE : RefRegime, RefLegalGuardian, RefTitle (
 fermées et seedées) ne passent jamais par ici, une valeur inconnue y est simplement laissée de
 côté plutôt qu'inventée.
 """
+from typing import Optional
 
 
-def find_or_create_ref(db, model, code: str, name: str = None):
+def find_or_create_ref(db, model, code: str, name: Optional[str] = None):
     code = (code or "").strip()
     if not code:
         return None

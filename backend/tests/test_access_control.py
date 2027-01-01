@@ -4,13 +4,23 @@ architecture.md, plan "Multi-SGBD, Multi-Base, Utilisateurs/IDP, Droits, Console
 destiné à accueillir tout futur test lié aux droits/habilitations.
 """
 import json
+
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base, AccessDeniedError
-from backend.app.core.models import (
-    School, Discipline, Subject, Division, Mef, MefDivision, RefGrade, Student, Course,
-    User, ResGroup, IrModelAccess, SystemSetting, Teacher, Modality, RefWeightingCoefficient,
-)
+
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
+from backend.app.core.models.base import AccessDeniedError, Base
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.modality import Modality
+from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs des modules base_school_french (codes nationaux…)
@@ -70,7 +80,8 @@ class TestRpcGuard:
     """
     def test_undecorated_method_refused_when_user_set(self, db_session):
         from fastapi import HTTPException
-        from backend.app.core.api.generic import make_class_call_endpoint, CallPayload
+
+        from backend.app.core.api.generic import CallPayload, make_class_call_endpoint
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Tout"})
@@ -84,7 +95,7 @@ class TestRpcGuard:
         assert exc_info.value.status_code == 403
 
     def test_decorated_method_allowed_with_matching_access(self, db_session):
-        from backend.app.core.api.generic import make_instance_call_endpoint, CallPayload
+        from backend.app.core.api.generic import CallPayload, make_instance_call_endpoint
 
         school = School.create(db_session, {"uai": "1234567A", "name": "Test"})  # mode système
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
@@ -100,7 +111,8 @@ class TestRpcGuard:
     def test_decorated_method_refused_without_matching_access(self, db_session):
         """Lecture seule accordée (l'instance est visible) mais pas écriture (exigée par la méthode) : 403, pas 404."""
         from fastapi import HTTPException
-        from backend.app.core.api.generic import make_instance_call_endpoint, CallPayload
+
+        from backend.app.core.api.generic import CallPayload, make_instance_call_endpoint
 
         school = School.create(db_session, {"uai": "1234567A", "name": "Test"})  # mode système
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
@@ -117,13 +129,15 @@ class TestRpcGuard:
 
 class TestTimetableEndpointsGuard:
     """
-    backend/app/modules/timetable_base/timetable_routes.py (/api/timetable/*) ne passe pas par le CRUD générique — voir
-    architecture.md, "audit des contournements". _require_course_access() y a été ajouté
-    explicitement ; ce test vérifie qu'il bloque bien plutôt que de se fier à la seule lecture du code.
+    Les routes du calcul (/api/solver/score, heatmap, stop…) et `Course.reset_placements` (remise à zéro de la
+    grille, appelée par le mécanisme générique des méthodes) portent sur TOUS les cours — voir
+    architecture.md, "audit des contournements". `require_model_access(db, Course, …)`
+    (core/access_control.py) y est appelé explicitement ; ce test vérifie qu'il bloque bien plutôt que de se fier à la seule
+    lecture du code.
     """
     @pytest.mark.requires_modules("timetable_solver")
     def test_score_endpoint_requires_read_access(self, db_session):
-        from fastapi import HTTPException
+        from backend.app.core.models.base import AccessDeniedError
         from backend.app.modules.timetable_solver.timetable_routes import get_score
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
@@ -131,13 +145,14 @@ class TestTimetableEndpointsGuard:
         group.update(db_session, {"user_ids": [user.id]})
         _make_user_as(db_session, user.id)
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(AccessDeniedError) as exc_info:
             get_score(school_id=None, db=db_session)
-        assert exc_info.value.status_code == 403
+        assert exc_info.value.status == 403
 
     def test_reset_endpoint_requires_write_access(self, db_session):
-        from fastapi import HTTPException
-        from backend.app.modules.timetable_base.timetable_routes import reset
+        from backend.app.core.models.base import AccessDeniedError
+        from backend.app.modules.timetable_base.models.course import Course
+        reset = Course.reset_placements
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Lecture seule Cours"})
@@ -145,12 +160,13 @@ class TestTimetableEndpointsGuard:
         IrModelAccess.create(db_session, {"model": "courses", "group_id": group.id, "perm_read": True, "perm_write": False})
         _make_user_as(db_session, user.id)
 
-        with pytest.raises(HTTPException) as exc_info:
-            reset(db=db_session)
-        assert exc_info.value.status_code == 403
+        with pytest.raises(AccessDeniedError) as exc_info:
+            reset(db_session)
+        assert exc_info.value.status == 403
 
     def test_reset_endpoint_allowed_with_write_access(self, db_session):
-        from backend.app.modules.timetable_base.timetable_routes import reset
+        from backend.app.modules.timetable_base.models.course import Course
+        reset = Course.reset_placements
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Écriture Cours"})
@@ -158,18 +174,19 @@ class TestTimetableEndpointsGuard:
         IrModelAccess.create(db_session, {"model": "courses", "group_id": group.id, "perm_read": True, "perm_write": True})
         _make_user_as(db_session, user.id)
 
-        result = reset(db=db_session)
+        result = reset(db_session)
         assert result == {"status": "success"}
 
     def test_write_endpoint_refused_when_write_right_carries_a_domain(self, db_session):
         """
-        Cœur du traitement dissymétrique (voir endpoints.py::_require_course_access) : `perm_write`
+        Cœur du traitement dissymétrique (voir core/access_control.py::require_model_access) : `perm_write`
         assorti d'un domaine signifie « vous pouvez écrire sur CE sous-ensemble ». Or /reset écrit
         sur TOUS les cours et ne sait pas se restreindre — le laisser passer ferait déborder
         l'écriture hors du domaine, exactement ce que le domaine interdit.
         """
-        from fastapi import HTTPException
-        from backend.app.modules.timetable_base.timetable_routes import reset
+        from backend.app.core.models.base import AccessDeniedError
+        from backend.app.modules.timetable_base.models.course import Course
+        reset = Course.reset_placements
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Écriture Cours restreinte"})
@@ -180,10 +197,10 @@ class TestTimetableEndpointsGuard:
         })
         _make_user_as(db_session, user.id)
 
-        with pytest.raises(HTTPException) as exc_info:
-            reset(db=db_session)
-        assert exc_info.value.status_code == 403
-        assert "ensemble des cours" in exc_info.value.detail
+        with pytest.raises(AccessDeniedError) as exc_info:
+            reset(db_session)
+        assert exc_info.value.status == 403
+        assert "tous les enregistrements de courses" in exc_info.value.message
 
     @pytest.mark.requires_modules("timetable_solver")
 
@@ -206,26 +223,60 @@ class TestTimetableEndpointsGuard:
 
         get_score(school_id=None, db=db_session)  # ne lève pas
 
+    @pytest.mark.requires_modules("timetable_solver")
+    def test_solver_problem_is_read_in_system_mode_unless_course_read_carries_a_domain(self, db_session, monkeypatch):
+        """
+        Problème du calcul (`GET /api/solver/{kind}/problem`, architecture.md §18.F) : lu en mode
+        système, comme le score — sinon le calcul, le score et l'aide au placement du navigateur
+        portaient sur un problème amputé de ce que l'utilisateur ne peut pas lire. Sauf en aperçu
+        pour un lecteur dont le droit sur les cours a un domaine : ce ne sont pas des agrégats, il
+        ne reçoit pas les données brutes des cours qu'il ne voit pas.
+        """
+        from backend.app.core.system_mode import current_user_id
+        from backend.app.modules.timetable_solver import solver_routes
+
+        seen = []
+        monkeypatch.setitem(solver_routes._PROBLEM_BUILDERS, "COURSE_PLACEMENT",
+                            lambda db, *args: seen.append(current_user_id(db)) or {})
+        reader = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
+        restricted = User.create(db_session, {"first_name": "B", "last_name": "B", "email": None})
+        for user, name, domain in ((reader, "Lecture Cours", None),
+                                   (restricted, "Lecture Cours restreinte", [("divisions.students.user_id", "=", "user.id")])):
+            group = ResGroup.create(db_session, {"name": name})
+            group.update(db_session, {"user_ids": [user.id]})
+            IrModelAccess.create(db_session, {"model": "courses", "group_id": group.id, "perm_read": True,
+                                              "domain": json.dumps(domain) if domain else None})
+
+        _make_user_as(db_session, reader.id)
+        solver_routes.get_solver_problem(kind="COURSE_PLACEMENT", preview=True, db=db_session)
+        assert seen == [None], "lecture de tous les cours : mode système"
+
+        _make_user_as(db_session, restricted.id)
+        solver_routes.get_solver_problem(kind="COURSE_PLACEMENT", preview=True, db=db_session)
+        assert seen[-1] == restricted.id, "lecteur restreint, aperçu : problème filtré par ses droits"
+
     def test_endpoint_refuses_when_user_flag_is_absent(self, db_session):
         """
-        Fail-closed, contrairement au reste du moteur de droits : `_require_course_access` n'est
+        Fail-closed, contrairement au reste du moteur de droits : `require_model_access` n'est
         appelée que depuis des routes HTTP, où `current_db_user` (dépendance de routeur, garantie
         au démarrage par core/route_guard.py) a toujours posé le drapeau. Son absence ne peut donc
         signaler qu'un câblage cassé — pas un mode système légitime, et surtout pas une raison de
         laisser passer une remise à zéro de TOUS les cours.
         """
-        from backend.app.modules.timetable_base.timetable_routes import reset
+        from backend.app.modules.timetable_base.models.course import Course
+        reset = Course.reset_placements
 
         # Aucun _make_user_as() : le drapeau reste absent.
         with pytest.raises(RuntimeError, match="câblage de routage"):
-            reset(db=db_session)
+            reset(db_session)
 
     def test_write_endpoint_allowed_when_another_group_grants_write_without_domain(self, db_session):
         """
         Même règle de combinaison que partout ailleurs (access_domain_clause) : une seule ligne
         SANS domaine suffit à lever la restriction, y compris venue d'un autre groupe.
         """
-        from backend.app.modules.timetable_base.timetable_routes import reset
+        from backend.app.modules.timetable_base.models.course import Course
+        reset = Course.reset_placements
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         restreint = ResGroup.create(db_session, {"name": "Écriture restreinte"})
@@ -242,6 +293,62 @@ class TestTimetableEndpointsGuard:
         _make_user_as(db_session, user.id)
 
         assert reset(db=db_session) == {"status": "success"}
+
+
+class TestStudentTimetableMethod:
+    """
+    Emploi du temps effectif d'un élève (filtre « Élèves » du visualiseur) : méthode de LECTURE
+    `Student.timetable`, appelée par le mécanisme générique (`/api/generic/students/{id}/call/
+    timetable`, décision n° 13 du suivi de l'audit d'architecture). Mêmes droits que l'ancienne route
+    `GET /api/timetable/students/{id}/timetable` : l'élève lu avec le filtre de lecture (404 hors de
+    portée), droit de lecture de `students`, droit de lecture de `courses`.
+    """
+    def _user(self, db, rights: dict):
+        user = User.create(db, {"first_name": "A", "last_name": "A", "email": None})
+        group = ResGroup.create(db, {"name": "Lecture emploi du temps"})
+        group.update(db, {"user_ids": [user.id]})
+        for model, extra in rights.items():
+            IrModelAccess.create(db, {"model": model, "group_id": group.id, "perm_read": True, **extra})
+        _make_user_as(db, user.id)
+        return user
+
+    def _call(self, db, student_id):
+        from backend.app.core.api.generic import CallPayload, make_instance_call_endpoint
+        return make_instance_call_endpoint(Student)(student_id, "timetable", CallPayload(args=[], kwargs={}), db)
+
+    def test_read_rights_on_students_and_courses_suffice(self, db_session):
+        student, _course, _other = _make_student_with_course(db_session)
+        # Classe de l'élève : lue sous ses propres droits (nom affiché), comme avec l'ancienne route.
+        self._user(db_session, {"students": {}, "courses": {}, "divisions": {}})
+        body = self._call(db_session, student.id)
+        assert set(body) == {"date", "student", "fragments"}
+        assert body["student"]["id"] == student.id and body["student"]["division"] == "6ème A"
+        assert body["fragments"] == []  # aucun cours placé
+
+    def test_course_read_right_still_required(self, db_session):
+        student, _course, _other = _make_student_with_course(db_session)
+        self._user(db_session, {"students": {}, "divisions": {}})
+        with pytest.raises(AccessDeniedError) as exc_info:
+            self._call(db_session, student.id)
+        assert exc_info.value.status == 403
+
+    def test_student_read_right_required(self, db_session):
+        """Sans droit de lecture des élèves, l'élève est invisible : 404, comme l'ancienne route
+        (`Student.read` filtré ne le rendait pas)."""
+        from fastapi import HTTPException
+        student, _course, _other = _make_student_with_course(db_session)
+        self._user(db_session, {"courses": {}, "divisions": {}})
+        with pytest.raises(HTTPException) as exc_info:
+            self._call(db_session, student.id)
+        assert exc_info.value.status_code == 404
+
+    def test_student_outside_the_read_domain_is_not_found(self, db_session):
+        from fastapi import HTTPException
+        student, _course, _other = _make_student_with_course(db_session)
+        self._user(db_session, {"students": {"domain": json.dumps([("user_id", "=", "user.id")])}, "courses": {}, "divisions": {}})
+        with pytest.raises(HTTPException) as exc_info:
+            self._call(db_session, student.id)
+        assert exc_info.value.status_code == 404
 
 
 class TestBrowse:
@@ -313,38 +420,6 @@ class TestBrowse:
         assert Course.browse(db_session, []) == []
 
 
-class TestDisplayNameUnchecked:
-    def test_display_name_endpoint_bypasses_read_restriction(self, db_session):
-        """
-        Voir architecture.md, "display_name d'une relation non lisible" : un utilisateur SANS
-        aucun droit de lecture sur schools doit quand même pouvoir résoudre le libellé d'une école
-        référencée ailleurs (ex: pour l'affichage d'un menu déroulant) — jamais ses autres champs.
-        """
-        from backend.app.core.api.generic import make_display_name_endpoint
-
-        school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})  # mode système
-        user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
-        group = ResGroup.create(db_session, {"name": "Sans droit Écoles"})
-        group.update(db_session, {"user_ids": [user.id]})
-        _make_user_as(db_session, user.id)
-
-        # Confirme qu'un accès normal est bien bloqué (aucune ligne ir_model_access).
-        assert School.read(db_session) == []
-
-        endpoint = make_display_name_endpoint(School)
-        result = endpoint(school.id, db_session)
-        assert result == {"id": school.id, "display_name": "Collège Test"}
-
-    def test_display_name_endpoint_404_for_unknown_id(self, db_session):
-        from fastapi import HTTPException
-        from backend.app.core.api.generic import make_display_name_endpoint
-
-        endpoint = make_display_name_endpoint(School)
-        with pytest.raises(HTTPException) as exc_info:
-            endpoint(999, db_session)
-        assert exc_info.value.status_code == 404
-
-
 class TestAdminSeedCoverage:
     def test_every_mapped_model_has_an_admin_access_row(self, db_session):
         """
@@ -352,7 +427,7 @@ class TestAdminSeedCoverage:
         créer une ligne ir_model_access par nouveau modèle, ce test échoue si un modèle (table ORM
         réelle OU TransientModel — voir le piège documenté dans seed_admin_access) n'en a pas.
         """
-        from backend.app.core.init_db import seed_admin_access, _all_transient_model_subclasses
+        from backend.app.core.init_db import _all_transient_model_subclasses, seed_admin_access
         from backend.app.core.models.base import TransientModel
 
         seed_admin_access(db_session)
@@ -377,7 +452,7 @@ class TestAdminSeedCoverage:
 
 class TestNoAccessByDefault:
     def test_no_ir_model_access_row_means_no_read(self, db_session):
-        school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})
+        School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Sans droits"})
         group.update(db_session, {"user_ids": [user.id]})
@@ -558,7 +633,7 @@ class TestLastAdminGuard:
 
     def test_deleting_a_person_record_linked_to_the_last_admin_is_blocked(self, db_session):
         """HasUserAccount.delete() (Teacher/Student/...) route par User.delete() — même garde-fou."""
-        from backend.app.core.models import Teacher
+        from backend.app.modules.base_school.models.teacher import Teacher
 
         admin_group = self._admin_group(db_session)
         school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})
@@ -583,7 +658,7 @@ class TestReadonlySeedCoverage:
     tables sensibles (SECURITY_SENSITIVE_TABLENAMES)."""
 
     def test_consultation_group_is_read_only_on_all_non_sensitive_models(self, db_session):
-        from backend.app.core.init_db import seed_readonly_access, SECURITY_SENSITIVE_TABLENAMES, _all_tablenames
+        from backend.app.core.init_db import SECURITY_SENSITIVE_TABLENAMES, _all_tablenames, seed_readonly_access
 
         seed_readonly_access(db_session)
 
@@ -599,7 +674,7 @@ class TestReadonlySeedCoverage:
             assert access.is_system_generated is True
 
     def test_consultation_group_has_no_access_row_at_all_for_sensitive_models(self, db_session):
-        from backend.app.core.init_db import seed_readonly_access, SECURITY_SENSITIVE_TABLENAMES
+        from backend.app.core.init_db import SECURITY_SENSITIVE_TABLENAMES, seed_readonly_access
 
         seed_readonly_access(db_session)
         seeded_tablenames = {row[0] for row in db_session.query(IrModelAccess.model).distinct().all()}
@@ -656,6 +731,7 @@ class TestDomainRestriction:
         """Élève détaché dans un cours hors de sa classe (spec.md, « Élèves détachés ») : le chemin
         `detached_students.user_id` l'ouvre, comme les deux chemins de la structure."""
         from datetime import date
+
         from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
 
         student, own_course, other_course = _make_student_with_course(db_session)

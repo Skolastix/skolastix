@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import poCatalogs from './vite-plugin-po'
-import { buildConstants } from './build-constants'
+import { buildConstants, buildIdFile } from './build-constants'
 
 // Ports du développement : configurables (start_services.sh transmet ses propres valeurs), par
 // exemple quand un autre programme occupe déjà 8000 sur la machine.
@@ -12,7 +12,7 @@ const frontendPort = Number(process.env.SKOLASTIX_FRONTEND_PORT || process.env.K
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [vue(), poCatalogs()],
+  plugins: [vue(), poCatalogs(), buildIdFile()],
   // Identifiant de la compilation, version de l'application et du guide : voir build-constants.ts.
   define: buildConstants(),
   // Pré-regroupement des dépendances (développement seulement) : au démarrage, Vite ne parcourt
@@ -28,7 +28,9 @@ export default defineConfig({
     port: frontendPort,
     proxy: {
       '/api': {
-        target: `http://localhost:${backendPort}`,
+        // 127.0.0.1 plutôt que `localhost` : le backend écoute sur 127.0.0.1 par défaut
+        // (start_services.sh), et `localhost` peut se résoudre d'abord en ::1, où rien n'écoute.
+        target: `http://127.0.0.1:${backendPort}`,
         // `changeOrigin: false` (défaut de http-proxy, rendu explicite ici) : l'en-tête `Host`
         // reçu par le navigateur est transmis TEL QUEL au backend, au lieu d'être réécrit en
         // `localhost:8000`.
@@ -54,7 +56,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'vendor': ['vue', 'vue3-swatches']
+          'vendor': ['vue']
         }
       }
     }

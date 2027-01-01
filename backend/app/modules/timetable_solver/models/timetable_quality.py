@@ -18,7 +18,7 @@ contraintes `Teacher/Division gap minimization`. Toujours SolverForge, côté se
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
@@ -47,22 +47,27 @@ def student_profiles(db: Session) -> list[dict]:
     que s'il est lui-même de premier niveau (le retrait d'un enfant ne vide pas son parent).
     """
     from datetime import date
+
+    # Un élève sans classe (pré-rentrée, spec.md §6ter) n'a pas encore d'emploi du temps : il
+    # n'entre dans aucun profil, ni donc dans les moyennes du tableau de bord.
+    # Parties de classe de tous les élèves en une requête (audit d'architecture, BACK-1 point 2) :
+    # une par élève sinon, à chaque score et chaque lecture du problème en mode « par élèves ».
+    from sqlalchemy.orm import selectinload
+
     from backend.app.modules.base_school.models.student import Student
     from backend.app.modules.timetable_base.models.course import Course
     from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustmentMode
     from backend.app.modules.timetable_base.models.student_timetable import active_adjustments
-
-    # Un élève sans classe (pré-rentrée, spec.md §6ter) n'a pas encore d'emploi du temps : il
-    # n'entre dans aucun profil, ni donc dans les moyennes du tableau de bord.
-    students = db.query(Student).filter(Student.division_id.isnot(None)).all()
+    students = db.query(Student).filter(Student.division_id.isnot(None)).options(
+        selectinload(Student.class_parts), selectinload(Student.division)).all()
     lines_by_student = active_adjustments(db, [s.id for s in students], date.today())
-    parent_of = dict(db.query(Course.id, Course.parent_id).all())
+    parent_of = dict(db.query(Course.id, Course.parent_id).tuples().all())
 
     def top_level(course_id: int) -> int:
         seen = set()
-        while parent_of.get(course_id) is not None and course_id not in seen:
+        while (parent_id := parent_of.get(course_id)) is not None and course_id not in seen:
             seen.add(course_id)
-            course_id = parent_of[course_id]
+            course_id = parent_id
         return course_id
 
     profiles: dict[tuple, dict] = {}
@@ -133,10 +138,16 @@ class TimetableQualityLine(TransientModel):
             setattr(self, name, values.get(name))
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         from klepsydrix_solver_py import course_placement_quality
-        from backend.app.modules.base_school.models.division import Division
-        from backend.app.modules.base_school.models.teacher import Teacher
+
+        if TYPE_CHECKING:
+            # Vus avec ce que timetable_base leur ajoute (core/modules/extension.py, « Typage »).
+            from backend.app.modules.timetable_base.models.division import DivisionTimetable as Division
+            from backend.app.modules.timetable_base.models.teacher import TeacherTimetable as Teacher
+        else:
+            from backend.app.modules.base_school.models.division import Division
+            from backend.app.modules.base_school.models.teacher import Teacher
         from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
             _build_course_placement_problem,
         )
@@ -148,7 +159,7 @@ class TimetableQualityLine(TransientModel):
             [(p["id"], p["division_id"], p["class_part_ids"], p["added_course_ids"], p["removed_course_ids"]) for p in profiles],
             **_problem_kwargs(problem),
         )
-        rows = []
+        rows: list = []
         gap_by_profile = dict(profile_gaps)
         divisions = {d.id: d for d in db.query(Division).all()}
         for profile in profiles:
@@ -225,8 +236,9 @@ class PlacementIssueLine(TransientModel):
             setattr(self, name, values.get(name))
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         from klepsydrix_solver_py import course_placement_issues
+
         from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
             _build_course_placement_problem,
         )
@@ -236,7 +248,7 @@ class PlacementIssueLine(TransientModel):
         from backend.app.modules.timetable_base.models.course import Course
 
         courses = {c.id: c for c in db.query(Course).filter(Course.id.in_([cid for cid, _c in issues])).all()} if issues else {}
-        rows = []
+        rows: list = []
         for course_id, constraints in sorted(issues):
             names = [name for name, _impact in constraints]
             rows.append(cls(

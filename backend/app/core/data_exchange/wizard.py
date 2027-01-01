@@ -149,7 +149,7 @@ class WizardDataImport(TransientModel):
         self.result_html = result_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         return [cls(id=1, info_html=_info_html())]
 
     @requires_access("write")
@@ -212,6 +212,7 @@ class WizardDataImport(TransientModel):
 def _remembered_mapping(db: Session, model, header: list) -> Optional[list]:
     """Dernière correspondance d'un import réussi, pour la même ressource et le même en-tête."""
     from sqlalchemy import select
+
     from backend.app.core.data_exchange.importer import ImportMappingError, resolve_target
     from backend.app.core.models.data_import_mapping import DataImportMapping, header_signature
     from backend.app.core.system_mode import sudo
@@ -236,9 +237,10 @@ def _remembered_mapping(db: Session, model, header: list) -> Optional[list]:
 
 def _remember_mapping(db: Session, model, header: list, mapping: list) -> None:
     import json
-    from sqlalchemy import select
-    from backend.app.core.models.data_import_mapping import DataImportMapping, header_signature
 
+    from sqlalchemy import select
+
+    from backend.app.core.models.data_import_mapping import DataImportMapping, header_signature
     from backend.app.core.system_mode import sudo
 
     # Mode système délibéré : mémoire technique, écrite pour tout utilisateur qui importe.

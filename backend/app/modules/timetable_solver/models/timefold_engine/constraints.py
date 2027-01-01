@@ -1,24 +1,6 @@
-from dataclasses import dataclass, field
-from typing import List, Annotated
 import typing
-from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from timefold.solver.domain import (
-    planning_entity,
-    PlanningVariable,
-    PlanningId,
-    planning_solution,
-    ProblemFactCollectionProperty,
-    PlanningEntityCollectionProperty,
-    PlanningScore,
-    ValueRangeProvider,
-    PlanningPin,
-)
-from timefold.solver.score import constraint_provider, ConstraintFactory, Joiners, Constraint, HardMediumSoftScore
-from backend.app.modules.timetable_solver.models.course_placement_common import SOFT_FREEZE_MOVE_PENALTY, SOFT_FREEZE_UNPLACED_PENALTY
-
-# Patch PlanningScore to enforce HardSoftLongScore type in Java layer
-# to avoid translation type issues in JPype/Timefold
-from timefold.solver.domain._annotations import ensure_init
+from dataclasses import dataclass, field
+from typing import Annotated, List
 
 # La JVM démarre ICI (premier `ensure_init()` réellement atteint dans tout le code — vérifié
 # empiriquement : `import timefold.solver`/`timefold.solver.config` seuls ne la démarrent PAS,
@@ -33,10 +15,34 @@ from timefold.solver.domain._annotations import ensure_init
 # `ensure_init()` (qui lève `RuntimeError` si appelé après que la JVM a démarré), permet de fixer
 # les deux (`-XX:ErrorFile=...`, `-Xmx...`).
 import jpype
+from timefold.solver.domain import (
+    PlanningEntityCollectionProperty,
+    PlanningId,
+    PlanningPin,
+    PlanningScore,
+    PlanningVariable,
+    ProblemFactCollectionProperty,
+    ValueRangeProvider,
+    planning_entity,
+    planning_solution,
+)
+
+# Patch PlanningScore to enforce HardSoftLongScore type in Java layer
+# to avoid translation type issues in JPype/Timefold
+from timefold.solver.domain._annotations import ensure_init
+from timefold.solver.score import Constraint, ConstraintFactory, HardMediumSoftScore, Joiners, constraint_provider
+
+from backend.app.modules.timetable_solver.models.course_placement_common import (
+    SOFT_FREEZE_MOVE_PENALTY,
+    SOFT_FREEZE_UNPLACED_PENALTY,
+)
+
 if not jpype.isJVMStarted():
     from pathlib import Path
-    from _jpyinterpreter import get_default_jvm_path
+
     import timefold.solver
+    from _jpyinterpreter import get_default_jvm_path
+
     from backend.app.modules.timetable_solver.models.config import solver_config
 
     # parents[6] : racine du dépôt, depuis
@@ -53,14 +59,16 @@ if not jpype.isJVMStarted():
 
 ensure_init()
 from timefold.solver._timefold_java_interop import register_python_java_type_mappings
+
 register_python_java_type_mappings()
 
 from ai.timefold.solver.core.api.score.buildin.hardsoftlong import HardSoftLongScore as JavaHardSoftLongScore
+
 original_planning_score_init = PlanningScore.__init__
 def patched_planning_score_init(self, *args, **kwargs):
     original_planning_score_init(self, *args, **kwargs)
     self.field_type_override = JavaHardSoftLongScore
-PlanningScore.__init__ = patched_planning_score_init
+PlanningScore.__init__ = patched_planning_score_init  # type: ignore[method-assign]  # correctif posé à l'import, voulu
 
 # COURSE_PLACEMENT est passé à `HardMediumSoftScore` (3 niveaux — plan_migration_multi_solver.md,
 # annexe "stabilité comme pur départage") ; CLASSROOM_ASSIGNMENT (`room_constraints.py`) reste à 2
@@ -79,13 +87,14 @@ PlanningScore.__init__ = patched_planning_score_init
 from ai.timefold.solver.core.api.score.buildin.hardmediumsoftlong import (
     HardMediumSoftLongScore as JavaHardMediumSoftLongScore,
 )
+
+
 class PlanningScoreMediumLong(PlanningScore):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.field_type_override = JavaHardMediumSoftLongScore
 
-from timefold.solver.score import constraint_provider, ConstraintFactory, Joiners, Constraint, HardMediumSoftScore, ConstraintCollectors
-
+from timefold.solver.score import ConstraintCollectors
 
 # --- ENTITÉS DE PLANIFICATION TIMEFOLD ---
 
@@ -399,10 +408,23 @@ class PlanningTimetable:
     half_board_profiles: Annotated[List[PlanningHalfBoardProfile], ProblemFactCollectionProperty] = field(default_factory=list)
     half_board_days: Annotated[List[PlanningHalfBoardDay], ProblemFactCollectionProperty] = field(default_factory=list)
     site_resources: Annotated[List[PlanningSiteResource], ProblemFactCollectionProperty] = field(default_factory=list)
-    score: Annotated[HardMediumSoftScore, PlanningScoreMediumLong] = None
+    # Vide jusqu'à la résolution. L'annotation, que lit jpyinterpreter pour typer le champ Java, reste
+    # telle quelle (09-tests.md § M, quatrième lot) : pas d'`Optional` pour mypy.
+    score: Annotated[HardMediumSoftScore, PlanningScoreMediumLong] = None  # type: ignore[assignment]
 
 
 # --- RÈGLES DE CONTRAINTES ---
+#
+# Typage (mypy, 09-tests.md § M, quatrième lot). Les lambdas des flux sont typées par l'API Python de
+# Timefold, complétée par un stub des génériques Java (tools/quality/stubs). Deux invariants que mypy
+# ne peut pas suivre d'un lambda à l'autre sont marqués `# type: ignore[code]` sur la ligne même :
+#   - « variables de planification renseignées (for_each) » : `for_each` ne garde que les entités
+#     dont chaque variable de planification est renseignée (`timeslot`, `week_type` non vides) ;
+#   - « None écarté par un filtre précédent du flux » : un `.filter(... is not None)` plus haut a
+#     écarté la valeur vide, mais la lambda suivante ne le sait pas.
+# Les annotations des classes de planification et des fonctions appelées depuis les flux ne sont
+# PAS retouchées pour mypy (pas d'`Optional` ajouté) : jpyinterpreter les lit pour typer le code
+# Java qu'il génère.
 
 def weeks_overlap(w1: str, w2: str) -> bool:
     if w1 == "W" or w2 == "W":
@@ -569,7 +591,7 @@ def course_day_overflow(constraint_factory: ConstraintFactory) -> Constraint:
     return (
         constraint_factory.for_each(PlanningCourse)
         .filter(lambda course: course.timeslot is not None)
-        .filter(lambda course: course.timeslot.minutes_from_midnight + course.duration_minutes > course.timeslot.absolute_end_of_day)
+        .filter(lambda course: course.timeslot.minutes_from_midnight + course.duration_minutes > course.timeslot.absolute_end_of_day)  # type: ignore[union-attr]  # None écarté par un filtre précédent du flux
         .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Course day overflow")
     )
@@ -609,7 +631,7 @@ def teacher_conflict(constraint_factory: ConstraintFactory) -> Constraint:
             PlanningCourse,
             Joiners.equal(lambda course: course.timeslot.day_of_week if course.timeslot is not None else -1)
         )
-        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))
+        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda course1, course2: periods_overlap(course1.period_mask, course2.period_mask))
         .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
         .filter(_courses_overlap_in_time)
@@ -631,7 +653,7 @@ def non_teaching_staff_conflict(constraint_factory: ConstraintFactory) -> Constr
             PlanningCourse,
             Joiners.equal(lambda course: course.timeslot.day_of_week if course.timeslot is not None else -1)
         )
-        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))
+        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda course1, course2: periods_overlap(course1.period_mask, course2.period_mask))
         .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
         .filter(_courses_overlap_in_time)
@@ -661,7 +683,7 @@ def detached_student_conflict(constraint_factory: ConstraintFactory) -> Constrai
             PlanningCourse,
             Joiners.equal(lambda course: course.timeslot.day_of_week if course.timeslot is not None else -1)
         )
-        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))
+        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda course1, course2: periods_overlap(course1.period_mask, course2.period_mask))
         .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
         .filter(_courses_overlap_in_time)
@@ -694,7 +716,7 @@ def leaf_classroom_conflict(constraint_factory: ConstraintFactory) -> Constraint
             PlanningCourse,
             Joiners.equal(lambda course: course.timeslot.day_of_week if course.timeslot is not None else -1)
         )
-        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))
+        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda course1, course2: periods_overlap(course1.period_mask, course2.period_mask))
         .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
         .filter(_courses_overlap_in_time)
@@ -724,10 +746,10 @@ def leaf_classroom_unsuited(constraint_factory: ConstraintFactory) -> Constraint
         .filter(lambda course: course.timeslot is not None and len(course.leaf_classroom_ids) > 0)
         .join(
             PlanningPreference,
-            Joiners.equal(lambda course: course.timeslot.id, lambda pref: pref.timeslot_id)
+            Joiners.equal(lambda course: course.timeslot.id, lambda pref: pref.timeslot_id)  # type: ignore[union-attr]  # None écarté par un filtre précédent du flux
         )
         .filter(lambda course, pref: pref.resource_type == "Classroom" and pref.preference_level == "Unsuited"
-                and weeks_overlap(course.week_type, pref.week_type) and periods_overlap(course.period_mask, pref.period_mask))
+                and weeks_overlap(course.week_type, pref.week_type) and periods_overlap(course.period_mask, pref.period_mask))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda course, pref: pref.resource_id in course.leaf_classroom_ids)
         # of_hard(1000), pas ONE_HARD : sinon strictement à égalité avec penalize_unassigned_course
         # (ONE_HARD lui aussi) — le solveur n'aurait alors AUCUNE préférence entre "placer quand
@@ -754,7 +776,7 @@ def _cluster_group_capacity_excess(group_id, rows) -> int:
         return 0
     total_leaf_rooms = len(rows[0][0].group_leaf_ids)
 
-    by_demand_key = {}
+    by_demand_key: dict[str, dict[str, typing.Any]] = {}
     for demand, course, unsuited_leaf_id in rows:
         if course.timeslot is None:
             continue
@@ -792,7 +814,7 @@ def _cluster_group_capacity_excess(group_id, rows) -> int:
             if overlap(entries[i], entries[j]):
                 union(i, j)
 
-    clusters = {}
+    clusters: dict[int, dict[str, typing.Any]] = {}
     for i, e in enumerate(entries):
         root = find(i)
         c = clusters.setdefault(root, {"needed": 0, "unsuited": set()})
@@ -821,7 +843,7 @@ def classroom_group_capacity(constraint_factory: ConstraintFactory) -> Constrain
         .filter(lambda d, c: c.timeslot is not None)
         .join(
             PlanningPreference,
-            Joiners.filtering(lambda d, c, p: p.resource_id == -1 or (
+            Joiners.filtering(lambda d, c, p: p.resource_id == -1 or (  # type: ignore[arg-type, misc]  # variables de planification renseignées (for_each)
                 p.resource_type == "Classroom" and p.preference_level == "Unsuited"
                 and p.resource_id in d.group_leaf_ids
                 and p.timeslot_id == c.timeslot.id
@@ -851,7 +873,7 @@ def division_conflict(constraint_factory: ConstraintFactory) -> Constraint:
             PlanningCourse,
             Joiners.equal(lambda course: course.timeslot.day_of_week if course.timeslot is not None else -1)
         )
-        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))
+        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda course1, course2: periods_overlap(course1.period_mask, course2.period_mask))
         .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
         .filter(_courses_overlap_in_time)
@@ -884,7 +906,7 @@ def class_part_conflict(constraint_factory: ConstraintFactory) -> Constraint:
             PlanningCourse,
             Joiners.equal(lambda course: course.timeslot.day_of_week if course.timeslot is not None else -1)
         )
-        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))
+        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda course1, course2: periods_overlap(course1.period_mask, course2.period_mask))
         .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
         .filter(_courses_overlap_in_time)
@@ -905,7 +927,7 @@ def group_link_conflict(constraint_factory: ConstraintFactory) -> Constraint:
             Joiners.equal(lambda link, course1: course1.timeslot.id if course1.timeslot is not None else -1, lambda course2: course2.timeslot.id if course2.timeslot is not None else -2),
             Joiners.filtering(lambda link, course1, course2: course1.id < course2.id and (link.class_part_a_id in course2.class_part_ids or link.class_part_b_id in course2.class_part_ids))
         )
-        .filter(lambda link, course1, course2: weeks_overlap(course1.week_type, course2.week_type))
+        .filter(lambda link, course1, course2: weeks_overlap(course1.week_type, course2.week_type))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda link, course1, course2: periods_overlap(course1.period_mask, course2.period_mask))
         .filter(lambda link, course1, course2: hierarchy_overlap(course1, course2))
         .penalize(HardMediumSoftScore.of_hard(1000))
@@ -993,9 +1015,9 @@ def resource_preference_hard(constraint_factory: ConstraintFactory) -> Constrain
         .filter(lambda course: course.timeslot is not None)
         .join(
             PlanningPreference,
-            Joiners.equal(lambda course: course.timeslot.id, lambda pref: pref.timeslot_id)
+            Joiners.equal(lambda course: course.timeslot.id, lambda pref: pref.timeslot_id)  # type: ignore[union-attr]  # None écarté par un filtre précédent du flux
         )
-        .filter(lambda course, pref: pref.preference_level == "Unsuited" and weeks_overlap(course.week_type, pref.week_type) and periods_overlap(course.period_mask, pref.period_mask))
+        .filter(lambda course, pref: pref.preference_level == "Unsuited" and weeks_overlap(course.week_type, pref.week_type) and periods_overlap(course.period_mask, pref.period_mask))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda course, pref: _is_preference_violated(pref, course))
         # of_hard(1000), pas ONE_HARD : même raisonnement que leaf_classroom_unsuited ci-dessus —
         # sans ça, à égalité stricte avec penalize_unassigned_course (ONE_HARD), le solveur n'a
@@ -1012,9 +1034,9 @@ def resource_preference_soft_penalty(constraint_factory: ConstraintFactory) -> C
         .filter(lambda course: course.timeslot is not None)
         .join(
             PlanningPreference,
-            Joiners.equal(lambda course: course.timeslot.id, lambda pref: pref.timeslot_id)
+            Joiners.equal(lambda course: course.timeslot.id, lambda pref: pref.timeslot_id)  # type: ignore[union-attr]  # None écarté par un filtre précédent du flux
         )
-        .filter(lambda course, pref: pref.preference_level == "Undesirable" and weeks_overlap(course.week_type, pref.week_type) and periods_overlap(course.period_mask, pref.period_mask))
+        .filter(lambda course, pref: pref.preference_level == "Undesirable" and weeks_overlap(course.week_type, pref.week_type) and periods_overlap(course.period_mask, pref.period_mask))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda course, pref: _is_preference_violated(pref, course))
         .penalize(HardMediumSoftScore.of_medium(10))
         .as_constraint("Resource preference undesirable")
@@ -1027,9 +1049,9 @@ def resource_preference_soft_reward(constraint_factory: ConstraintFactory) -> Co
         .filter(lambda course: course.timeslot is not None)
         .join(
             PlanningPreference,
-            Joiners.equal(lambda course: course.timeslot.id, lambda pref: pref.timeslot_id)
+            Joiners.equal(lambda course: course.timeslot.id, lambda pref: pref.timeslot_id)  # type: ignore[union-attr]  # None écarté par un filtre précédent du flux
         )
-        .filter(lambda course, pref: pref.preference_level == "Preferred" and weeks_overlap(course.week_type, pref.week_type) and periods_overlap(course.period_mask, pref.period_mask))
+        .filter(lambda course, pref: pref.preference_level == "Preferred" and weeks_overlap(course.week_type, pref.week_type) and periods_overlap(course.period_mask, pref.period_mask))  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         .filter(lambda course, pref: _is_preference_violated(pref, course))
         .reward(HardMediumSoftScore.of_medium(10))
         .as_constraint("Resource preference preferred")
@@ -1110,7 +1132,7 @@ def _course_has_division(division, course):
     return False
 
 
-def _gap_minutes_for_single_week_view(rows: list, windows: list = None) -> int:
+def _gap_minutes_for_single_week_view(rows: list, windows: typing.Optional[list] = None) -> int:
     """`rows` = liste de (day_of_week, minutes_from_midnight, duration_minutes) pour UNE seule
     semaine réelle (voir `_weekly_gap_minutes`). Pour chaque jour, le "trou" = temps non couvert
     entre le début du premier cours occupé et la fin du dernier cours occupé (les bords de
@@ -1124,7 +1146,7 @@ def _gap_minutes_for_single_week_view(rows: list, windows: list = None) -> int:
     total = 0
     for day, intervals in by_day.items():
         intervals.sort()
-        merged = []
+        merged: list[tuple[int, int]] = []
         for start, end in intervals:
             if merged and start <= merged[-1][1]:
                 merged[-1] = (merged[-1][0], max(merged[-1][1], end))
@@ -1136,7 +1158,7 @@ def _gap_minutes_for_single_week_view(rows: list, windows: list = None) -> int:
         # situé entre le premier et le dernier cours, est déduit du trou. Miroir de
         # `gap_minutes_for_single_week_view_with_half_board` (constraints.rs).
         meal = 0
-        for w_start, w_end, w_mask in _windows(windows):
+        for w_start, w_end, w_mask in _windows(windows):  # type: ignore[arg-type]  # _windows accepte None
             if w_mask & (1 << day) == 0 or w_start < merged[0][0] or w_end > merged[-1][1]:
                 continue
             free = True
@@ -1463,7 +1485,7 @@ def site_max_changes(constraint_factory: ConstraintFactory) -> Constraint:
     )
 
 
-def _weekly_gap_minutes(rows: list, windows: list = None) -> int:
+def _weekly_gap_minutes(rows: list, windows: typing.Optional[list] = None) -> int:
     """`rows` = liste de (day_of_week, minutes_from_midnight, duration_minutes, week_type) pour
     TOUS les cours occupés d'une ressource (division ou prof). Un cours "W" vit dans les deux
     semaines réelles (A et B, voir `weeks_overlap`) ; un cours "A"/"B" ne vit QUE dans la sienne —
@@ -1769,7 +1791,7 @@ def half_board_capacity(constraint_factory: ConstraintFactory) -> Constraint:
                                                 and len(course.half_board_profile_ids) > 0))
         .group_by(
             lambda day, course: day.id,
-            ConstraintCollectors.to_list(lambda day, course:
+            ConstraintCollectors.to_list(lambda day, course:  # type: ignore[arg-type, misc]  # None écarté par un filtre précédent du flux
                 (course.half_board_profile_ids, course.timeslot.minutes_from_midnight, course.duration_minutes,
                  course.week_type, course.period_mask))
         )
@@ -1791,7 +1813,7 @@ def half_board_balance(constraint_factory: ConstraintFactory) -> Constraint:
                                                 and len(course.half_board_profile_ids) > 0))
         .group_by(
             lambda day, course: day.id,
-            ConstraintCollectors.to_list(lambda day, course:
+            ConstraintCollectors.to_list(lambda day, course:  # type: ignore[arg-type, misc]  # None écarté par un filtre précédent du flux
                 (course.half_board_profile_ids, course.timeslot.minutes_from_midnight, course.duration_minutes,
                  course.week_type, course.period_mask))
         )
@@ -1818,7 +1840,7 @@ def _presence_excess_minutes(rows: list, max_hours: float) -> int:
     limit = int(round(max_hours * 60))
     worst = 0
     for week in ("A", "B"):
-        bounds = {}
+        bounds: dict[int, tuple[int, int]] = {}
         for day, start, duration, _week_type, _noon in _rows_for_week(rows, week):
             low, high = bounds.get(day, (start, start + duration))
             bounds[day] = (min(low, start), max(high, start + duration))
@@ -1861,7 +1883,7 @@ def teacher_max_presence_hours_per_day(constraint_factory: ConstraintFactory) ->
         .filter(lambda teacher_id, rows, rc: rc.max_presence_hours_per_day is not None
                 and _presence_excess_minutes(rows, rc.max_presence_hours_per_day) > 0)
         .penalize(HardMediumSoftScore.of_hard(1000),
-                  lambda teacher_id, rows, rc: _presence_excess_minutes(rows, rc.max_presence_hours_per_day))
+                  lambda teacher_id, rows, rc: _presence_excess_minutes(rows, rc.max_presence_hours_per_day))  # type: ignore[arg-type]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher max presence hours per day")
     )
 
@@ -1884,7 +1906,7 @@ def teacher_min_free_half_days_per_week(constraint_factory: ConstraintFactory) -
         .filter(lambda teacher_id, rows, rc: rc.min_free_half_days_per_week is not None
                 and _missing_free_half_days(rows, rc.min_free_half_days_per_week, rc.grid_day_count) > 0)
         .penalize(HardMediumSoftScore.of_hard(1000),
-                  lambda teacher_id, rows, rc: _missing_free_half_days(rows, rc.min_free_half_days_per_week, rc.grid_day_count) * 10)
+                  lambda teacher_id, rows, rc: _missing_free_half_days(rows, rc.min_free_half_days_per_week, rc.grid_day_count) * 10)  # type: ignore[arg-type]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher min free half days per week")
     )
 
@@ -1904,7 +1926,7 @@ def teacher_max_hours_per_day(constraint_factory: ConstraintFactory) -> Constrai
             Joiners.equal(lambda teacher_id, day, count: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, day, count, rc: rc.max_hours_per_day is not None and count > rc.max_hours_per_day)
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_day) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_day) * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher max hours per day")
     )
 
@@ -1924,7 +1946,7 @@ def teacher_max_hours_per_am(constraint_factory: ConstraintFactory) -> Constrain
             Joiners.equal(lambda teacher_id, day, count: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, day, count, rc: rc.max_hours_per_am is not None and count > rc.max_hours_per_am)
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_am) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_am) * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher max hours per morning")
     )
 
@@ -1944,7 +1966,7 @@ def teacher_max_hours_per_pm(constraint_factory: ConstraintFactory) -> Constrain
             Joiners.equal(lambda teacher_id, day, count: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, day, count, rc: rc.max_hours_per_pm is not None and count > rc.max_hours_per_pm)
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_pm) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_pm) * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher max hours per afternoon")
     )
 
@@ -1984,8 +2006,8 @@ def teacher_late_start_limit(constraint_factory: ConstraintFactory) -> Constrain
             Joiners.equal(lambda teacher_id, timeslots_set: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.late_start_time is not None and rc.late_start_days_per_week is not None)
-        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < time_to_minutes(rc.late_start_time)}) > (5 - rc.late_start_days_per_week))
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < time_to_minutes(rc.late_start_time)}) - (5 - rc.late_start_days_per_week)) * 10)
+        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < time_to_minutes(rc.late_start_time)}) > (5 - rc.late_start_days_per_week))  # type: ignore[arg-type, operator]  # None écarté par un filtre précédent du flux
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < time_to_minutes(rc.late_start_time)}) - (5 - rc.late_start_days_per_week)) * 10)  # type: ignore[arg-type, operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher late start limit")
     )
 
@@ -2004,8 +2026,8 @@ def teacher_early_end_limit(constraint_factory: ConstraintFactory) -> Constraint
             Joiners.equal(lambda teacher_id, timeslots_set: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.early_end_time is not None and rc.early_end_days_per_week is not None)
-        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= time_to_minutes(rc.early_end_time)}) > (5 - rc.early_end_days_per_week))
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= time_to_minutes(rc.early_end_time)}) - (5 - rc.early_end_days_per_week)) * 10)
+        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= time_to_minutes(rc.early_end_time)}) > (5 - rc.early_end_days_per_week))  # type: ignore[arg-type, operator]  # None écarté par un filtre précédent du flux
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= time_to_minutes(rc.early_end_time)}) - (5 - rc.early_end_days_per_week)) * 10)  # type: ignore[arg-type, operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher early end limit")
     )
 
@@ -2024,8 +2046,8 @@ def teacher_max_presence_days(constraint_factory: ConstraintFactory) -> Constrai
             Joiners.equal(lambda teacher_id, timeslots_set: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.max_presence_days_per_week is not None)
-        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set}) > rc.max_presence_days_per_week)
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set}) - rc.max_presence_days_per_week) * 10)
+        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set}) > rc.max_presence_days_per_week)  # type: ignore[operator]  # None écarté par un filtre précédent du flux
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set}) - rc.max_presence_days_per_week) * 10)  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher max presence days per week")
     )
 
@@ -2044,8 +2066,8 @@ def teacher_min_free_days(constraint_factory: ConstraintFactory) -> Constraint:
             Joiners.equal(lambda teacher_id, timeslots_set: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.min_free_days_per_week is not None)
-        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set}) > (5 - rc.min_free_days_per_week))
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set}) - (5 - rc.min_free_days_per_week)) * 10)
+        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set}) > (5 - rc.min_free_days_per_week))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set}) - (5 - rc.min_free_days_per_week)) * 10)  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher min free days per week")
     )
 
@@ -2064,8 +2086,8 @@ def teacher_max_worked_am(constraint_factory: ConstraintFactory) -> Constraint:
             Joiners.equal(lambda teacher_id, timeslots_set: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.max_worked_am_per_week is not None)
-        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < ts.noon_boundary_minutes}) > rc.max_worked_am_per_week)
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < ts.noon_boundary_minutes}) - rc.max_worked_am_per_week) * 10)
+        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < ts.noon_boundary_minutes}) > rc.max_worked_am_per_week)  # type: ignore[operator]  # None écarté par un filtre précédent du flux
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < ts.noon_boundary_minutes}) - rc.max_worked_am_per_week) * 10)  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher max worked mornings per week")
     )
 
@@ -2084,8 +2106,8 @@ def teacher_max_worked_pm(constraint_factory: ConstraintFactory) -> Constraint:
             Joiners.equal(lambda teacher_id, timeslots_set: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.max_worked_pm_per_week is not None)
-        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= ts.noon_boundary_minutes}) > rc.max_worked_pm_per_week)
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= ts.noon_boundary_minutes}) - rc.max_worked_pm_per_week) * 10)
+        .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= ts.noon_boundary_minutes}) > rc.max_worked_pm_per_week)  # type: ignore[operator]  # None écarté par un filtre précédent du flux
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= ts.noon_boundary_minutes}) - rc.max_worked_pm_per_week) * 10)  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Teacher max worked afternoons per week")
     )
 
@@ -2105,7 +2127,7 @@ def division_max_hours_per_day(constraint_factory: ConstraintFactory) -> Constra
             Joiners.equal(lambda division_id, day, count: division_id, lambda rc: rc.resource_id)
         )
         .filter(lambda division_id, day, count, rc: rc.max_hours_per_day is not None and count > rc.max_hours_per_day)
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_day) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_day) * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Division max hours per day")
     )
 
@@ -2125,7 +2147,7 @@ def division_max_hours_per_am(constraint_factory: ConstraintFactory) -> Constrai
             Joiners.equal(lambda division_id, day, count: division_id, lambda rc: rc.resource_id)
         )
         .filter(lambda division_id, day, count, rc: rc.max_hours_per_am is not None and count > rc.max_hours_per_am)
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_am) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_am) * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Division max hours per morning")
     )
 
@@ -2145,7 +2167,7 @@ def division_max_hours_per_pm(constraint_factory: ConstraintFactory) -> Constrai
             Joiners.equal(lambda division_id, day, count: division_id, lambda rc: rc.resource_id)
         )
         .filter(lambda division_id, day, count, rc: rc.max_hours_per_pm is not None and count > rc.max_hours_per_pm)
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_pm) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_pm) * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Division max hours per afternoon")
     )
 
@@ -2161,8 +2183,8 @@ def division_max_pedagogic_weight_per_day(constraint_factory: ConstraintFactory)
             lambda division, course: course.timeslot.day_of_week,
             ConstraintCollectors.sum(lambda division, course: int(course.pedagogic_weight_total * 10))
         )
-        .filter(lambda division, day, total_weight_int: total_weight_int > int(division.max_pedagogic_weight_per_day * 10))
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_day * 10))
+        .filter(lambda division, day, total_weight_int: total_weight_int > int(division.max_pedagogic_weight_per_day * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_day * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Division max pedagogic weight per day")
     )
 
@@ -2177,8 +2199,8 @@ def division_max_pedagogic_weight_per_am(constraint_factory: ConstraintFactory) 
             lambda division, course: course.timeslot.day_of_week,
             ConstraintCollectors.sum(lambda division, course: int(course.pedagogic_weight_total * 10))
         )
-        .filter(lambda division, day, total_weight_int: total_weight_int > int(division.max_pedagogic_weight_per_morning * 10))
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_morning * 10))
+        .filter(lambda division, day, total_weight_int: total_weight_int > int(division.max_pedagogic_weight_per_morning * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_morning * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Division max pedagogic weight per morning")
     )
 
@@ -2193,8 +2215,8 @@ def division_max_pedagogic_weight_per_pm(constraint_factory: ConstraintFactory) 
             lambda division, course: course.timeslot.day_of_week,
             ConstraintCollectors.sum(lambda division, course: int(course.pedagogic_weight_total * 10))
         )
-        .filter(lambda division, day, total_weight_int: total_weight_int > int(division.max_pedagogic_weight_per_afternoon * 10))
-        .penalize(HardMediumSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_afternoon * 10))
+        .filter(lambda division, day, total_weight_int: total_weight_int > int(division.max_pedagogic_weight_per_afternoon * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_afternoon * 10))  # type: ignore[operator]  # None écarté par un filtre précédent du flux
         .as_constraint("Division max pedagogic weight per afternoon")
     )
 
@@ -2214,7 +2236,7 @@ def _are_consecutive(c1: PlanningCourse, c2: PlanningCourse) -> bool:
         return False
     if c1.timeslot.day_of_week != c2.timeslot.day_of_week:
         return False
-    if not weeks_overlap(c1.week_type, c2.week_type):
+    if not weeks_overlap(c1.week_type, c2.week_type):  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         return False
     t1 = c1.timeslot.minutes_from_midnight
     t2 = c2.timeslot.minutes_from_midnight
@@ -2233,7 +2255,7 @@ def _share_reference_period(c1: PlanningCourse, c2: PlanningCourse, scope: str, 
         # Même quinzaine / même alternance de semaine (A vs B)
         return c1.week_type == c2.week_type or c1.week_type == "W" or c2.week_type == "W"
         
-    if not weeks_overlap(c1.week_type, c2.week_type):
+    if not weeks_overlap(c1.week_type, c2.week_type):  # type: ignore[arg-type]  # variables de planification renseignées (for_each)
         return False
         
     if not periods_overlap(c1.period_mask, c2.period_mask):
@@ -2575,7 +2597,7 @@ def _subject_minutes_excess(rows: list, max_hours: float, per_half_day: bool) ->
     limit = int(round(max_hours * 60))
     worst = 0
     for week in ("A", "B"):
-        totals = {}
+        totals: dict[tuple[int, bool], int] = {}
         for day, start, duration, _week_type, noon in _rows_for_week(rows, week):
             key = (day, start < noon) if per_half_day else (day, True)
             totals[key] = totals.get(key, 0) + duration

@@ -18,8 +18,9 @@ TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_eng
 @pytest.fixture
 def client():
     from fastapi.testclient import TestClient
+
+    from backend.app.core.database import current_db_user, get_db
     from backend.app.main import app
-    from backend.app.core.database import get_db, current_db_user
     from backend.tests.db_test_utils import make_admin_user_override
 
     Base.metadata.create_all(bind=test_engine)
@@ -49,7 +50,7 @@ def test_champ_obligatoire_avec_son_libelle(client):
     response = client.post("/api/generic/sites", json={"code": "ANNEXE"})
     assert response.status_code == 422
     assert response.json()["detail"] == "Le champ « Nom du site » est obligatoire."
-    assert response.json()["errors"][0]["loc"] == ["body", "name"]  # le détail technique reste disponible
+    assert response.json()["details"]["errors"][0]["loc"] == ["body", "name"]  # le détail technique reste disponible
 
 
 def test_nombre_attendu_avec_son_libelle(client):

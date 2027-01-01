@@ -99,6 +99,7 @@ import BaseButton from '../BaseButton.vue';
 import type { BinaryValue } from './BinaryFileField.vue';
 import { FACE_GUIDE, ID_PHOTO_OUTPUT_WIDTH, ID_PHOTO_RATIO, computeCropRect } from './photoCrop';
 import { $gettext } from '../../i18n';
+import { isRecord } from '../../utils/records';
 
 const props = withDefaults(defineProps<{
   modelValue: boolean;
@@ -139,11 +140,11 @@ async function start() {
       video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
       audio: false,
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
     // Distinguer le refus des autres pannes : c'est la seule erreur que l'utilisateur peut corriger
     // lui-même, et elle n'a rien à voir avec une webcam absente ou déjà occupée.
     streaming.value = false;
-    error.value = e?.name === 'NotAllowedError'
+    error.value = isRecord(e) && e.name === 'NotAllowedError'
       ? $gettext("L'accès à la webcam a été refusé. Autorisez-le dans votre navigateur, puis réessayez.")
       : $gettext("Aucune webcam disponible (elle est peut-être utilisée par une autre application).");
     return;

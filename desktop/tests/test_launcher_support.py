@@ -2,7 +2,6 @@ import json
 import socket
 
 import yaml
-
 from skolastix_desktop import autostart, instance_config, paths
 from skolastix_desktop.settings_store import DEFAULT_PORT, DesktopSettings
 from skolastix_desktop.single_instance import InstanceLock, port_is_free

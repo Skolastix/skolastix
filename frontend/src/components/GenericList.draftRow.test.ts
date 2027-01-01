@@ -10,21 +10,22 @@ import { createPinia, setActivePinia } from 'pinia';
 import { isDraftRecord } from '../utils/draftRecords';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef, ListConfig } from '../types/ui';
 
-async function monter(listConfig: Record<string, any> = {}) {
+async function monter(listConfig: ListConfig = {}) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
     props: {
       title: 'sites',
       columns: [{ key: 'name', label: 'Nom' }],
-      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as any,
+      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as FieldDef[],
       items: [{ id: 'new_1', name: '' }, { id: 2, name: 'Annexe' }],
       listConfig: { editableInline: true, ...listConfig },
     },

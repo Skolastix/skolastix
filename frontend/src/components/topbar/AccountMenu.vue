@@ -1,7 +1,8 @@
 <!--
   Menu du compte (barre du haut, specs/spec.md « Barre du haut ») : identité, apparence (thème),
   langue en sous-menu, notifications, installation, mot de passe, console d'administration,
-  déconnexion. Le bouton est une pastille aux initiales.
+  déconnexion, déconnexion de tous ses appareils (après confirmation ; absente sur l'instance de
+  démonstration, dont le compte est partagé). Le bouton est une pastille aux initiales.
 
   Sous-menu « Langue » : à côté du menu sur un écran large ; sur téléphone, à la place du menu, avec
   une ligne « ‹ Langue » pour revenir (pas de place à côté). Ouvert au clic, à Entrée ou à Flèche
@@ -9,6 +10,14 @@
   propre langue (attribut `lang`), suivie de son nom dans la langue de l'interface.
 -->
 <template>
+  <ConfirmModal
+    :show="confirmEverywhere"
+    :title="$gettext('Me déconnecter de tous mes appareils')"
+    :message="$gettext('Vous serez déconnecté partout où votre compte est ouvert : sur cet appareil et sur tous les autres (autre navigateur, tablette, téléphone, poste partagé). Il faudra vous reconnecter.')"
+    :confirm-label="$gettext('Me déconnecter partout')"
+    @confirm="logoutEverywhere"
+    @cancel="confirmEverywhere = false"
+  />
   <PopoverMenu
     ref="menuRef"
     :label="whoAmI ? $gettext('Compte : %{name}', { name: whoAmI.display_name }) : $gettext('Compte')"
@@ -116,6 +125,10 @@
         <button type="button" role="menuitem" tabindex="-1" class="popover-menu-item" @click="logout">
           <BaseIcon name="log-out" /><span class="popover-menu-item-text">{{ $gettext('Se déconnecter') }}</span>
         </button>
+        <!-- Toutes les sessions du compte, celle-ci comprise (User.session_epoch, architecture.md § 17.D). -->
+        <button v-if="!demoInstance" type="button" role="menuitem" tabindex="-1" class="popover-menu-item" @click="askLogoutEverywhere(close)">
+          <BaseIcon name="monitor-smartphone" /><span class="popover-menu-item-text">{{ $gettext('Me déconnecter de tous mes appareils') }}</span>
+        </button>
       </template>
 
       <!-- Écran large : sous-menu à côté du menu, rattaché à lui pour le clic extérieur. -->
@@ -156,8 +169,9 @@
 import { computed, nextTick, ref } from 'vue';
 import PopoverMenu from '../PopoverMenu.vue';
 import BaseIcon from '../BaseIcon.vue';
+import ConfirmModal from '../ConfirmModal.vue';
 import { $gettext, changeLanguage, language, languages } from '../../i18n';
-import { saveLanguage } from '../../services/api';
+import { logoutEverywhere as requestLogoutEverywhere, saveLanguage } from '../../services/api';
 import { fetchPushConfig, installApp, isInstalled } from '../../services/pwa';
 import { useDemoInstance } from '../../composables/useDemoInstance';
 import { useFloatingDropdown } from '../../composables/useFloatingDropdown';
@@ -180,7 +194,7 @@ fetchPushConfig().then((config) => { pushAvailable.value = config.enabled; }).ca
 
 /** Deux lettres du nom affiché (prénom et nom), ou une icône de repli. */
 const initials = computed(() => {
-  const words = (props.whoAmI?.display_name || '').split(/[\s\-]+/).filter(Boolean);
+  const words = (props.whoAmI?.display_name || '').split(/[\s-]+/).filter(Boolean);
   if (!words.length) return '?';
   return (words.length >= 2 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2)).toLocaleUpperCase();
 });
@@ -313,15 +327,39 @@ async function onInstallApp(close: (restoreFocus?: boolean) => void) {
   if (howTo) notifications.showNotification('info', howTo, { action: { label: $gettext('Compris'), handler: () => undefined } });
 }
 
+/** Après toute déconnexion : données de session de l'interface (conversation de l'assistant, module
+ * llm_base) effacées, retour à l'écran de connexion. */
+function leaveToLogin() {
+  sessionStorage.clear();
+  window.location.href = '/login';
+}
+
 async function logout() {
   try {
     await fetch('/api/auth/logout', { method: 'POST' });
   } finally {
-    // Données de session de l'interface (conversation de l'assistant, module llm_base) : elles ne
-    // survivent pas à la déconnexion.
-    sessionStorage.clear();
-    window.location.href = '/login';
+    leaveToLogin();
   }
+}
+
+// « Me déconnecter de tous mes appareils » : demande d'abord confirmation (le menu se ferme).
+const confirmEverywhere = ref(false);
+
+function askLogoutEverywhere(close: (restoreFocus?: boolean) => void) {
+  close(false);
+  confirmEverywhere.value = true;
+}
+
+async function logoutEverywhere() {
+  confirmEverywhere.value = false;
+  try {
+    await requestLogoutEverywhere();
+  } catch (error) {
+    // Refus (instance de démonstration, base indisponible) : on reste connecté, le message dit pourquoi.
+    notifications.showError(error, $gettext('La déconnexion de tous vos appareils a échoué.'));
+    return;
+  }
+  leaveToLogin();
 }
 </script>
 

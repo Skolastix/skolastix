@@ -8,8 +8,9 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef, FormConfig } from '../types/ui';
 
-function monter(fields: any[], modelValue: any = { id: 1, nom: 'Test' }, formConfig?: any) {
+function monter(fields: FieldDef[], modelValue: Record<string, unknown> = { id: 1, nom: 'Test' }, formConfig?: FormConfig) {
   setActivePinia(createPinia());
   return mount(GenericForm, {
     props: { title: 'Fiche', fields, modelValue, inline: true, formConfig },
@@ -62,7 +63,7 @@ describe('GenericForm — accessibilité des champs', () => {
     const w = monter(
       [{ key: 'nom', label: 'Nom', type: 'text' }],
       { id: 1, nom: 'Test' },
-      { fields: [{ id: 'g', type: 'group', string: 'Identification', children: ['nom'] }] },
+      { fields: [{ id: 'g', type: 'group', label: 'Identification', children: ['nom'] }] },
     );
     const group = w.find('[role="group"]');
     const title = w.find('h3.group-title');
@@ -76,8 +77,8 @@ describe('GenericForm — accessibilité des champs', () => {
       [{ key: 'nom', label: 'Nom', type: 'text' }, { key: 'note', label: 'Note', type: 'text' }],
       { id: 1, nom: 'A', note: 'B' },
       { fields: [{ id: 'nb', type: 'notebook', children: [
-        { id: 'p1', type: 'page', string: 'Général', children: ['nom'] },
-        { id: 'p2', type: 'page', string: 'Détails', children: ['note'] },
+        { id: 'p1', type: 'page', label: 'Général', children: ['nom'] },
+        { id: 'p2', type: 'page', label: 'Détails', children: ['note'] },
       ] }] },
     );
     const tabs = () => w.findAll('[role="tab"]');

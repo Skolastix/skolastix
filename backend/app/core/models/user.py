@@ -6,17 +6,43 @@ plusieurs `UserIdentityProvider` (une ligne par fournisseur d'identité utilisé
 """
 import re
 from datetime import datetime, timezone
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError, InvalidHash
-from sqlalchemy import ForeignKey, String, JSON, DateTime, Boolean, UniqueConstraint, true as sa_true, false as sa_false
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from backend.app.core.models.base import Base, constrains
-from backend.app.core.i18n import _, N_
+from argon2.exceptions import InvalidHash, VerifyMismatchError
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String
+from sqlalchemy import false as sa_false
+from sqlalchemy import true as sa_true
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, CRUDMixin, constrains
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.access import ResGroup
 
 # Argon2id (OWASP, argon2-cffi) : mémoire-difficile, résistant GPU/ASIC, sel et paramètres de coût
 # gérés par la bibliothèque (jamais à gérer soi-même) — voir architecture.md, provider "local".
 _password_hasher = PasswordHasher()
+# Empreinte factice, calculée une fois au chargement : un identifiant inconnu (ou un compte local
+# sans mot de passe) est vérifié contre elle, pour que la réponse prenne le même temps qu'un mauvais
+# mot de passe sur un compte réel. Sans elle, l'absence de calcul Argon2 (des dizaines de
+# millisecondes) trahissait l'existence du compte (audit d'architecture, SEC-4).
+_DUMMY_PASSWORD_HASH = _password_hasher.hash("skolastix-compte-inexistant")
+
+
+def normalize_email(value: str) -> str:
+    """Adresse e-mail comparable : sans espaces autour, en minuscules. Sert au pré-appariement d'un
+    compte « en attente » (database.py::current_db_user), écrit et lu sous cette forme."""
+    return value.strip().lower()
+
+
+def _burn_password_check(password: str) -> None:
+    """Même coût qu'une vérification réelle, résultat ignoré (toujours un échec)."""
+    try:
+        _password_hasher.verify(_DUMMY_PASSWORD_HASH, password or "")
+    except (VerifyMismatchError, InvalidHash):
+        pass
 
 
 def _validate_password_strength(password: str) -> None:
@@ -59,7 +85,7 @@ class User(Base):
     # création/mise à jour de compte ne doit jamais être bloquée par une résolution en cours ailleurs.
     __exclusive_mode_exempt__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom")})
     first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})
     email: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, info={"label": N_("Email")})
@@ -97,7 +123,10 @@ class User(Base):
         # hasard.
         info={"label": N_("Fournisseurs d'identité")},
     )
-    groups: Mapped[list["ResGroup"]] = relationship("ResGroup", secondary="res_group_users", back_populates="users", info={"label": N_("Groupes")})
+    # Chargés avec l'utilisateur, en une requête, avec leurs groupes impliqués niveau par niveau
+    # (ResGroup.implied_groups) : la résolution des droits en a besoin à chaque requête (audit
+    # d'architecture, BACK-8 point 3).
+    groups: Mapped[list["ResGroup"]] = relationship("ResGroup", secondary="res_group_users", back_populates="users", lazy="selectin", info={"label": N_("Groupes")})
 
     # teacher, non_teaching_staff, student, parent (objet-personne rattaché au compte) : ajoutés par
     # le module qui définit ces personnes (modules/timetable_base/models/user_accounts.py).
@@ -149,15 +178,16 @@ class UserIdentityProvider(Base):
     __tablename__ = "user_identity_providers"
     # Jamais dupliqué seul (architecture.md § 15.AM) : une identité de connexion est propre à un compte.
     __copyable__ = False
-    __table_args__ = (
-        UniqueConstraint("provider_key", "external_subject", name="uq_user_identity_provider_subject"),
-    )
+    _unique = [
+        ("uq_user_identity_provider_subject", ("provider_key", "external_subject"),
+         N_("Cette identité de connexion est déjà rattachée à un compte.")),
+    ]
     # Voir User.__exclusive_mode_exempt__ ci-dessus — couvre notamment last_login_at, mis à jour à
     # CHAQUE requête authentifiée (voir database.py::current_db_user), y compris pendant une
     # résolution automatique en cours sur cette même base.
     __exclusive_mode_exempt__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Utilisateur")})
     provider_key: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Fournisseur"), "placeholder": N_("ex: educonnect")})
     external_subject: Mapped[str] = mapped_column(String(255), nullable=False, info={"label": N_("Identifiant externe")})
@@ -204,6 +234,7 @@ class UserIdentityProvider(Base):
         à vérifier depuis zéro).
         """
         if not self.password_hash:
+            _burn_password_check(password)
             return False
         try:
             _password_hasher.verify(self.password_hash, password)
@@ -223,7 +254,10 @@ class UserIdentityProvider(Base):
         "mot de passe incorrect" dans le message d'erreur côté appelant (énumération).
         """
         idp = db.query(cls).filter(cls.provider_key == "local", cls.external_subject == external_subject).first()
-        if not idp or not idp.verify_password(db, password):
+        if idp is None:
+            _burn_password_check(password)   # temps constant, voir _DUMMY_PASSWORD_HASH
+            return None
+        if not idp.verify_password(db, password):
             return None
         return idp
 
@@ -253,7 +287,16 @@ def _person_models() -> list:
     return models
 
 
-class HasUserAccount:
+if TYPE_CHECKING:
+    # Pour mypy, le mixin hérite de CRUDMixin : ses `super().create/update/delete` délèguent au
+    # CRUDMixin du modèle (voir la docstring). À l'exécution il reste un simple mixin, déclaré
+    # AVANT `Base` dans les bases du modèle-personne.
+    _UserAccountBase = CRUDMixin
+else:
+    _UserAccountBase = object
+
+
+class HasUserAccount(_UserAccountBase):
     """
     Mixin pour un modèle-personne relié à un compte `User` (Teacher, NonTeachingStaff, Student,
     Parent — voir architecture.md). Le modèle qui l'utilise doit déclarer :
@@ -267,6 +310,11 @@ class HasUserAccount:
     # Champs synchronisés vers le User rattaché — filtré par sous-classe : Student, par exemple,
     # ne porte pas de colonne email (contact via son tuteur/ses parents), donc n'en synchronise pas.
     _USER_MIRROR_FIELDS_CANDIDATES = ("first_name", "last_name", "email")
+
+    if TYPE_CHECKING:
+        # Déclarés par chaque modèle-personne (voir ci-dessus) ; nommés ici pour mypy seulement.
+        user_id: Mapped[Optional[int]]
+        user: Mapped[Optional["User"]]
 
     @classmethod
     def _user_mirror_fields(cls):
@@ -299,9 +347,9 @@ class HasUserAccount:
         to_sync = {f: v for f in mirror_fields if (v := getattr(self, f)) is not None}
         if not to_sync:
             return
-        from backend.app.core.system_mode import sudo
+        from backend.app.core.system_mode import ambient, sudo
 
-        db._syncing_user_account = True
+        ambient(db)._syncing_user_account = True
         try:
             # Recopier nom, prénom et email de la personne vers SON compte est une conséquence de
             # l'écriture sur la personne, déjà autorisée, pas de la gestion des comptes : sans cela,
@@ -309,9 +357,13 @@ class HasUserAccount:
             # plus corriger le nom d'un enseignant rattaché à un compte. D'où le mode système, étroit :
             # seuls ces champs, et seulement ce compte (identifiant, pas l'objet).
             with sudo(db) as sdb:
-                sdb.get(User, self.user_id).update(sdb, to_sync)
+                user = sdb.get(User, self.user_id)
+                # Clé étrangère vers users.id (ondelete RESTRICT), vérifiée à l'écriture : le compte
+                # rattaché existe ; le mode système ne filtre rien.
+                assert user is not None, f"compte {self.user_id} introuvable"
+                user.update(sdb, to_sync)
         finally:
-            db._syncing_user_account = False
+            ambient(db)._syncing_user_account = False
 
     @classmethod
     def create(cls, db: Session, vals: dict):

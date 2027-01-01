@@ -8,14 +8,15 @@
  *   - `null`   : aucun libellé, la colonne du label disparaît au profit du widget.
  *
  * La règle ne vaut QUE pour la fiche : les colonnes de liste continuent de retomber sur le nom du
- * champ (voir App.vue::buildColumnsConfig), une colonne sans en-tête n'ayant pas de sens.
+ * champ (voir composables/screenFields.ts::buildColumnsConfig), une colonne sans en-tête n'ayant pas de sens.
  */
 import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef, FormConfig } from '../types/ui';
 
-function monter(fields: any[], formConfig?: any, inline = true) {
+function monter(fields: FieldDef[], formConfig?: FormConfig, inline = true) {
   setActivePinia(createPinia());
   return mount(GenericForm, {
     props: {
@@ -25,14 +26,15 @@ function monter(fields: any[], formConfig?: any, inline = true) {
       inline,
       formConfig,
     },
-    global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true } },
+    // `teleport` : la fiche en fenêtre est rendue sur place, pour être lue par le wrapper.
+    global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true, teleport: true } },
   });
 }
 
-const CHAMP_NOM = { key: 'nom', label: 'Nom', type: 'text' };
+const CHAMP_NOM: FieldDef = { key: 'nom', label: 'Nom', type: 'text' };
 
 /** Style inline effectivement posé sur le widget d'un champ (le voisin direct de son label). */
-function colonnesDuWidget(wrapper: any, index = 0) {
+function colonnesDuWidget(wrapper: VueWrapper, index = 0) {
   const conteneur = wrapper.find('.fields-layout-container');
   const enfants = Array.from(conteneur.element.children) as HTMLElement[];
   // La cellule du libellé (.form-label-cell) contient le <label> et, à côté, l'aide et le badge.
@@ -55,17 +57,17 @@ describe('GenericForm — libellé nul', () => {
     expect(colonnesDuWidget(w)).toBe('span 2');
   });
 
-  it('masque le label quand ui.json surcharge overrideLabel à null', () => {
-    const w = monter([CHAMP_NOM], { fields: [{ key: 'nom', overrideLabel: null }] });
+  it('masque le label quand ui.json surcharge label à null', () => {
+    const w = monter([CHAMP_NOM], { fields: [{ key: 'nom', label: null }] });
     expect(w.findAll('label.form-label')).toHaveLength(0);
     expect(colonnesDuWidget(w)).toBe('span 2');
   });
 
   it('une surcharge à null gagne contre le libellé du modèle', () => {
-    // Le piège que ce test verrouille : `elem.overrideLabel || original.label` retombait sur le
+    // Le piège que ce test verrouille : `elem.label || original.label` retombait sur le
     // libellé du modèle, `null` étant falsy — la surcharge était donc ignorée.
     const w = monter([{ ...CHAMP_NOM, label: 'Libellé du modèle' }], {
-      fields: [{ key: 'nom', overrideLabel: null }],
+      fields: [{ key: 'nom', label: null }],
     });
     expect(w.text()).not.toContain('Libellé du modèle');
   });

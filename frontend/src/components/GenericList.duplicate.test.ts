@@ -5,12 +5,12 @@
  * (nouvel `initialSelectedIds`), appliquée sans changement de ressource.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { resetUnsavedChangesForTests } from '../composables/useUnsavedChanges';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
@@ -18,6 +18,8 @@ vi.mock('../services/api', async (importOriginal) => ({
 
 import GenericList from './GenericList.vue';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef } from '../types/ui';
+import type { GenericListProps } from './list/listTypes';
 
 const ITEMS = [
   { id: 1, name: 'Salle 101' },
@@ -25,13 +27,13 @@ const ITEMS = [
   { id: 3, name: 'Salle 103' },
 ];
 
-async function monterListe(props: any = {}) {
+async function monterListe(props: Partial<GenericListProps> = {}) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
     props: {
       title: 'classrooms',
       columns: [{ key: 'name', label: 'Nom' }],
-      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as any,
+      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as FieldDef[],
       items: ITEMS,
       bulkDelete: true,
       duplicable: true,
@@ -44,14 +46,14 @@ async function monterListe(props: any = {}) {
   return wrapper;
 }
 
-async function selectionner(wrapper: any, indexes: number[]) {
+async function selectionner(wrapper: VueWrapper, indexes: number[]) {
   const rows = wrapper.findAll('tr.body-tr');
   await rows[indexes[0]].trigger('click');
   for (const index of indexes.slice(1)) await rows[index].trigger('click', { ctrlKey: true });
   await flushPromises();
 }
 
-async function entreesListe(wrapper: any): Promise<HTMLButtonElement[]> {
+async function entreesListe(wrapper: VueWrapper): Promise<HTMLButtonElement[]> {
   const menu = wrapper.find('.list-actions-menu');
   if (!menu.exists()) return [];
   await menu.find('button').trigger('click');
@@ -102,25 +104,25 @@ describe('GenericList — dupliquer la sélection', () => {
   });
 });
 
-function monterFiche(props: any = {}) {
+function monterFiche(props: Partial<InstanceType<typeof GenericForm>['$props']> = {}) {
   setActivePinia(createPinia());
-  const wrapper: any = mount(GenericForm, {
+  const wrapper = mount(GenericForm, {
     props: {
       title: "Modifier l'élément",
-      fields: [{ key: 'name', label: 'Nom', type: 'text' }],
+      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as FieldDef[],
       inline: true,
       modelValue: { id: 7, name: 'Salle A', display_name: 'Salle A' },
-      'onUpdate:modelValue': (value: any) => wrapper.setProps({ modelValue: value }),
+      'onUpdate:modelValue': (value: Record<string, unknown>) => wrapper.setProps({ modelValue: value }),
       duplicable: true,
       ...props,
     },
     attachTo: document.body,
-    global: { stubs: { BaseModal: true, GenericWizard: true, ModulePanel: true } },
+    global: { stubs: { BaseModal: true, GenericWizard: true, ScreenView: true } },
   });
   return wrapper;
 }
 
-async function entreesFiche(wrapper: any): Promise<HTMLElement[]> {
+async function entreesFiche(wrapper: VueWrapper): Promise<HTMLElement[]> {
   await flushPromises();
   const bouton = wrapper.find('.form-header-actions .dropdown-menu-button button');
   if (!bouton.exists()) return [];

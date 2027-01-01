@@ -18,9 +18,9 @@ from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.classroom import Classroom
 from backend.app.modules.timetable_base.models.classroom_closure import leaf_classroom_ids_under
+from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
 from backend.app.modules.timetable_base.models.preference import ResourcePreference
 from backend.app.modules.timetable_solver.models.course_placement_common import PreferenceData
@@ -172,6 +172,9 @@ def gather_classroom_assignment_data(
                 for leaf_id in leaf_ids:
                     if leaf_id not in all_classrooms_seen:
                         leaf_classroom = db.get(Classroom, leaf_id)
+                        # Lue dans la table de fermeture, dont les clés étrangères suppriment en
+                        # cascade les lignes d'une salle supprimée.
+                        assert leaf_classroom is not None
                         all_classrooms_seen[leaf_id] = ClassroomData(
                             id=leaf_classroom.id, name=leaf_classroom.name, capacity=leaf_classroom.capacity
                         )
@@ -271,6 +274,8 @@ def write_back_classroom_assignment_requirements(db: Session, assignments: dict)
             "classroom_id": classroom_id,
             "quantity": 1,
             "_skip_ancestor_decrement": True,
+            # Résultat d'un calcul : pas de revalidation des chevauchements (audit SEP-1, écarté).
+            "_solver_result": True,
         })
         if req.quantity > 1:
             req.update(db, {"quantity": req.quantity - 1})

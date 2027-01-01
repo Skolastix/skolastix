@@ -213,6 +213,10 @@
   --radius-container: 12px;  /* cartes, menus, modales, notifications */
   --radius-pill: 9999px;     /* étiquettes, badges, pastilles */
 
+  /* Hauteur d'un champ de fiche (texte, nombre, liste de choix, relation, durée, étiquettes), la même
+     pour tous les widgets (2026-12-31) — les cellules de liste restent compactes. */
+  --control-height: 36px;
+
   /* Cible minimale d'un élément cliquable (WCAG 2.2, critère 2.5.8) ; 44 px au doigt, plus bas. */
   --target-min: 24px;
 

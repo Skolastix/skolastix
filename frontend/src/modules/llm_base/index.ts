@@ -6,13 +6,14 @@ import { fetchWhoAmICached } from '../../services/api';
 import { getSelectedDatabase } from '../../services/dbSession';
 import { fetchLlmStatus } from './api';
 import { assistant, bindStorage } from './state';
+import { isRecord } from '../../utils/records';
 
 async function start() {
   try {
     assistant.status = await fetchLlmStatus();
     assistant.statusError = '';
-  } catch (error: any) {
-    assistant.statusError = String(error?.message || error);
+  } catch (error: unknown) {
+    assistant.statusError = String((isRecord(error) && error.message) || error);
   }
   try {
     const whoami = await fetchWhoAmICached();

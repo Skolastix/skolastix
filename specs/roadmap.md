@@ -13,6 +13,13 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - IHM
     - Composants d'IHM de base : onglets/pannels, tables et formulaires génériques
     - Composants d'IHM spécifiques : composant "préférences", composant emploi du temps / planning, fiche T (fiche récapitulative des cours d'une sélection)
+    - Visualiseur : choisir les jours affichés, une case par jour où l'établissement a des créneaux
+      dans les réglages de la grille (toutes cochées par défaut, mémorisées par base). Repris tel
+      quel par le visualiseur de la gestion quotidienne (lot 4), avec des valeurs relatives
+      (aujourd'hui, demain, jusqu'à la fin de la semaine) — voir
+      [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md) §11.2.
+      *Fait le 2026-12-30 pour l'annuel* (`spec.md`, « Filtres Cumulatifs » § 5 ;
+      `architecture.md` § 15.AL)
 
 - Modélisation des ressources de l'emploi du temps:
     - Classes / parties de classe / groupes d'élèves
@@ -85,6 +92,26 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Affections automatique des élèves aux classes
 - Génération automatique des groupes et affectation automatique des élèves aux groupes
 - Fonction d'ajustement en masse des liens entre groupes en fonction de la répartition des élèvs dans les groupes
+  (livrée le 2026-12-30 : « Supprimer les liens facultatifs », lot 5 de
+  [archive/proposition_pre_rentree.md](archive/proposition_pre_rentree.md))
+- Restes de la proposition Pré-rentrée (archivée le 2026-12-31) :
+  - ventilation par discipline (`TrmdBudget`) affichée dans le panneau de dotation de l'écran
+    « TRMD et dotation » : lignes « Ventilé » et « Reste à ventiler », point à traiter « Ventilation
+    au-delà de la DHG » (cible de la décision 6) ;
+  - ce qu'EDT fait et que Skolastix ne fait pas encore (tri du 2026-12-31 ; seuls les points non
+    écartés restent ici) :
+    - nombre de groupes corrigeable à la main (groupes de besoins) : le calcul (2 pour un
+      dédoublement, selon la mutualisation pour un effectif réduit) reste la valeur par défaut, avec
+      une retouche locale qui reste en place, comme les retouches de services — priorité moyenne ;
+    - « Nb. prof. supp. » sur un alignement : un champ « groupes supplémentaires » (3 classes
+      alignées, 4 groupes donc 4 professeurs), compté dans le besoin du TRMD et qui génère les cours
+      en plus ; cas réel en LV2 et en spécialités — priorité moyenne ;
+    - sous-services d'un service de classe (« Détailler le service », ex. FRANÇAIS 4 h en classe
+      entière + 12 h FRANÇAIS UPE2A en effectif réduit) : un service propre à une classe, sans ligne
+      de MEF, ou une ligne de MEF limitée à certaines classes — demande une proposition dédiée ;
+    - colonne « durée par élève » dans la saisie des services : champ calculé (heures que suit un
+      élève), en colonne dans « Services par classe » et dans les lignes de MEF, avec un total par
+      classe — peu coûteux, en attente d'accord.
 
 
 ### 4. Emploi du temps opérationnel (hebdomadaire)
@@ -108,11 +135,15 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     - dispenses annuelles, avec le module de suivi des absences ;
     - accompagnants : détail des heures par lien, couleur selon l'écart à la notification.
 - Gestion des permanences / CDI
+- Listes de présence pour le PPMS : où est chaque élève à un instant donné, imprimables ou
+  consultables hors ligne
+- Autorisations de sortie des élèves (distinctes du régime) et listes d'entrées et de sorties,
+  recalculées quand une séance est annulée
 - Recherche des salles disponibles
 - Gestion des statistiques
 - Fonction permettant de supprimer tous les liens inutiles entre parties de classe une fois les élèves affectées aux parties de classe.
-  *Réflexion en cours (décembre 2026) : versions en application datées, séances matérialisées,
-  absences, diffusion, archivage des référentiels — voir
+  *Réflexion en cours (décembre 2026) : application datée du modèle au quotidien, séances
+  matérialisées, absences, diffusion, archivage des référentiels — voir
   [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md).*
 
 ### 5. Imports et export des données
@@ -233,9 +264,15 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 
 ### 11. Gestion des gros volumes d'établissements
 - Migration vers PostgreSQL
+  - *À tester (noté le 2026-12-30, suivi de l'audit d'architecture n° 15) :* la **restauration
+    d'une base PostgreSQL** quand plusieurs processus serveur tournent (plusieurs workers et
+    l'exécuteur des calculs à part, réglage par défaut du paquet depuis BACK-8). Sous SQLite, chaque
+    processus suit désormais le fichier remplacé ; sous PostgreSQL, les autres processus peuvent
+    garder des connexions vers l'ancienne base. Piste : `pg_terminate_backend` avant le `DROP`, et
+    `pool_pre_ping`. Il faut une vraie instance PostgreSQL pour l'essayer.
 - Possibilité de versionner / snapshot de la base de données (que l'on travaille en local ou sur le serveur centralisé)
-  *Réflexion en cours (décembre 2026) : des photos du placement dans la base plutôt que des copies
-  de base, et une base par année scolaire — voir
+  *Réflexion en cours (décembre 2026) : les essais d'emploi du temps par duplication de base (pas de
+  photos dans la base), et une base par année scolaire — voir
   [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md). Montée
   en charge à des milliers de bases : [plan_montee_en_charge_multi_base.md](plan_montee_en_charge_multi_base.md).*
 - IHM d'administration des bases de données et pilotage technique de l'infrastructure
@@ -291,3 +328,36 @@ et `architecture.md` § 28.P. Conception et détail des lots restants :
   cours sur cinq champs seulement, les enseignants, classes et salles aucune) ; chapitre
   `user_doc/comment_le_logiciel_calcule.md` à compléter de la demi-pension.
 
+
+### 14. Dépendances et sécurité
+*Points restés ouverts à la fin de l'audit d'architecture (décembre 2026 ; détail dans
+[archive/suivi_audit_architecture.md](archive/suivi_audit_architecture.md), entrée 9). Les exceptions
+correspondantes sont dans `security/exceptions.yaml`, à réexaminer au plus tard le 31 mars 2027.*
+
+- **Trois alertes Java** : le moteur Timefold apporte avec sa wheel des bibliothèques Java
+  (Micrometer, Logback, AssertJ) qui ont des alertes de sécurité connues. Inscrites en exceptions
+  « en attente » (le code Java n'est pas touché). À décider : attendre une version corrigée de
+  Timefold, ou juger le risque acceptable, ces bibliothèques ne servant que pendant un calcul Timefold.
+- **PyO3 0.22 → 0.29** : la bibliothèque Rust qui relie le moteur SolverForge à Python a deux alertes
+  de sécurité en 0.22 (inscrites en exceptions). Les lever demande de passer à la 0.29, qui change
+  plusieurs API de liaison : petit chantier de migration, avec recompilation et tests de parité du
+  moteur.
+- **Outils étrangers dans `backend/.venv`** : l'environnement Python du serveur de développement
+  contient des outils qui ne servent pas à Skolastix (`edge-tts`, `moviepy`, `markitdown`,
+  `playwright`… pour la vidéo de démonstration `user_doc/demo_video/` et d'autres usages). Ils tirent
+  des paquets vulnérables (aiohttp, urllib3, soupsieve…), et `moviepy` exige Pillow < 12 alors que
+  Skolastix est passé à Pillow 13 (conflit signalé par `pip check`). Absents des paquets livrés
+  (installés depuis les fichiers verrouillés). À sortir dans un environnement à part, réservé à la
+  vidéo de démonstration.
+- **À vérifier ou à configurer sur une vraie installation** (restés hors de portée de la VM de
+  développement) :
+  - le paquet `.deb` n'a jamais été installé sous un vrai systemd (unités durcies, exécuteur des calculs
+    à part, plusieurs workers : seuls les tests statiques les couvrent) ;
+  - les tests Playwright adaptés pendant l'audit n'ont pas été relancés ;
+  - PostgreSQL : donner `CREATEROLE` au rôle applicatif, sans quoi la restauration d'une sauvegarde est
+    refusée ;
+  - assistant IA : ajouter à `llm_base.allowed_hosts` l'hôte d'un fournisseur autre qu'Albert ;
+  - connexion par fournisseur d'identité : vérifier, fournisseur par fournisseur, s'il envoie
+    `email_verified`, et sinon décider s'il mérite `trust_email: true` (jamais essayé contre
+    EduConnect) — sans l'un des deux, l'administrateur désigné d'une base n'est pas rattaché à sa
+    première connexion.

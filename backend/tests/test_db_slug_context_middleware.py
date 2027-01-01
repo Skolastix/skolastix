@@ -14,8 +14,8 @@ from contextvars import ContextVar
 from fastapi import Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 
-from backend.app.core.log_context import DbSlugContextMiddleware, current_db_slug
 from backend.app.core.db_registry import SLUG_PATTERN
+from backend.app.core.log_context import DbSlugContextMiddleware, current_db_slug
 
 
 def test_contextvar_set_in_a_sync_dependency_does_not_propagate_to_the_next_one():

@@ -1,8 +1,13 @@
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Integer, String
-from backend.app.core.models.base import Base, mark_as_copy
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school_french.models.ref_department import RefDepartement
 
 
 class RefAcademie(Base):
@@ -16,7 +21,7 @@ class RefAcademie(Base):
     """
     __tablename__ = "ref_academies"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code"), "placeholder": N_("ex: 01")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Académie"), "placeholder": N_("ex: PARIS")})
 

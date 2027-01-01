@@ -11,22 +11,28 @@ vit dans une base précise, il faut donc avoir choisi la base avant de pouvoir s
 tirait une conclusion trop large : la contrainte ne portait que sur le FORMULAIRE de connexion, où
 la base est un champ saisi — l'utilisateur connaît son établissement.
 """
+import asyncio
 import base64
 import binascii
 import logging
 import os
 from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
-from backend.app.core import db_registry, db_admin_ops
+from backend.app.core import db_admin_ops, db_registry
 from backend.app.core.config import settings
-from backend.app.core.instance_session import InstanceSession, require_instance_session
-from backend.app.core.instance_admin import (
-    require_super_admin, require_admin_of, is_super_admin, administrable_databases,
-    databases_for_identity,
-)
 from backend.app.core.i18n import _
+from backend.app.core.instance_admin import (
+    administrable_databases,
+    databases_for_identity,
+    is_super_admin,
+    require_admin_of,
+    require_super_admin,
+)
+from backend.app.core.instance_session import InstanceSession, require_instance_session
+from backend.app.core.log_privacy import identifier_fingerprint
 
 logger = logging.getLogger(__name__)
 
@@ -115,12 +121,19 @@ class CreateDatabasePayload(BaseModel):
 
 
 @router.post("/admin/databases")
-async def create_database(payload: CreateDatabasePayload, session: InstanceSession = Depends(require_super_admin)):
+def create_database(payload: CreateDatabasePayload, session: InstanceSession = Depends(require_super_admin)):
     """
     Réservé aux super-admins (voir architecture.md §19) — pour éviter la multiplication incontrôlée
     du nombre de bases par des admins de base peu scrupuleux. Désigne l'admin de la nouvelle base
     par email — pré-appariement (voir database.py::current_db_user) par défaut, ou compte local +
     email de réinitialisation si `send_password_reset` (voir CreateDatabasePayload).
+
+    Route `def`, pas `async def` (audit d'architecture du 2026-12-29, BACK-8) : la création de la
+    base, l'installation des modules et les données de départ sont synchrones (environ 3 s). Sur la
+    boucle d'événements, elles figeaient tout le worker, pour tous les établissements ; FastAPI
+    exécute une route `def` dans un fil à part. Le courriel, lui, est asynchrone : il est envoyé
+    depuis ce fil par sa propre boucle (`asyncio.run`), et son résultat reste rapporté à l'appelant
+    (`password_reset_email_sent`).
     """
     if not db_registry.SLUG_PATTERN.match(payload.slug):
         raise HTTPException(status_code=400, detail=_("Nom de base invalide (lettres, chiffres, tirets, underscores uniquement)."))
@@ -134,8 +147,8 @@ async def create_database(payload: CreateDatabasePayload, session: InstanceSessi
     from backend.app.core.init_db import init_prod_data
     init_prod_data(slug=physical_slug)
 
-    from backend.app.core.models.user import User, UserIdentityProvider
     from backend.app.core.models.access import ResGroup
+    from backend.app.core.models.user import User, UserIdentityProvider, normalize_email
     # MODE SYSTÈME assumé (aucun droit appliqué, voir models/base.py) : la base vient d'être créée,
     # elle n'a encore aucun utilisateur — personne ne peut donc y avoir de droits, et c'est
     # justement le premier compte que l'on écrit ici. Portée strictement limitée à ce bloc.
@@ -148,19 +161,21 @@ async def create_database(payload: CreateDatabasePayload, session: InstanceSessi
         if payload.send_password_reset:
             idp = UserIdentityProvider.create(db, {"user_id": user.id, "provider_key": "local", "external_subject": payload.admin_email})
         else:
-            idp = UserIdentityProvider.create(db, {"user_id": user.id, "provider_key": "pending", "external_subject": payload.admin_email})
+            # Adresse normalisée (casse, espaces), comme celle que compare la promotion
+            # (database.py::current_db_user).
+            idp = UserIdentityProvider.create(db, {"user_id": user.id, "provider_key": "pending", "external_subject": normalize_email(payload.admin_email)})
         admin_group = db.query(ResGroup).filter(ResGroup.name == "Admin").first()
         admin_group.update(db, {"user_ids": [user.id]})
         db.commit()
 
         if payload.send_password_reset:
-            from backend.app.core.models.password_reset_token import PasswordResetToken
             from backend.app.core.mailer import send_password_reset_email
+            from backend.app.core.models.password_reset_token import PasswordResetToken
             _issued, raw_token = PasswordResetToken.issue(db, idp.id, settings.auth.password_reset_ttl_minutes)
             db.commit()
             reset_url = f"{settings.server.public_base_url}/password-reset/confirm?token={raw_token}&db={physical_slug}"
             try:
-                await send_password_reset_email(payload.admin_email, reset_url)
+                asyncio.run(send_password_reset_email(payload.admin_email, reset_url))
                 password_reset_email_sent = True
             except Exception:
                 # La base ET le compte local sont déjà créés correctement à ce stade — un échec
@@ -168,7 +183,10 @@ async def create_database(payload: CreateDatabasePayload, session: InstanceSessi
                 # création de la base elle-même, seulement être rapporté distinctement à l'appelant
                 # (voir password_reset_email_sent ci-dessous) pour qu'un admin puisse relancer
                 # l'envoi ou communiquer le lien autrement.
-                logger.exception("Échec d'envoi de l'email de réinitialisation de mot de passe (base %s, %s)", physical_slug, payload.admin_email)
+                logger.exception(
+                    "Échec d'envoi de l'email de réinitialisation de mot de passe (base %s, empreinte de l'identifiant : %s)",
+                    physical_slug, identifier_fingerprint(payload.admin_email),
+                )
     finally:
         db.close()
 

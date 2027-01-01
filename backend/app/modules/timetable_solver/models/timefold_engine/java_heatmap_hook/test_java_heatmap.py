@@ -1,10 +1,12 @@
-import sys
-import os
 import time
+
 import jpype
 
 from backend.app.core.database import SessionLocal
-from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem, _get_solver_factory
+from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+    _build_course_placement_problem,
+    _get_solver_factory,
+)
 
 db = SessionLocal()
 problem = _build_course_placement_problem(db)

@@ -8,13 +8,14 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef } from '../types/ui';
 
 async function monter() {
   setActivePinia(createPinia());
@@ -28,7 +29,7 @@ async function monter() {
         { key: 'line_ids', label: 'Lignes', type: 'multiselect', resource: 'lines', parentField: 'service_id', sortable: false, filterable: false, groupable: false },
         // Champ technique : champ du modèle comme un autre, sans colonne.
         { key: 'create_date', label: 'Créé le', type: 'text', dateTime: true, technical: true, sortable: true, filterable: true, groupable: true },
-      ] as any,
+      ] as FieldDef[],
       items: [{ id: 1, name: 'A', teacher_ids: [1], line_ids: [], create_date: '2026-12-28T10:00:00' }],
       listConfig: {},
     },

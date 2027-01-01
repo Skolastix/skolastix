@@ -1,5 +1,6 @@
 """Points d'entrée du bloc provisoire (voir core/modules/upgrade.py)."""
 import json
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 

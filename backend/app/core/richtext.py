@@ -173,6 +173,7 @@ def migrate_column_to_richtext(connection, table_name: str, column_name: str) ->
     modifiées ; un second passage n'en modifie aucune.
     """
     from sqlalchemy import text as sql
+
     from backend.app.core.modules.schema import widen_to_text
 
     widen_to_text(connection, table_name, column_name)

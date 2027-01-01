@@ -1,11 +1,24 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
 import enum
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, UniqueConstraint, CheckConstraint, Table, Enum
-from sqlalchemy.orm import relationship, Session
-from backend.app.core.models.base import Base, constrains, related_field, mark_as_copy
-from backend.app.core.i18n import _, N_
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import Boolean, CheckConstraint, Column, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import (
+    Base,
+    batch_value,
+    constrains,
+    exposed,
+    mark_as_copy,
+    related_field,
+    string_length,
+)
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.student import Student, StudentClassPartLink
+    from backend.app.modules.base_school.models.subject import Subject
 
 # Table de jointure Many-to-Many pour Group <-> ClassPart
 group_class_parts = Table(
@@ -25,11 +38,13 @@ class PartitionSpecialType(str, enum.Enum):
 
 class Partition(Base):
     __tablename__ = "partitions"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("division",)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Unique dans toute la base, comme toute colonne `code` du projet : une partition appartient
     # à une division, mais son code reste un identifiant global, pas un libellé local. D'où le
-    # préfixe par code de division sur les partitions auto-générées (voir _partition_code).
+    # préfixe par code de division sur les partitions auto-générées (voir partition_code).
     code: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la partition"), "placeholder": N_("ex: 6A-SCI")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de la partition"), "placeholder": N_("ex: Groupes de Langue")})
     division_id: Mapped[int] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=False, info={"readOnly": True})
@@ -74,10 +89,12 @@ class Partition(Base):
 
 class ClassPart(Base):
     __tablename__ = "class_parts"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("partition.division",)
 
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     partition_id: Mapped[int] = mapped_column(Integer, ForeignKey("partitions.id", ondelete="CASCADE"), nullable=False, info={"readOnly": True})
     division_id = related_field("partition", "division_id", info={"label": N_("Division"), "readOnly": True})
     name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de la partie"), "placeholder": N_("ex: Espagnol")})
@@ -206,28 +223,110 @@ class ClassPart(Base):
             ClassPartLink.create(db, {
                 "class_part_a_id": cp_a_id,
                 "class_part_b_id": cp_b_id,
-                "is_system_generated": True
+                "_system_write": True,
             })
 
 
+def common_student_counts(db: Session, pairs) -> dict:
+    """
+    **Élèves en commun** de paires de parties de classe : `{(partie_a_id, partie_b_id): nombre}`,
+    en une seule requête groupée, sur les rattachements EN COURS (end_date NULL) — un élève passé
+    de l'une à l'autre à des dates distinctes ne compte pas. Seule définition de « élève en
+    commun » (proposition_pre_rentree.md, P10) : la colonne « Élèves en commun » des liens, le refus
+    de supprimer un lien et l'action « Supprimer les liens facultatifs » l'appellent toutes.
+    """
+    from sqlalchemy import and_, func, select
+    from sqlalchemy.orm import aliased
+
+    from backend.app.modules.base_school.models.student import StudentClassPartLink
+
+    pairs = {(a, b) for a, b in pairs if a and b}
+    if not pairs:
+        return {}
+    first, second = aliased(StudentClassPartLink), aliased(StudentClassPartLink)
+    rows = db.execute(
+        select(first.class_part_id, second.class_part_id, func.count(func.distinct(first.student_id)))
+        .join(second, and_(second.student_id == first.student_id, second.end_date.is_(None)))
+        .where(first.end_date.is_(None),
+               first.class_part_id.in_({a for a, _b in pairs}),
+               second.class_part_id.in_({b for _a, b in pairs}))
+        .group_by(first.class_part_id, second.class_part_id)
+    ).all()
+    counts = {(a, b): n for a, b, n in rows if (a, b) in pairs}
+    return {pair: counts.get(pair, 0) for pair in pairs}
+
+
+# Un lien ne se modifie pas (update refusé) : ses parties ne se choisissent qu'à la création, une
+# ligne déjà enregistrée a un identifiant (un brouillon a `id` faux, utils/fieldExpressions.ts).
+_LINK_SAVED = [["id", "!=", False]]
+
+
 class ClassPartLink(Base):
+    """
+    Lien entre deux parties de classe d'une même classe : leurs cours ne peuvent pas avoir lieu en
+    même temps (elles ont, ou peuvent avoir, des élèves en commun). Créé automatiquement entre les
+    parties de partitions différentes d'une classe (`ClassPart._auto_generate_links`), ôté ou ajouté
+    à la main dans l'onglet « Liens entre parties » de la fiche Classe (spec.md § 5bis).
+    """
     __tablename__ = "class_part_links"
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple de parties de classe.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    class_part_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe A")})
-    class_part_b_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe B")})
-    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={"label": N_("Généré par le système")})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    class_part_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe A"), "readOnlyExpr": _LINK_SAVED})
+    class_part_b_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe B"), "readOnlyExpr": _LINK_SAVED})
+    # Classe du lien, posée par create() d'après ses deux parties (de la même classe) : porte la
+    # liste « Liens entre parties » de la fiche Classe. Facultative en base pour pouvoir s'ajouter à
+    # une table existante (la migration 1.16.0 la remplit), toujours remplie par create().
+    division_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=True, index=True, info={"label": N_("Classe"), "readOnly": True})
+    # Oui pour un lien posé par l'application, non pour un lien saisi à la main ; jamais saisi :
+    # create() le déduit de `_system_write`. « Supprimer les liens facultatifs » ne touche qu'aux
+    # liens automatiques — un lien posé à la main est une décision de l'utilisateur.
+    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Créé automatiquement"), "readOnly": True})
 
     # Relations de navigation
     class_part_a: Mapped[Optional["ClassPart"]] = relationship("ClassPart", foreign_keys=[class_part_a_id])
     class_part_b: Mapped[Optional["ClassPart"]] = relationship("ClassPart", foreign_keys=[class_part_b_id])
+    division: Mapped[Optional["Division"]] = relationship("Division", back_populates="class_part_links")
 
+    _unique = [
+        ("uq_class_part_pair", ("class_part_a_id", "class_part_b_id"),
+         N_("Ces deux parties de classe sont déjà liées.")),
+    ]
     __table_args__ = (
-        UniqueConstraint("class_part_a_id", "class_part_b_id", name="uq_class_part_pair"),
         CheckConstraint("class_part_a_id < class_part_b_id", name="check_class_part_order"),
     )
+
+    @classmethod
+    def create(cls, db: Session, vals: dict):
+        """Paire remise dans l'ordre (la base exige A < B), même classe imposée et classe posée,
+        « créé automatiquement » déduit de `_system_write`."""
+        vals = dict(vals)
+        vals["is_system_generated"] = bool(vals.pop("_system_write", False))
+        part_a_id, part_b_id = vals.get("class_part_a_id"), vals.get("class_part_b_id")
+        if part_a_id and part_b_id:
+            if part_a_id == part_b_id:
+                raise ValueError(_("Une partie de classe ne se lie pas à elle-même."))
+            if part_a_id > part_b_id:
+                vals["class_part_a_id"], vals["class_part_b_id"] = part_b_id, part_a_id
+            part_a, part_b = db.get(ClassPart, part_a_id), db.get(ClassPart, part_b_id)
+            if part_a is None or part_b is None:
+                raise ValueError(_("Partie de classe introuvable."))
+            division_id = part_a.division_id
+            if part_b.division_id != division_id or vals.get("division_id") not in (None, division_id):
+                raise ValueError(_("Les deux parties d'un lien doivent être de la même classe."))
+            vals["division_id"] = division_id
+        return super().create(db, vals)
+
+    @exposed(info={"label": N_("Élèves en commun"), "readOnly": True}, batch="_compute_common_students")
+    @property
+    def common_student_count(self) -> int:
+        return batch_value(self, "common_student_count", 0)
+
+    @classmethod
+    def _compute_common_students(cls, db: Session, records: list, fields: set) -> dict:
+        counts = common_student_counts(db, [(link.class_part_a_id, link.class_part_b_id) for link in records])
+        return {"common_student_count": {link.id: counts.get((link.class_part_a_id, link.class_part_b_id), 0) for link in records}}
 
     @constrains("class_part_a_id", "class_part_b_id")
     def _check_partition_overlap(self, db: Session):
@@ -238,27 +337,20 @@ class ClassPartLink(Base):
                 raise ValueError(_("Impossible de lier deux parties d'une même partition, elles sont disjointes par nature."))
 
     def update(self, db: Session, vals: dict):
-        raise ValueError(_("Il est strictement interdit de modifier un lien entre parties de classe après sa création. Supprimez-le et recréez-le si nécessaire."))
+        # La liste intégrée de la fiche Classe renvoie à l'enregistrement chaque ligne entière
+        # (dates de suivi comprises, en texte) : seule une modification de ce qui définit le lien
+        # est refusée.
+        if any(key in ("class_part_a_id", "class_part_b_id", "division_id") and getattr(self, key) != value
+               for key, value in vals.items()):
+            raise ValueError(_("Il est strictement interdit de modifier un lien entre parties de classe après sa création. Supprimez-le et recréez-le si nécessaire."))
+        return self
 
     def delete(self, db: Session):
-        from sqlalchemy import select
-        from backend.app.modules.base_school.models.student import StudentClassPartLink
-        # 1. Vérifier s'il y a des élèves communs (rattachement ACTUEL, end_date NULL) entre les
-        # deux parties — un élève qui les a fréquentées toutes les deux à des moments distincts
-        # (lien clos) ne fait pas obstacle à la suppression.
-        active = StudentClassPartLink.end_date.is_(None)
-        stmt_a = select(StudentClassPartLink.student_id).filter(StudentClassPartLink.class_part_id == self.class_part_a_id, active)
-        stmt_b = select(StudentClassPartLink.student_id).filter(StudentClassPartLink.class_part_id == self.class_part_b_id, active)
-
-        common_students = db.execute(
-            select(StudentClassPartLink.student_id)
-            .filter(StudentClassPartLink.student_id.in_(stmt_a))
-            .filter(StudentClassPartLink.student_id.in_(stmt_b))
-        ).scalars().all()
-
-        if common_students:
+        # Un élève inscrit aujourd'hui dans les deux parties (« un hispaniste est aussi latiniste »)
+        # rend le lien obligatoire.
+        pair = (self.class_part_a_id, self.class_part_b_id)
+        if common_student_counts(db, [pair]).get(pair):
             raise ValueError(_("Impossible de supprimer ce lien d'incompatibilité car des élèves appartiennent simultanément aux deux parties de classe."))
-            
         return super().delete(db)
 
 class Group(Base):
@@ -266,7 +358,7 @@ class Group(Base):
 
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Le nom du groupe EST son identifiant STS : c'est lui qui part dans GROUPE/@CODE, le modèle
     # n'a pas de champ `code` distinct. D'où les contraintes de STS-web appliquées ici — 8
     # caractères, jeu de caractères restreint, et unicité partagée avec Division.code (voir
@@ -296,7 +388,7 @@ class Group(Base):
         return (prefix or "")[:max_length]
 
     def get_linked_groups(self, db: Session) -> list["Group"]:
-        from sqlalchemy import select, or_
+        from sqlalchemy import or_, select
         cp_ids = [cp.id for cp in self.class_parts]
         if not cp_ids:
             return []
@@ -383,7 +475,7 @@ def compute_group_name(db: Session, division_id, subject_id, class_part_ids: lis
     # assainit puis on réserve la place du suffixe avant de tronquer le préfixe, faute de quoi
     # la troncature mangerait le numéro et ferait collisionner tous les groupes d'une même
     # matière. Voir Group._sanitize_generated_name (règles de STS-web : module base_school_french).
-    STS_GROUP_NAME_MAX_LENGTH = Group.__table__.c.name.type.length
+    STS_GROUP_NAME_MAX_LENGTH = string_length(Group.__table__.c.name)
 
     prefix = Group._sanitize_generated_name(prefix, STS_GROUP_NAME_MAX_LENGTH)
     existing_count = db.query(Group).filter(Group.name.like(f"{prefix}%")).count()
@@ -433,9 +525,9 @@ def compute_class_part_name(db: Session, division_id, subject_id) -> str:
 def find_partition(
     db: Session,
     division_id: int,
-    subject_ids: list = None,
-    special_type: "PartitionSpecialType" = None,
-    part_count: int = None,
+    subject_ids: Optional[list] = None,
+    special_type: Optional["PartitionSpecialType"] = None,
+    part_count: Optional[int] = None,
 ) -> Optional[Partition]:
     """
     Moitié « recherche » (lecture seule, aucune écriture) de find_or_create_partition — voir son
@@ -465,8 +557,11 @@ def find_partition(
     return None
 
 
-def _partition_code(db: Session, division_id, label: str, discriminant: str = None) -> str:
+def partition_code(db: Session, division_id, label: str, discriminant: Optional[str] = None) -> str:
     """
+    **API publique de `base_school`** (sans tiret bas : employée par d'autres modules — imports
+    SIECLE et STS de `base_school_french` —, voir architecture.md § 28.S).
+
     Code d'une partition auto-générée : le code de la division, le libellé, et ce qui distingue
     la partition de ses sœurs de la même division.
 
@@ -480,7 +575,7 @@ def _partition_code(db: Session, division_id, label: str, discriminant: str = No
     code de division (unique), le libellé, puis le `discriminant` propre à la stratégie employée
     — l'ensemble des matières couvertes, ou le nombre de parties. Aucun suffixe artificiel : le
     résultat est **déterministe**, recalculer le code d'une partition la retrouve (voir
-    _find_or_create_specialty_partition, qui s'en sert comme clé de recherche).
+    find_or_create_specialty_partition, qui s'en sert comme clé de recherche).
     """
     from backend.app.modules.base_school.models.division import Division
     division = db.get(Division, division_id)
@@ -501,9 +596,9 @@ def find_or_create_partition(
     db: Session,
     division_id: int,
     name: str,
-    subject_ids: list = None,
-    special_type: "PartitionSpecialType" = None,
-    part_count: int = None,
+    subject_ids: Optional[list] = None,
+    special_type: Optional["PartitionSpecialType"] = None,
+    part_count: Optional[int] = None,
 ) -> Partition:
     """
     Trouve ou crée, pour une Division donnée, la Partition résultant d'exactement UNE des trois
@@ -530,7 +625,7 @@ def find_or_create_partition(
         return existing
 
     if subject_ids is not None:
-        code = _partition_code(db, division_id, name, _subjects_discriminant(db, subject_ids))
+        code = partition_code(db, division_id, name, _subjects_discriminant(db, subject_ids))
         partition = Partition.create(db, {"code": code, "name": name, "division_id": division_id, "is_system_generated": True})
         for subject_id in subject_ids:
             ClassPart.create(db, {
@@ -549,7 +644,7 @@ def find_or_create_partition(
             label, part_names = "Dédoublement", ["P1", "P2"]
 
         partition = Partition.create(db, {
-            "code": _partition_code(db, division_id, label), "name": label, "division_id": division_id,
+            "code": partition_code(db, division_id, label), "name": label, "division_id": division_id,
             "is_system_generated": True, "special_type": special_type, "_system_write": True,
         })
         for part_name in part_names:
@@ -559,9 +654,11 @@ def find_or_create_partition(
             })
         return partition
 
-    code = _partition_code(db, division_id, name, str(part_count))
+    # Troisième stratégie : `find_partition` a vérifié qu'il y en a exactement une.
+    assert part_count is not None
+    code = partition_code(db, division_id, name, str(part_count))
     partition = Partition.create(db, {"code": code, "name": name, "division_id": division_id, "is_system_generated": True})
-    for _ in range(part_count):
+    for _index in range(part_count):
         ClassPart.create(db, {
             "partition_id": partition.id,
             "name": compute_class_part_name(db, division_id, None),
@@ -571,17 +668,21 @@ def find_or_create_partition(
     return partition
 
 
-def _find_or_create_specialty_partition(db: Session, division_id: int, subject) -> Partition:
+def find_or_create_specialty_partition(db: Session, division_id: int, subject) -> Partition:
     """
+    **API publique de `base_school`** (employée par l'assistant des groupes de spécialité de
+    `timetable_preparation`, voir architecture.md § 28.S).
+
     Partition scopée à (division_id, matière) par un code déterministe, pour les groupes de
-    spécialité (voir wizard_specialty_group_generation.py) — ni la stratégie `subject_ids` de
+    spécialité (voir wizards/specialty_group_generation.py de timetable_preparation, « Répartir les
+    élèves dans les groupes ») — ni la stratégie `subject_ids` de
     find_or_create_partition ci-dessus (qui ne produit qu'UNE SEULE ClassPart par matière, alors
     qu'un groupe de spécialité peut en nécessiter plusieurs par division), ni sa stratégie
     `part_count` (qui réutiliserait n'importe quelle Partition de la division au même nombre de
     parties, sans lien avec la matière) ne conviennent ici.
     """
-    # Ce code EST la clé de recherche ci-dessous : _partition_code est déterministe.
-    code = _partition_code(db, division_id, f"SPEC_{subject.code}")
+    # Ce code EST la clé de recherche ci-dessous : partition_code est déterministe.
+    code = partition_code(db, division_id, f"SPEC_{subject.code}")
     existing = db.query(Partition).filter(Partition.division_id == division_id, Partition.code == code).first()
     if existing:
         return existing
@@ -592,10 +693,13 @@ def _find_or_create_specialty_partition(db: Session, division_id: int, subject) 
     })
 
 
-def _ensure_specialty_class_parts(db: Session, partition: Partition, subject, count: int) -> list["ClassPart"]:
+def ensure_specialty_class_parts(db: Session, partition: Partition, subject, count: int) -> list["ClassPart"]:
     """Complète (ne réduit jamais) le nombre de ClassPart de `partition` jusqu'à `count`, pour les
-    groupes de spécialité (voir _find_or_create_specialty_partition ci-dessus)."""
-    parts = sorted(partition.class_parts, key=lambda cp: cp.id)
+    groupes de spécialité (voir find_or_create_specialty_partition ci-dessus). **API publique de
+    `base_school`**, comme elle (architecture.md § 28.S)."""
+    # Requête plutôt que `partition.class_parts` : cette relation, déjà chargée, ne voit pas les
+    # parties créées depuis dans la même session, et en ferait recréer.
+    parts = db.query(ClassPart).filter(ClassPart.partition_id == partition.id).order_by(ClassPart.id).all()
     while len(parts) < count:
         parts.append(ClassPart.create(db, {
             "partition_id": partition.id,
@@ -707,7 +811,7 @@ def cleanup_orphaned_partition(db: Session, partition_id: int):
         db.expire_all()
 
 
-def cleanup_orphaned_resources(db: Session, class_part_ids: list = None, group_ids: list = None):
+def cleanup_orphaned_resources(db: Session, class_part_ids: Optional[list] = None, group_ids: Optional[list] = None):
     """
     Point d'entrée du nettoyage : à appeler sur les parties de classe/groupes qu'un cours vient de
     cesser de référencer (mise à jour, suppression, ou abandon d'un brouillon de composition — voir

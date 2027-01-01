@@ -9,22 +9,29 @@ core/db_admin_ops.py) et les routes HTTP (api/instance_endpoints.py) sont couver
 via curl (voir architecture.md §19) plutôt qu'ici : elles touchent le système de fichiers/lancent
 des sous-processus, hors du périmètre habituel (SQLite RAM / Postgres jetable) de cette suite.
 """
-import time
+from types import SimpleNamespace
+from unittest import mock
+
 import pytest
+from fastapi import HTTPException
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
-from backend.app.core.models import User, UserIdentityProvider, ResGroup
-from backend.tests.db_test_utils import make_test_engine
-from backend.app.core.config import settings, SuperAdminPair
+
 from backend.app.core import master_auth
-from backend.app.core.master_auth import verify_master_password, MASTER_PROVIDER_KEY, MASTER_SUBJECT
+from backend.app.core.api.ui_endpoints import whoami
+from backend.app.core.config import SuperAdminPair, settings
+from backend.app.core.database import current_db_user
 from backend.app.core.instance_admin import (
-    is_super_admin, is_db_admin, administrable_databases, require_admin_of, databases_for_identity,
+    administrable_databases,
+    databases_for_identity,
+    is_db_admin,
+    is_super_admin,
+    require_admin_of,
 )
 from backend.app.core.instance_session import InstanceSession
-from backend.app.core.database import current_db_user
-from backend.app.core.api.ui_endpoints import whoami
-from fastapi import HTTPException
+from backend.app.core.master_auth import MASTER_PROVIDER_KEY, MASTER_SUBJECT, verify_master_password
+from backend.app.core.models import ResGroup, User, UserIdentityProvider
+from backend.app.core.models.base import Base
+from backend.tests.db_test_utils import make_test_engine
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -232,11 +239,11 @@ class TestDbAdmin:
     def test_admin_group_member_is_db_admin(self, db_session, monkeypatch):
         user = User.create(db_session, {"first_name": "A", "last_name": "Dmin", "email": "a@example.fr"})
         UserIdentityProvider.create(db_session, {"user_id": user.id, "provider_key": "local", "external_subject": "a@example.fr"})
-        admin_group = ResGroup.create(db_session, {"name": "Admin", "user_ids": [user.id]})
+        ResGroup.create(db_session, {"name": "Admin", "user_ids": [user.id]})
         db_session.commit()
 
         monkeypatch.setattr("backend.app.core.db_registry.sessionmaker_for", lambda slug: TestSessionLocal)
-        session = InstanceSession(provider_key="local", subject="a@example.fr")
+        session = InstanceSession(provider_key="local", subject="a@example.fr", db_slug="whatever-slug")
         assert is_db_admin(session, "whatever-slug") is True
 
     def test_non_admin_user_is_not_db_admin(self, db_session, monkeypatch):
@@ -245,13 +252,37 @@ class TestDbAdmin:
         db_session.commit()
 
         monkeypatch.setattr("backend.app.core.db_registry.sessionmaker_for", lambda slug: TestSessionLocal)
-        session = InstanceSession(provider_key="local", subject="b@example.fr")
+        session = InstanceSession(provider_key="local", subject="b@example.fr", db_slug="whatever-slug")
         assert is_db_admin(session, "whatever-slug") is False
 
     def test_unknown_identity_is_not_db_admin(self, db_session, monkeypatch):
         monkeypatch.setattr("backend.app.core.db_registry.sessionmaker_for", lambda slug: TestSessionLocal)
-        session = InstanceSession(provider_key="local", subject="nobody@example.fr")
+        session = InstanceSession(provider_key="local", subject="nobody@example.fr", db_slug="whatever-slug")
         assert is_db_admin(session, "whatever-slug") is False
+
+    def test_a_local_identity_only_administers_the_database_it_was_verified_against(self, db_session, monkeypatch):
+        """Pendant de `test_a_local_identity_only_sees_the_database_it_was_verified_against`, pour
+        la console (SEC-1 de l'audit d'architecture du 2026-12-29) : le compte local `a@example.fr`
+        est bien admin dans la base branchée ici, mais l'identité a été vérifiée dans `college-a`.
+        Elle ne vaut donc rien dans `college-b`, quel que soit le contenu de cette base."""
+        user = User.create(db_session, {"first_name": "A", "last_name": "Dmin", "email": "a@example.fr"})
+        UserIdentityProvider.create(db_session, {"user_id": user.id, "provider_key": "local", "external_subject": "a@example.fr"})
+        ResGroup.create(db_session, {"name": "Admin", "user_ids": [user.id]})
+        db_session.commit()
+
+        monkeypatch.setattr("backend.app.core.db_registry.sessionmaker_for", lambda slug: TestSessionLocal)
+        monkeypatch.setattr("backend.app.core.db_registry.known_slugs", lambda: {"college-a", "college-b"})
+        monkeypatch.setattr("backend.app.core.db_registry.is_known_slug", lambda slug: slug in {"college-a", "college-b"})
+        settings.super_admins = []
+        session = InstanceSession(provider_key="local", subject="a@example.fr", db_slug="college-a")
+
+        assert is_db_admin(session, "college-a") is True
+        assert is_db_admin(session, "college-b") is False
+        assert administrable_databases(session) == ["college-a"]
+        assert require_admin_of("college-a", session=session) is session
+        with pytest.raises(HTTPException) as exc_info:
+            require_admin_of("college-b", session=session)
+        assert exc_info.value.status_code == 403
 
     def test_master_identity_is_never_db_admin(self):
         session = InstanceSession(provider_key=MASTER_PROVIDER_KEY, subject=MASTER_SUBJECT)
@@ -280,7 +311,8 @@ class TestPendingPairingPromotion:
         })
         db_session.commit()
 
-        session = InstanceSession(provider_key="educonnect", subject="real-oidc-sub-42", first_name="Future", last_name="Admin", email="future.admin@example.fr")
+        session = InstanceSession(provider_key="educonnect", subject="real-oidc-sub-42", first_name="Future", last_name="Admin",
+                                  email="future.admin@example.fr", email_verified=True)
         resolved_user = current_db_user(request=_FakeRequestForCurrentDbUser(), session=session, db=db_session)
 
         assert resolved_user.id == user.id  # même User, pas un doublon
@@ -293,6 +325,44 @@ class TestPendingPairingPromotion:
         db_session.refresh(pending_idp)
         assert pending_idp.provider_key == "educonnect"
         assert pending_idp.external_subject == "real-oidc-sub-42"
+
+    def _pending(self, db_session, email="future.admin@example.fr"):
+        user = User.create(db_session, {"first_name": "En attente", "last_name": "de première connexion", "email": email})
+        pending_idp = UserIdentityProvider.create(db_session, {
+            "user_id": user.id, "provider_key": "pending", "external_subject": email,
+        })
+        db_session.commit()
+        return pending_idp
+
+    @pytest.mark.parametrize("email_verified", [False, None])
+    def test_an_unverified_email_never_promotes_a_pending_row(self, db_session, email_verified):
+        """
+        Audit d'architecture du 2026-12-29, SEC-5 : chez un fournisseur où l'on déclare son adresse
+        sans la prouver, quiconque déclarait celle de l'administrateur désigné prenait sa place,
+        groupe « Admin » compris. `email_verified: false` (ou absente, ou un cookie émis avant ce
+        champ) ne promeut rien.
+        """
+        pending_idp = self._pending(db_session)
+        kwargs = {} if email_verified is None else {"email_verified": email_verified}
+        session = InstanceSession(provider_key="educonnect", subject="attacker-sub", email="future.admin@example.fr", **kwargs)
+
+        with pytest.raises(HTTPException) as exc_info:
+            current_db_user(request=_FakeRequestForCurrentDbUser(), session=session, db=db_session)
+
+        assert exc_info.value.detail == {"code": "NOT_PROVISIONED"}
+        db_session.refresh(pending_idp)
+        assert pending_idp.provider_key == "pending"
+
+    def test_addresses_are_compared_after_normalisation(self, db_session):
+        pending_idp = self._pending(db_session, email=" Future.Admin@Example.fr ")
+        session = InstanceSession(provider_key="educonnect", subject="real-oidc-sub-42",
+                                  email="future.admin@EXAMPLE.FR", email_verified=True)
+
+        current_db_user(request=_FakeRequestForCurrentDbUser(), session=session, db=db_session)
+
+        db_session.skolastix_user_id = None
+        db_session.refresh(pending_idp)
+        assert (pending_idp.provider_key, pending_idp.external_subject) == ("educonnect", "real-oidc-sub-42")
 
     def test_an_unknown_identity_is_refused_by_default(self, db_session):
         """
@@ -342,7 +412,7 @@ class TestPendingPairingPromotion:
 
         session = InstanceSession(
             provider_key="local", subject="future.admin@example.fr",
-            email="future.admin@example.fr", db_slug="timetable",
+            email="future.admin@example.fr", db_slug="timetable", email_verified=True,
         )
         with pytest.raises(HTTPException) as exc_info:
             current_db_user(request=_FakeRequestForCurrentDbUser(), session=session, db=db_session)
@@ -363,6 +433,12 @@ class TestPendingPairingPromotion:
         assert exc_info.value.detail == {"code": "MASTER_IDENTITY_FORBIDDEN"}
 
 
+# Requête minimale pour appeler `whoami` hors de FastAPI : elle annonce la version du schéma de
+# l'interface (ui_endpoints.py::ui_schema, audit FRONT-6), calculée sur le schéma de l'application.
+_WHOAMI_OPENAPI = {"openapi": "3.1.0", "components": {"schemas": {}}}
+_WHOAMI_REQUEST = SimpleNamespace(app=SimpleNamespace(openapi=lambda: _WHOAMI_OPENAPI))
+
+
 class TestWhoAmI:
     """`GET /api/ui/whoami` (ui_endpoints.py) — sert l'IHM (NotebooksTree.vue) pour afficher
     l'identité connectée et proposer un lien vers la console d'administration."""
@@ -373,7 +449,7 @@ class TestWhoAmI:
         db_session.commit()
         session = InstanceSession(provider_key="local", subject="a@example.fr")
 
-        result = whoami(session=session, db=db_session, user=user)
+        result = whoami(request=_WHOAMI_REQUEST, session=session, db=db_session, user=user)
 
         assert result == {
             "id": user.id,
@@ -385,6 +461,8 @@ class TestWhoAmI:
             # Import et export génériques (architecture.md § 29) : ce groupe « Admin » créé à la main
             # n'implique pas les deux groupes fonctionnels (c'est sync_rights qui pose l'implication).
             "capabilities": {"export": False, "import": False},
+            # Version du schéma de l'interface (adresse versionnée, mise en cache par le navigateur).
+            "ui_schema_version": mock.ANY,
         }
 
     def test_non_admin_user_is_not_flagged_admin(self, db_session):
@@ -392,7 +470,7 @@ class TestWhoAmI:
         db_session.commit()
         session = InstanceSession(provider_key="local", subject="b@example.fr")
 
-        result = whoami(session=session, db=db_session, user=user)
+        result = whoami(request=_WHOAMI_REQUEST, session=session, db=db_session, user=user)
 
         assert result["is_admin"] is False
 
@@ -404,7 +482,7 @@ class TestWhoAmI:
         settings.super_admins = [SuperAdminPair(provider_key="educonnect", subject="c-sub")]
         session = InstanceSession(provider_key="educonnect", subject="c-sub")
 
-        result = whoami(session=session, db=db_session, user=user)
+        result = whoami(request=_WHOAMI_REQUEST, session=session, db=db_session, user=user)
 
         assert result["is_admin"] is True
 

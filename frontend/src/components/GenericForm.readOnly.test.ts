@@ -4,16 +4,17 @@
  * automatique le laissait modifiable (ex. les dates effectives d'une ligne d'emploi du temps aménagé).
  */
 import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef, FormConfig } from '../types/ui';
 
-const FIELDS: any[] = [
+const FIELDS: FieldDef[] = [
   { key: 'begin_date', label: 'Date de début', type: 'date' },
   { key: 'effective_begin_date', label: 'Début effectif', type: 'date', readOnly: true },
 ];
 
-function monter(formConfig?: any) {
+function monter(formConfig?: FormConfig) {
   setActivePinia(createPinia());
   return mount(GenericForm, {
     props: { title: 'Ligne', fields: FIELDS, modelValue: { id: 1, begin_date: null, effective_begin_date: '2026-09-01' }, inline: true, formConfig },
@@ -21,7 +22,7 @@ function monter(formConfig?: any) {
   });
 }
 
-const input = (w: any, key: string) => w.find(`input[id$="-f-${key}"]`).element as HTMLInputElement;
+const input = (w: VueWrapper, key: string) => w.find(`input[id$="-f-${key}"]`).element as HTMLInputElement;
 
 describe('GenericForm — lecture seule', () => {
   it('mise en page automatique : le champ en lecture seule est désactivé, les autres non', () => {

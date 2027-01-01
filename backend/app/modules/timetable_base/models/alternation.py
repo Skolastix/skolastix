@@ -1,9 +1,15 @@
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, object_session
-from sqlalchemy import Column, Integer, String, ForeignKey, Table, Enum
+from typing import TYPE_CHECKING, Any, Optional
+
+from sqlalchemy import Column, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy.orm import Mapped, Session, mapped_column, object_session, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, exposed, mark_as_copy
 from backend.app.modules.timetable_base.models.preference import WeekType
-from backend.app.core.i18n import _, N_
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.period import Period
+    from backend.app.modules.timetable_base.models.course import Course
 
 # Périodes couvertes par l'alternance. Un cours hebdomadaire de toute l'année n'en porte aucune :
 # son alternance vaut alors « toutes les semaines de l'année », sans restriction de période.
@@ -34,7 +40,7 @@ class Alternation(Base):
     """
     __tablename__ = "alternations"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de l'alternance"), "placeholder": N_("ex: A-T1")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de l'alternance"), "placeholder": N_("ex: Semaine A - Trimestre 1")})
     long_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True, info={"label": N_("Libellé long")})
@@ -87,7 +93,7 @@ class Alternation(Base):
         ]
 
     @classmethod
-    def search_or_create(cls, db: Session, week_type, period_ids: list = None) -> "Alternation":
+    def search_or_create(cls, db: Session, week_type, period_ids: Optional[list] = None) -> "Alternation":
         """
         Retourne l'alternance correspondant au couple (`week_type`, ensemble de périodes), et la
         crée si elle n'existe pas encore.

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { compactHistory, executeToolCall, runTurn, serializeResult, validateArgs } from './harness';
-import type { LlmTool, LlmToolContext } from '../registry';
+import type { AppHost, LlmTool, LlmToolContext } from '../registry';
 import type { ApiMessage } from './api';
 
-const context = { host: {} as any, readAll: async () => [], displayName: async () => null, budget: 2000 } as LlmToolContext;
+const context = { host: {} as AppHost, readAll: async () => [], displayName: async () => null, budget: 2000 } as LlmToolContext;
 
-const countTool: LlmTool = {
+const countTool: LlmTool<{ resource: string }, { count: number }> = {
   name: 'aggregate',
   description: 'compte',
   parameters: { type: 'object', properties: { resource: { type: 'string' } }, required: ['resource'] },

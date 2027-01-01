@@ -15,8 +15,12 @@ Ses tables et ses données restent : réactivé, il retrouve tout. Le réglage s
 d'administration, sans redémarrage : il est relu à chaque requête (une lecture d'`ir_modules`, une
 seule fois par session).
 
-⚠️ Limite connue, inhérente au choix B du plan (§ 4) : une méthode qu'un module ajoute ou surcharge
-sur un modèle *partagé* (un contrôle sur `Course`, par exemple) reste active dans toutes les bases.
+Ses règles non plus ne s'appliquent pas aux modèles partagés (audit d'architecture, MOD-1) : ses
+contrôles `@constrains` sont sautés (`CRUDMixin._run_constraints`), et ses surcharges de `create`,
+`update`, `delete`, `copy` et `default_get` passent directement la main à la couche du dessous
+(`extension._gate_by_activation`). Limite qui reste, inhérente au choix B du plan (§ 4) : les
+autres méthodes qu'un module ajoute ou surcharge sur un modèle partagé (un calcul appelé par un
+autre module, par exemple) restent celles du module chargé.
 
 Règles : un module dont dépend un module actif ne se désactive pas ; un module ne s'active pas tant
 qu'un module dont il dépend est inactif.
@@ -188,7 +192,7 @@ def filter_openapi(schema: dict, inactive: frozenset) -> dict:
     return result
 
 
-_SCHEMA_SUFFIXES = ("_ReadPayload", "_CreatePayload", "_UpdatePayload", "_ListResponse")
+_SCHEMA_SUFFIXES = ("_ReadPayload", "_CreatePayload", "_UpdatePayload", "_ListResponse", "_ListRow")
 
 
 def _schema_resource(schema_name: str) -> Optional[str]:
@@ -251,7 +255,11 @@ def module_route_paths() -> dict[str, str]:
 def refusal(module: str):
     from fastapi import HTTPException
 
-    return HTTPException(status_code=403, detail=_("Le module « {module} » n'est pas activé dans cette base.", module=module))
+    from backend.app.core.errors import MODULE_INACTIVE
+
+    return HTTPException(status_code=403, detail={
+        "code": MODULE_INACTIVE, "message": _("Le module « {module} » n'est pas activé dans cette base.", module=module),
+    })
 
 
 def module_guard(module: str):

@@ -5,9 +5,8 @@
  * silencieusement montrer/cacher les mauvaises lignes si la logique est fausse — jsdom n'apporte
  * rien ici, tout est pur.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { evaluateDomain, domainTreeToPrefix, prefixToDomainTree, appendConditionWithAnd, isFieldFilterableInDomain, asFilterField, type DomainNode, type DomainGroupNode, type DomainContext } from './domain';
-import { buildDomainContext } from './domainContext';
+import { describe, it, expect } from 'vitest';
+import { evaluateDomain, domainTreeToPrefix, prefixToDomainTree, appendConditionWithAnd, isFieldFilterableInDomain, asFilterField, type DomainNode, type DomainGroupNode, type DomainConditionNode, type DomainContext } from './domain';
 
 describe('evaluateDomain', () => {
   it('retourne true pour un domaine vide (aucun filtre actif)', () => {
@@ -69,7 +68,7 @@ describe('evaluateDomain', () => {
   it('ne lève jamais sur un domaine structurellement invalide — repli sur true', () => {
     const consoleWarn = console.warn;
     console.warn = () => {};
-    expect(evaluateDomain({ a: 1 }, ['&', ['a', '=', 1]] as any)).toBe(true); // '&' incomplet
+    expect(evaluateDomain({ a: 1 }, ['&', ['a', '=', 1]] as DomainNode)).toBe(true); // '&' incomplet
     console.warn = consoleWarn;
   });
 });
@@ -184,17 +183,11 @@ describe('appendConditionWithAnd', () => {
 // Liste multiple (architecture.md § 15.AO) : la ligne ne porte que des numéros ; nom d'usage et
 // enregistrement complet viennent du contexte (options du champ).
 describe('liste multiple', () => {
-  const teachers = new Map<any, { label: string; record: any }>([
-    [1, { label: 'Ada Lovelace', record: { id: 1, first_name: 'Ada', subject_ids: [10] } }],
-    [2, { label: 'Alan Turing', record: { id: 2, first_name: 'Alan', subject_ids: [11] } }],
-  ]);
-  const subjects = new Map<any, { label: string; record: any }>([
-    [10, { label: 'Mathématiques', record: { id: 10, code: 'MATHS' } }],
-    [11, { label: 'Informatique', record: { id: 11, code: 'INFO' } }],
-  ]);
-  const subjectCtx: DomainContext = { relation: (f) => (f === 'subject_ids' ? { byId: subjects } : undefined) };
-  const ctx: DomainContext = { relation: (f) => (f === 'teacher_ids' ? { byId: teachers, context: subjectCtx } : undefined) };
-  const course = (ids: number[]) => ({ teacher_ids: ids });
+  // Le nom d'un enregistrement lié vient de la ligne (`relation_names`) ; le sous-filtre `any` n'est
+  // évalué que par le serveur (audit SEP-5 temps 2).
+  const ctx: DomainContext = {};
+  const NAMES: Record<number, string> = { 1: 'Ada Lovelace', 2: 'Alan Turing' };
+  const course = (ids: number[]) => ({ teacher_ids: ids, relation_names: { teacher_ids: ids.map(id => [id, NAMES[id]]) } });
 
   it('contient l\'un de, ne contient aucun de', () => {
     expect(evaluateDomain(course([1, 2]), [['teacher_ids', 'in', [2, 3]]], ctx)).toBe(true);
@@ -209,25 +202,21 @@ describe('liste multiple', () => {
     expect(evaluateDomain(course([1]), [['teacher_ids', '!=', false]], ctx)).toBe(true);
   });
 
-  it('contient le texte : nom d\'usage d\'un enregistrement lié, casse ignorée', () => {
+  it('contient le texte : nom d\'usage d\'un enregistrement lié (porté par la ligne), casse ignorée', () => {
     expect(evaluateDomain(course([1, 2]), [['teacher_ids', 'ilike', 'turing']], ctx)).toBe(true);
     expect(evaluateDomain(course([1]), [['teacher_ids', 'ilike', 'turing']], ctx)).toBe(false);
-    // Sans contexte, aucun nom connu : rien ne correspond.
-    expect(evaluateDomain(course([2]), [['teacher_ids', 'ilike', 'turing']])).toBe(false);
+    // Ligne sans noms : rien ne correspond.
+    expect(evaluateDomain({ teacher_ids: [2] }, [['teacher_ids', 'ilike', 'turing']])).toBe(false);
   });
 
-  it('correspond à : sous-filtre sur les enregistrements liés, imbricable', () => {
-    expect(evaluateDomain(course([1, 2]), [['teacher_ids', 'any', [['first_name', '=', 'Alan']]]], ctx)).toBe(true);
-    expect(evaluateDomain(course([1]), [['teacher_ids', 'any', [['first_name', '=', 'Alan']]]], ctx)).toBe(false);
-    const teachesMaths: DomainNode = [['teacher_ids', 'any', [['subject_ids', 'any', [['code', '=', 'MATHS']]]]]];
-    expect(evaluateDomain(course([1]), teachesMaths, ctx)).toBe(true);
-    expect(evaluateDomain(course([2]), teachesMaths, ctx)).toBe(false);
+  it('correspond à : jamais évalué dans le navigateur (le serveur le fait)', () => {
+    expect(evaluateDomain(course([1, 2]), [['teacher_ids', 'any', [['first_name', '=', 'Alan']]]], ctx)).toBe(false);
   });
 
   it('convertit le sous-filtre d\'un « correspond à » entre arbre et notation préfixée', () => {
     const domain: DomainNode = ['&', ['name', 'ilike', 'x'], ['teacher_ids', 'any', ['|', ['first_name', '=', 'Ada'], ['first_name', '=', 'Alan']]]];
     const tree = prefixToDomainTree(domain);
-    const anyNode = tree.children[1] as any;
+    const anyNode = tree.children[1] as DomainConditionNode;
     expect(anyNode.operator).toBe('any');
     expect(anyNode.value).toEqual({ connector: '|', children: [{ field: 'first_name', operator: '=', value: 'Ada' }, { field: 'first_name', operator: '=', value: 'Alan' }] });
     expect(domainTreeToPrefix(tree)).toEqual(domain);
@@ -241,26 +230,10 @@ describe('liste multiple', () => {
   });
 });
 
-describe('buildDomainContext', () => {
-  it('lit les enregistrements liés dans les options, et la ressource liée pour un any imbriqué', () => {
-    const fields = [{ key: 'teacher_ids', resource: 'teachers', options: [{ value: 1, label: 'Ada', rawData: { id: 1, subject_ids: [10] } }] }];
-    const resolve = vi.fn((resource: string) => (resource === 'teachers'
-      ? [{ key: 'subject_ids', resource: 'subjects', options: [{ value: 10, label: 'Maths', rawData: { id: 10 } }] }]
-      : []));
-    const ctx = buildDomainContext(() => fields, resolve);
-    const lookup = ctx.relation!('teacher_ids')!;
-    expect(lookup.byId.get(1)).toEqual({ label: 'Ada', record: { id: 1, subject_ids: [10] } });
-    expect(resolve).not.toHaveBeenCalled(); // paresseux
-    expect(lookup.context!.relation!('subject_ids')!.byId.get(10)!.label).toBe('Maths');
-    expect(resolve).toHaveBeenCalledTimes(1);
-    expect(ctx.relation!('inconnu')).toBeUndefined();
-  });
-});
-
 describe('date-heure filtrée à la journée', () => {
   // Horodatage du serveur, en UTC sans fuseau (create_date) ; 23h30 UTC le 28 est le 29 à Paris.
   process.env.TZ = 'Europe/Paris';
-  const ctx = buildDomainContext(() => [{ key: 'create_date', dateTime: true }]);
+  const ctx: DomainContext = { isDateTime: (key) => key === 'create_date' };
   const tard = { create_date: '2026-12-28T23:30:00' };
 
   it('compare le jour local, pas le texte', () => {

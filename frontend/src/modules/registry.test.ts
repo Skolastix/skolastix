@@ -1,15 +1,17 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
-import ModulePanel from '../components/ModulePanel.vue';
+import ScreenView from '../components/ScreenView.vue';
 import { isModulePage, loadModuleLlmTools,
-  activateModules, availableFrontendModules, getModuleHooks, getModuleOverlays, getModulePanel, getModuleWidget,
+  activateModules, availableFrontendModules, getModuleHooks, getModuleOverlays, getPanel, getModuleWidget,
+  registerPanels,
   missingFrontendModules, resetModuleRegistry, setAppHost,
 } from './registry';
 import type { AppHost } from './registry';
+import type { QueryClient } from '@tanstack/vue-query';
 
 // Critère du lot 6 (specs/archive/plan_modularite.md) : un panneau de module s'affiche sans modifier App.vue.
-const DemoPanel = defineComponent({ props: ['panel'], setup: (props: any) => () => h('div', { class: 'demo-panel' }, `Panneau ${props.panel.id}`) });
+const DemoPanel = defineComponent({ props: ['panel'], setup: (props) => () => h('div', { class: 'demo-panel' }, `Panneau ${props.panel.id}`) });
 const DemoWidget = defineComponent({ setup: () => () => h('span', 'widget') });
 
 const loaders = {
@@ -27,23 +29,50 @@ describe('registre des modules frontend', () => {
 
   it('ne charge que les modules annoncés par le serveur', async () => {
     await activateModules(['demo'], loaders);
-    expect(getModulePanel('DemoPlanner')).not.toBeNull();
-    expect(getModulePanel('Unknown')).toBeNull();
+    expect(getPanel('DemoPlanner')).not.toBeNull();
+    expect(getPanel('Unknown')).toBeNull();
     expect(getModuleWidget('demo_slot', 'form')).not.toBeNull();
     expect(getModuleWidget('demo_slot', 'list')).toBeNull();
   });
 
   it('affiche un panneau de module dans l\'hôte générique, sans rien connaître de lui', async () => {
     await activateModules(['demo'], loaders);
-    const wrapper = mount(ModulePanel, { props: { panel: { id: 'councils', component: 'DemoPlanner' } } });
+    const wrapper = mount(ScreenView, { props: { panel: { id: 'councils', component: 'DemoPlanner', width: '100%' } } });
     await flushPromises();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await flushPromises();
     expect(wrapper.find('.demo-panel').text()).toBe('Panneau councils');
   });
 
+  // Audit GEN-1 : un seul registre de panneaux, pour le socle comme pour les modules.
+  it('affiche un panneau du socle par le même registre que ceux des modules', async () => {
+    registerPanels('socle', { CoreList: async () => defineComponent({ props: { panel: { type: Object, required: true } }, setup: (props) => () => h('section', { class: 'core-list' }, String(props.panel.resourceKey)) }) });
+    await activateModules(['demo'], loaders);
+    expect(getPanel('CoreList')).not.toBeNull();
+    expect(getPanel('DemoPlanner')).not.toBeNull();
+    const wrapper = mount(ScreenView, { props: { panel: { id: 'teachers_list', component: 'CoreList', resourceKey: 'teachers', width: '100%' } } });
+    await flushPromises();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flushPromises();
+    expect(wrapper.find('.core-list').text()).toBe('teachers');
+  });
+
+  it('refuse un panneau de module qui reprend le nom d\'un panneau du socle', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const CoreList = defineComponent({ props: ['panel'], setup: () => () => h('section', { class: 'core' }) });
+    registerPanels('socle', { GenericList: async () => CoreList });
+    const first = getPanel('GenericList');
+    await activateModules(['rogue'], {
+      './rogue/index.ts': async () => ({ default: { panels: { GenericList: async () => DemoPanel, RoguePanel: async () => DemoPanel } } }),
+    });
+    expect(getPanel('GenericList')).toBe(first);
+    expect(getPanel('RoguePanel')).not.toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('« GenericList » déjà enregistré par socle'));
+    warn.mockRestore();
+  });
+
   it('un composant inconnu ne rend rien', () => {
-    const wrapper = mount(ModulePanel, { props: { panel: { id: 'x', component: 'Nothing' } } });
+    const wrapper = mount(ScreenView, { props: { panel: { id: 'x', component: 'Nothing', width: '100%' } } });
     expect(wrapper.find('div').exists()).toBe(false);
   });
 
@@ -67,8 +96,8 @@ describe('registre des modules frontend', () => {
 
   it('monte les couches d\'un module et lui transmet l\'hôte, dont il reçoit les branchements', async () => {
     const host: AppHost = {
-      loading: ref(false), reloadData: () => {}, notify: () => {}, dismissNotification: () => {}, queryClient: {} as any,
-      invalidateResource: () => {}, schools: ref([]), periodTypes: ref([]),
+      loading: ref(false), reloadData: () => {}, notify: () => {}, notifyError: () => {}, dismissNotification: () => {}, queryClient: {} as QueryClient,
+      invalidateResource: () => {}, loadUiSchema: async () => ({}),
       selection: { resourceKey: ref('schools'), selectedIds: ref([]), record: ref({}), leafId: ref(undefined) },
       navigate: () => {}, setSidePanelWidth: () => {}, openRecordForm: async () => null,
       triggerAction: async () => {}, deleteRecords: async () => false,

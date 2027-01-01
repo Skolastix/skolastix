@@ -7,22 +7,24 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { ref } from 'vue';
 import SearchableSelect from './SearchableSelect.vue';
+import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../services/resourceSchema';
+import type { Screen } from '../services/screens';
 
 const openRecordForm = vi.fn(async () => null);
 const navigate = vi.fn();
 vi.mock('../modules/registry', () => ({ getAppHost: () => ({ openRecordForm, navigate, notify: vi.fn() }) }));
 vi.mock('../services/screens', () => ({
   loadScreens: vi.fn(async () => [{ id: 'groups', path: ['root', 'groups'], resources: ['groups'], panels: [] }]),
-  screenForResource: (screens: any[], r: string) => screens.find((s: any) => s.resources.includes(r)),
-  screenUrl: (screen: any, o: any) => `/${screen.path.join('/')}?id=${o.ids.join(',')}`,
+  screenForResource: (screens: Screen[], r: string) => screens.find((s) => s.resources.includes(r)),
+  screenUrl: (screen: Screen, o: { ids: number[] }) => `/${screen.path.join('/')}?id=${o.ids.join(',')}`,
 }));
-const createGenericItem = vi.fn(async (_r: string, payload: any) => ({ id: 99, display_name: payload.name }));
+const createGenericItem = vi.fn(async (_r: string, payload: Record<string, unknown>) => ({ id: 99, display_name: payload.name }));
 vi.mock('../services/api', () => ({
   fetchGenericList: vi.fn(),
-  createGenericItem: (r: string, p: any) => createGenericItem(r, p),
-  apiFetch: vi.fn(async (url: string) => ({
+  createGenericItem: (r: string, p: Record<string, unknown>) => createGenericItem(r, p),
+  apiFetch: vi.fn(async () => ({
     ok: true,
-    json: async () => (url.includes('/display_name') ? { display_name: 'Groupe archivé' } : { groups: { read: true, write: true, create: true, unlink: true } }),
+    json: async () => ({ groups: { read: true, write: true, create: true, unlink: true } }),
   })),
 }));
 
@@ -30,10 +32,10 @@ const OPTIONS = Array.from({ length: 12 }, (_, i) => ({ value: i + 1, label: i =
 const SPEC = ref({ components: { schemas: { groups_CreatePayload: { required: ['name'], properties: { name: { type: 'string' } } } } } });
 
 let w: VueWrapper | null = null;
-function monter(props: Record<string, any> = {}) {
+function monter(props: Partial<InstanceType<typeof SearchableSelect>['$props']> = {}) {
   w = mount(SearchableSelect, {
     props: { modelValue: 1, options: OPTIONS, relation: { resource: 'groups' }, ariaLabel: 'Groupe', ...props },
-    global: { provide: { openApiSpec: SPEC }, stubs: { GenericListModal: true } },
+    global: { provide: { [RESOURCE_SCHEMA_KEY as symbol]: createResourceSchema(SPEC as never) }, stubs: { GenericListModal: true } },
     attachTo: document.body,
   });
   return w;
@@ -133,14 +135,36 @@ describe('SearchableSelect — many2one', () => {
     expect(w!.find('button.open-btn').exists()).toBe(false);
   });
 
-  it('affiche une valeur hors liste avec son libellé, signalée', async () => {
-    vi.useFakeTimers();
-    monter({ modelValue: 500 });
-    await vi.advanceTimersByTimeAsync(500);
-    vi.useRealTimers();
+  it('affiche une valeur hors liste avec le nom lu dans la ligne, signalée', async () => {
+    monter({ modelValue: 500, relation: { resource: 'groups', labels: { '500': 'Groupe archivé' } } });
     await flushPromises();
     expect(input().value).toBe('Groupe archivé');
     expect(input().classList.contains('is-out-of-list')).toBe(true);
     expect(input().getAttribute('title')).toBe('Valeur hors de la liste proposée');
+  });
+
+  it('valeur hors liste sans nom connu : « Élément n° … », sans requête au serveur', async () => {
+    const { apiFetch } = await import('../services/api');
+    vi.mocked(apiFetch).mockClear();
+    monter({ modelValue: 500 });
+    await flushPromises();
+    expect(input().value).toBe('Élément n° 500');
+    expect(vi.mocked(apiFetch).mock.calls.filter((c) => String(c[0]).includes('/500'))).toEqual([]);
+  });
+
+  it('« Rechercher plus… » : une valeur hors des options prend le nom de la ligne choisie', async () => {
+    monter({ modelValue: null });
+    await flushPromises();
+    await w!.find('input').trigger('focus');
+    const entry = Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]')).find(o => o.textContent?.includes('Rechercher plus'))!;
+    entry.click();
+    await flushPromises();
+    const modal = w!.findComponent({ name: 'GenericListModal' });
+    expect(modal.exists()).toBe(true);
+    modal.vm.$emit('select', [700], [{ id: 700, display_name: 'Groupe lointain' }]);
+    await flushPromises();
+    expect(w!.emitted('update:modelValue')?.at(-1)).toEqual([700]);
+    await w!.setProps({ modelValue: 700 });
+    expect(input().value).toBe('Groupe lointain');
   });
 });

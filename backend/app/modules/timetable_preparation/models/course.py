@@ -1,14 +1,23 @@
 """Mission, pondération du cours et pondérations par intervenant (module timetable_preparation)."""
+from typing import TYPE_CHECKING
+
 from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import mapped_column, relationship
 
-from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import exposed
-from backend.app.modules.timetable_base.models.course import Course
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import exposed
+from backend.app.core.modules import ModelExtension
+from backend.app.modules.timetable_base.models.course import Course
+
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _CourseExtension = Course
+else:
+    _CourseExtension = ModelExtension
 
 
-class CoursePlanning(ModelExtension):
+class CoursePlanning(_CourseExtension):
     __extends__ = Course
 
     mission_id = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="SET NULL"), nullable=True, info={"after": "composition_config", "label": N_("Mission")})
@@ -35,7 +44,8 @@ class CoursePlanning(ModelExtension):
         info={"copy": True, "after": "children_ids", "label": N_("Pondérations par intervenant"), "help": N_("À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours.")},
     )
 
-    @exposed(info={"after": "display_name", "label": N_("Durée pondérée"), "type": "duration", "readOnly": True})
+    @exposed(info={"after": "display_name", "label": N_("Durée pondérée"), "type": "duration", "readOnly": True},
+             depends=("weighting_coefficient_ref",))
     @property
     def weighted_duration_minutes(self) -> int:
         coefficient = self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
@@ -68,7 +78,8 @@ class CoursePlanning(ModelExtension):
         return fraction
 
     @exposed(info={"after": "weighted_duration_minutes", "label": N_("Durée hebdomadaire moyenne"), "type": "duration", "readOnly": True,
-                   "help": N_("Durée comptée dans le service de l'enseignant : la moitié pour un cours une semaine sur deux (A, B ou quinzaine), et la part de l'année couverte par ses périodes s'il n'a pas lieu toute l'année.")})
+                   "help": N_("Durée comptée dans le service de l'enseignant : la moitié pour un cours une semaine sur deux (A, B ou quinzaine), et la part de l'année couverte par ses périodes s'il n'a pas lieu toute l'année.")},
+             depends=("periods", "period_type.periods"))
     @property
     def weekly_average_duration_minutes(self) -> int:
         return round(self.duration_minutes * self.week_fraction())
@@ -84,7 +95,8 @@ class CoursePlanning(ModelExtension):
                 return ligne.weighting_coefficient_ref.weighting_coefficient if ligne.weighting_coefficient_ref else 1.0
         return self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
 
-    @exposed(info={"after": "composition_mode", "label": N_("Pondérations hétérogènes"), "readOnly": True})
+    @exposed(info={"after": "composition_mode", "label": N_("Pondérations hétérogènes"), "readOnly": True},
+             depends=("teachers", "teacher_weightings.weighting_coefficient_ref", "weighting_coefficient_ref"))
     @property
     def has_heterogeneous_weighting(self) -> bool:
         """

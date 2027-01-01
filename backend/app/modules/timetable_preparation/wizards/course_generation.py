@@ -4,16 +4,35 @@ saisie en Pré-rentrée. Convention de nommage : tout modèle de wizard (Transie
 métier associée) est préfixé wizard_ (voir architecture.md), regroupé dans un seul fichier plutôt
 que scindé logique/modèle.
 """
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
 from sqlalchemy.orm import Session
+
+from backend.app.core.html_text import callout_html, esc
+from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import (
+    PartitionSpecialType,
+    find_or_create_group,
+    find_or_create_partition,
+)
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.modules.base_school.models.service import Service
-from backend.app.modules.timetable_preparation.models.service_planning import Alignment, RepartitionGroupType, RepartitionPeriodicity
-from backend.app.modules.base_school.models.group import find_or_create_partition, find_or_create_group, PartitionSpecialType
-from backend.app.core.i18n import _, N_
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_preparation.models.service_planning import (
+    Alignment,
+    RepartitionGroupType,
+    RepartitionPeriodicity,
+)
+
+if TYPE_CHECKING:
+    # Vu avec ce que ce module ajoute au modèle (core/modules/extension.py, « Typage »).
+    from backend.app.modules.timetable_preparation.models.service_planning import ServicePlanning as Service
+else:
+    from backend.app.modules.base_school.models.service import Service
+
+# Noms de cours placés cités dans la confirmation de « Générer les cours » ; au-delà, « … et N autres ».
+_PLACED_NAMES_SHOWN = 10
 
 
 def _dedup_ids(ids) -> list:
@@ -59,7 +78,7 @@ def _courses_from_alignment(db: Session, alignment: Alignment) -> list[dict]:
         # occurrence_count (séances/élève/semaine) x group_count (groupes parallèles) = nombre
         # réel de Course à générer, depuis leur séparation (plan Volet B) — group_count vaut 1
         # pour un Alignment composé de services FULL_CLASS/SPLIT non REDUCED (voir _repartition_signature).
-        for _ in range(repartition.occurrence_count * repartition.group_count):
+        for _index in range(repartition.occurrence_count * repartition.group_count):
             vals_list.append({
                 "school_id": school_id,
                 "subject_id": subject_id,
@@ -78,7 +97,7 @@ def _school_id_for_group(db: Session, group_id: int) -> Optional[int]:
     """
     school_id d'un Group : dérivé de la Division de n'importe laquelle de ses ClassPart (un Group
     de spécialité peut couvrir plusieurs divisions, mais toutes appartiennent au même
-    établissement — voir wizard_specialty_group_generation.py).
+    établissement — voir architecture.md § 21).
     """
     from backend.app.modules.base_school.models.group import Group
     group = db.get(Group, group_id)
@@ -92,10 +111,12 @@ def _school_id_for_group(db: Session, group_id: int) -> Optional[int]:
 def _courses_from_group_service(db: Session, service: Service) -> list[dict]:
     """
     Cours simples issus d'un Service non aligné directement lié à un Group déjà constitué (cas
-    des groupes de spécialité, voir wizard_specialty_group_generation.py) — la population est
+    des groupes de spécialité, voir architecture.md § 21) — la population est
     déjà figée par le Group, aucune dérivation de partition/sous-groupe supplémentaire ici
     (contrairement à _courses_from_service, dont le Group est dérivé d'une Division source).
     """
+    # Appelée pour un service lié à un groupe seulement (`_courses_from_service`).
+    assert service.group_id is not None
     school_id = _school_id_for_group(db, service.group_id)
     if school_id is None:
         return []
@@ -156,7 +177,7 @@ def _courses_from_service(db: Session, service: Service) -> list[dict]:
         }
 
         if repartition.group_type == RepartitionGroupType.FULL_CLASS:
-            for _ in range(repartition.occurrence_count):
+            for _index in range(repartition.occurrence_count):
                 vals_list.append({**base_vals, "division_ids": [service.division_id]})
             continue
 
@@ -220,11 +241,15 @@ class WizardCourseGeneration(TransientModel):
     services — enregistrement singleton (id=1 fixe, pas de liste), voir ui.json.
     """
     __tablename__ = "wizard_course_generations"
-    _fields = ["id", "info_html"]
+    _fields = ["id", "info_html", "placed_count", "confirm_placed"]
     # Label non vide (espace) : un label "" retombe sur la clé du champ comme libellé affiché
     # (App.vue, `prop.title || key` — "" est falsy en JS), ce qu'on veut justement éviter pour un
     # simple bloc de texte formaté qui n'a pas besoin d'étiquette.
-    _field_info = {"info_html": {"type": "html", "label": " ", "readOnly": True}}
+    _field_info = {
+        "info_html": {"type": "html", "label": " ", "readOnly": True},
+        "placed_count": {"type": "integer", "label": N_("Cours placés"), "readOnly": True},
+        "confirm_placed": {"type": "boolean", "label": N_("Je confirme : les cours placés quitteront la grille")},
+    }
     __actions__ = [{
         "id": "generate_courses",
         "label": N_("Générer les cours"),
@@ -233,36 +258,80 @@ class WizardCourseGeneration(TransientModel):
             {
                 "id": "confirm",
                 "title": N_("Confirmation"),
-                "fields": [{"key": "info_html", "type": "html", "label": " "}],
-                "submitLabel": "Générer les cours",
+                "fields": [
+                    {"key": "info_html", "type": "html", "label": " "},
+                    # Confirmation explicite des cours placés qui vont disparaître (P8 de
+                    # proposition_pre_rentree.md) : la case n'apparaît que s'il y en a, et le
+                    # serveur refuse de générer sans elle (rpc_generate_courses).
+                    {"key": "confirm_placed", "type": "boolean", "label": N_("Je confirme : les cours placés quitteront la grille"),
+                     "invisible": [["placed_count", "=", 0]]},
+                ],
+                "submitLabel": N_("Générer les cours"),
                 "rpc": "rpc_generate_courses",
+                "rpcParams": {"confirm_placed": "confirm_placed"},
             },
             {
                 "id": "result",
                 "title": N_("Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
 
-    def __init__(self, id, info_html):
+    def __init__(self, id, info_html, placed_count=0, confirm_placed=False):
         self.id = id
         self.info_html = info_html
+        self.placed_count = placed_count
+        self.confirm_placed = confirm_placed
+
+    @staticmethod
+    def _placed_courses(db: Session) -> list:
+        """Cours placés dans la grille : tous disparaissent à la génération, leur placement avec eux."""
+        return db.query(Course).filter(Course.timeslot_id.isnot(None)).order_by(Course.id).all()
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         count = db.query(Course).count()
-        html = "<p>Les cours vont être générés à partir de la répartition des services.</p>"
+        placed = cls._placed_courses(db)
+        html = "<p>" + _("Les cours vont être générés à partir de la répartition des services.") + "</p>"
         if count > 0:
-            html += f"<p><strong>{count} cours existant(s) seront supprimés.</strong></p>"
-        return [cls(id=1, info_html=html)]
+            html += "<p><strong>" + ngettext(
+                "{count} cours existant(s) seront supprimés.", "{count} cours existant(s) seront supprimés.",
+                count, count=count,
+            ) + "</strong></p>"
+        if placed:
+            # Un cours par séance de la semaine : les noms identiques sont regroupés (« × 4 »).
+            names: dict[str, int] = {}
+            for course in placed:
+                names[course.display_name] = names.get(course.display_name, 0) + 1
+            shown = list(names.items())[:_PLACED_NAMES_SHOWN]
+            items = "".join("<li>" + esc(name) + (f" (× {n})" if n > 1 else "") + "</li>" for name, n in shown)
+            rest = len(placed) - sum(n for _name, n in shown)
+            if rest:
+                items += "<li>" + esc(ngettext("… et {count} autre.", "… et {count} autres.", rest, count=rest)) + "</li>"
+            html += callout_html("warning", "<p><strong>" + esc(ngettext(
+                "Dont {count} cours déjà placé : il quittera la grille, son placement sera perdu.",
+                "Dont {count} cours déjà placés : ils quitteront la grille, leur placement sera perdu.",
+                len(placed), count=len(placed),
+            )) + "</strong></p><ul>" + items + "</ul>")
+        return [cls(id=1, info_html=html, placed_count=len(placed))]
 
     @requires_access("write")
-    def rpc_generate_courses(self, db: Session) -> dict:
+    def rpc_generate_courses(self, db: Session, confirm_placed: bool = False) -> dict:
+        placed_count = len(self._placed_courses(db))
+        if placed_count and not confirm_placed:
+            raise ValueError(ngettext(
+                "{count} cours est déjà placé : cochez la confirmation pour générer quand même.",
+                "{count} cours sont déjà placés : cochez la confirmation pour générer quand même.",
+                placed_count, count=placed_count,
+            ))
         result = generate_courses_from_services(db)
-        html = f"<p><strong>{result['generated_count']} cours générés</strong> ({result['deleted_count']} supprimés).</p>"
+        html = "<p>" + _(
+            "<strong>{generated} cours générés</strong> ({deleted} supprimés).",
+            generated=result["generated_count"], deleted=result["deleted_count"],
+        ) + "</p>"
         # mutated_resources : lu par GenericWizard.vue à la fermeture pour rafraîchir le cache
         # navigateur des Course (ex: le visualiseur emploi du temps affiché derrière la popin) —
         # la ressource propre du wizard (wizard_course_generations) n'est pas ce qui a réellement

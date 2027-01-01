@@ -18,10 +18,20 @@ protection de dernier ressort.
 
 La restauration a son propre plafond (`max_restore_upload_mb`) : une sauvegarde d'établissement
 pèse légitimement des centaines de mégaoctets, une photo de trombinoscope non.
+
+**Les octets sont comptés, pas seulement annoncés** (audit d'architecture du 2026-12-29, SEC-4).
+Le middleware ne regardait que l'en-tête `Content-Length` : une requête envoyée par morceaux
+(`Transfer-Encoding: chunked`) n'en a pas, et passait sans plafond — or FastAPI lit tout le corps en
+mémoire pour l'analyser, y compris avant toute authentification (route de connexion). Quelques
+requêtes de plusieurs gigaoctets suffisaient à épuiser la mémoire du serveur. Le canal `receive` est
+désormais enveloppé : dès que le total reçu dépasse la limite de la route, la lecture s'arrête et la
+réponse est un 413, quelle que soit la façon d'envoyer le corps. L'en-tête, quand il est présent,
+permet toujours de refuser avant de lire quoi que ce soit.
 """
-from starlette.responses import JSONResponse
+from fastapi import HTTPException
 
 from backend.app.core.config import settings
+from backend.app.core.errors import error_response
 from backend.app.core.i18n import _
 
 _MB = 1024 * 1024
@@ -48,6 +58,19 @@ def assert_within_limit(data: bytes, label: str = "Ce fichier") -> bytes:
     return data
 
 
+class RequestBodyTooLarge(HTTPException):
+    """Levée par le canal `receive` enveloppé dès que le corps dépasse la limite. Une HTTPException :
+    FastAPI la laisse passer telle quelle pendant l'analyse du corps (une autre exception y devient
+    un 400 « erreur d'analyse »), et la traduit en 413 ; le middleware la rattrape sinon."""
+
+    def __init__(self, limit_bytes: int):
+        super().__init__(status_code=413, detail=_too_large_detail(limit_bytes))
+
+
+def _too_large_detail(limit_bytes: int) -> str:
+    return _("Requête trop volumineuse (maximum {limit_mb} Mo).", limit_mb=limit_bytes // _MB)
+
+
 class ContentLengthLimitMiddleware:
     """Middleware ASGI « brut » — même choix que les autres middlewares du projet (voir
     core/log_context.py pour le raisonnement)."""
@@ -60,6 +83,7 @@ class ContentLengthLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
+        limit = limit_bytes_for(scope.get("path", ""))
         declared = None
         for name, value in scope.get("headers", ()):
             if name == b"content-length":
@@ -69,17 +93,35 @@ class ContentLengthLimitMiddleware:
                     declared = None
                 break
 
-        # `Content-Length` absent (corps en `chunked`) : rien à contrôler ici sans consommer le
-        # flux. Limite connue et assumée — le client de l'application ne l'emploie jamais (fetch
-        # avec un corps JSON pose toujours Content-Length), et un reverse proxy en production a
-        # ses propres plafonds (`client_max_body_size` / `request_body_limit`, voir §20.C).
-        if declared is not None and declared > limit_bytes_for(scope.get("path", "")):
-            limit_mb = limit_bytes_for(scope.get("path", "")) // _MB
-            response = JSONResponse(
-                status_code=413,
-                content={"detail": f"Requête trop volumineuse (maximum {limit_mb} Mo)."},
-            )
-            await response(scope, receive, send)
+        # Taille annoncée : refus immédiat, sans rien lire.
+        if declared is not None and declared > limit:
+            await error_response(413, "PAYLOAD_TOO_LARGE", _too_large_detail(limit))(scope, receive, send)
             return
 
-        await self.app(scope, receive, send)
+        # Taille réelle : comptée au fil des morceaux reçus (corps « chunked », ou en-tête menteur).
+        received = 0
+
+        async def counting_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise RequestBodyTooLarge(limit)
+            return message
+
+        response_started = False
+
+        async def tracking_send(message):
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, counting_receive, tracking_send)
+        except RequestBodyTooLarge as error:
+            # Lecture abandonnée : la suite du corps est ignorée (uvicorn ferme la connexion).
+            if response_started:
+                raise
+            await error_response(413, "PAYLOAD_TOO_LARGE", error.detail)(scope, receive, send)

@@ -20,7 +20,6 @@ shell). La base doit avoir l'assistant configuré (Paramètres › Réglages, ru
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import time
@@ -161,7 +160,7 @@ def main(argv=None) -> int:
                 try:
                     message = response.json().get("message") or {}
                     tool_calls.extend(call["function"]["name"] for call in message.get("tool_calls") or [])
-                except Exception:  # réponse illisible : rien à relever
+                except Exception:  # noqa: BLE001 — réponse illisible : rien à relever
                     pass
 
         page.on("response", on_response)

@@ -36,7 +36,9 @@ CORE_I18N_DIR = Path(__file__).parent
 
 # Clés des structures JSON (menus, écrans, schéma, actions) dont la valeur est un texte affiché.
 DISPLAY_KEYS = frozenset({
-    "title", "label", "help", "placeholder", "placeholderText", "string", "overrideLabel",
+    # `label` : libellé d'un champ, d'une colonne, d'un groupe ou d'un onglet — seul nom depuis la
+    # suppression des synonymes `string` et `overrideLabel` (audit GEN-4, core/modules/ui_schema.py).
+    "title", "label", "help", "placeholder", "placeholderText",
     "description", "confirm", "confirmMessage", "subtitle", "emptyText", "buttonLabel", "tooltip",
     # Résumé d'un groupe repliable et unité d'un champ nombre (GenericForm). Pas `unit` : les tuiles
     # du tableau de bord l'emploient comme code (« minutes »), pas comme texte.
@@ -45,6 +47,11 @@ DISPLAY_KEYS = frozenset({
     "formGroup",
     # Texte du bouton d'ajout d'une liste intégrée (`create_text` d'Odoo, widgetParams.createText).
     "createText",
+    # Bouton de validation d'une étape d'assistant (`steps[].submitLabel`, GenericWizard.vue) : sans
+    # cette clé, `N_("Suivant")` était relevé mais jamais traduit à la sortie (audit SEP-6).
+    "submitLabel",
+    # Compteur de sélection d'un tableau croisé (`pivotConfig.selectionLabel`, GenericPivot.vue).
+    "selectionLabel",
 })
 
 
@@ -78,7 +85,7 @@ def instance_language() -> str:
     try:
         from backend.app.core.config import settings
         return normalize(getattr(settings, "language", None)) or DEFAULT_LANGUAGE
-    except Exception:  # configuration absente (outils, tests isolés)
+    except Exception:  # noqa: BLE001 — configuration absente (outils, tests isolés)
         return DEFAULT_LANGUAGE
 
 
@@ -154,7 +161,7 @@ def catalog_files(language: str) -> list[Path]:
     try:
         from backend.app.core.modules import loaded_modules
         files += [manifest.path / "i18n" / f"{language}.po" for manifest in loaded_modules()]
-    except Exception:
+    except Exception:  # noqa: BLE001 — modules non chargeables (outils, tests isolés) : catalogue du socle seul
         pass
     return [path for path in files if path.is_file()]
 
@@ -178,10 +185,14 @@ def _load(language: str) -> None:
                 continue
             # Un module chargé après peut préciser la traduction d'un texte du socle ou d'un module
             # dont il dépend.
+            # Babel type `string` large (texte, ou formes du pluriel) : un message au pluriel a
+            # toujours une suite de formes, un message simple un texte.
             if isinstance(message.id, (list, tuple)):
-                forms = list(message.string)
+                forms = list(message.string or ())
                 if forms and all(forms):
                     plurals[(message.context, message.id[0])] = forms
+            elif not isinstance(message.string, str):
+                continue
             elif message.string and message.context:
                 contexts[(message.context, message.id)] = message.string
             elif message.string:
@@ -304,7 +315,8 @@ def format_time(minutes_from_midnight: Optional[int], pad_hour: bool = True) -> 
         return f"{hours:02d}h{minutes:02d}" if pad_hour else f"{hours}h{minutes:02d}"
     from datetime import time
 
-    from babel.dates import format_time as babel_format_time, get_time_format
+    from babel.dates import format_time as babel_format_time
+    from babel.dates import get_time_format
 
     pattern = get_time_format("short", locale=_format_locale(language)).pattern
     if not pad_hour:
@@ -374,7 +386,7 @@ def delivered_values() -> dict[str, dict[str, set]]:
         try:
             from backend.app.core.modules import loaded_modules
             manifests = loaded_modules()
-        except Exception:
+        except Exception:  # noqa: BLE001 — modules non chargeables (outils, tests isolés) : aucune donnée livrée
             manifests = []
         for manifest in manifests:
             for path in sorted((manifest.path / "data").glob("*.json")):

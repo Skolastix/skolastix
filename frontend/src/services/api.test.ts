@@ -8,7 +8,7 @@
 // l'état d'un test précédent.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-function mockResponse(init: { status?: number; headers?: Record<string, string>; body?: any } = {}) {
+function mockResponse(init: { status?: number; headers?: Record<string, string>; body?: unknown } = {}) {
   const headers = new Headers(init.headers || {});
   const status = init.status ?? 200;
   return {
@@ -38,20 +38,20 @@ describe('apiFetch', () => {
     // remplace l'objet entier par un espion pour observer les assignations sans effet de bord.
     // @ts-expect-error redéfinition volontaire pour le test
     delete window.location;
-    // (window as any) : le setter de Window.location n'accepte qu'une string dans lib.dom.d.ts
-    // (accesseur asymétrique get Location / set string) — cast nécessaire pour lui assigner
-    // l'objet espion ci-dessous, indépendamment du cast déjà présent sur la valeur assignée.
-    (window as any).location = {
+    // Reflect.set (même effet qu'une assignation) : le setter de Window.location n'accepte qu'une
+    // string dans lib.dom.d.ts (accesseur asymétrique get Location / set string), d'où l'appel
+    // non typé pour lui assigner l'objet espion ci-dessous.
+    Reflect.set(window, 'location', {
       pathname: '/emplois-du-temps',
       search: '',
       reload: vi.fn(),
       set href(value: string) { locationAssignments.push(value); },
       get href() { return locationAssignments.at(-1) ?? ''; },
-    } as unknown as Location;
+    } as unknown as Location);
   });
 
   afterEach(() => {
-    (window as any).location = originalLocation;
+    Reflect.set(window, 'location', originalLocation);
     vi.unstubAllGlobals();
   });
 
@@ -88,11 +88,12 @@ describe('apiFetch', () => {
     const signalled = vi.fn();
     window.addEventListener('database:changed-elsewhere', signalled);
 
-    const response = await apiFetch('/api/generic/teachers', { method: 'POST', body: '{}' });
+    const error = await apiFetch('/api/generic/teachers', { method: 'POST', body: '{}' }).catch((caught) => caught);
 
     window.removeEventListener('database:changed-elsewhere', signalled);
-    expect(response.status).toBe(409);
-    expect(typeof (await response.json()).detail).toBe('string');
+    expect(error.status).toBe(409);
+    expect(error.code).toBe('DATABASE_CHANGED_ELSEWHERE');
+    expect(typeof error.message).toBe('string');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(signalled).toHaveBeenCalledTimes(1);
   });
@@ -111,12 +112,12 @@ describe('apiFetch', () => {
   it('401 NOT_AUTHENTICATED redirige vers /login en portant la page et la base courantes', async () => {
     document.cookie = 'skolastix_db=timetable; path=/; SameSite=Lax';
     const fetchMock = vi.fn().mockResolvedValue(
-      mockResponse({ status: 401, body: { detail: { code: 'NOT_AUTHENTICATED' } } }),
+      mockResponse({ status: 401, body: { code: 'NOT_AUTHENTICATED', message: 'Vous n’êtes pas connecté.', details: {} } }),
     );
     vi.stubGlobal('fetch', fetchMock);
 
     const apiFetch = await freshApiFetch();
-    await apiFetch('/api/ui/menus');
+    await expect(apiFetch('/api/ui/menus')).rejects.toMatchObject({ code: 'NOT_AUTHENTICATED', status: 401 });
 
     expect(locationAssignments).toHaveLength(1);
     const redirectUrl = new URL(locationAssignments[0], 'http://localhost');
@@ -132,7 +133,8 @@ describe('apiFetch', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const apiFetch = await freshApiFetch();
-    await apiFetch('/api/ui/menus');
+    // Ancienne forme (`detail: {code}`) : lue de la même façon.
+    await expect(apiFetch('/api/ui/menus')).rejects.toMatchObject({ code: 'MASTER_IDENTITY_FORBIDDEN' });
 
     expect(locationAssignments).toHaveLength(1);
     expect(new URL(locationAssignments[0], 'http://localhost').pathname).toBe('/login');
@@ -145,8 +147,9 @@ describe('apiFetch', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const apiFetch = await freshApiFetch();
-    await apiFetch('/api/generic/courses/1', { method: 'PATCH' });
+    const error = await apiFetch('/api/generic/courses/1', { method: 'PATCH' }).catch((caught) => caught);
 
+    expect(error.message).toBe('Droit « write » refusé sur courses.');
     expect(locationAssignments).toHaveLength(0);
   });
 
@@ -157,7 +160,7 @@ describe('apiFetch', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const apiFetch = await freshApiFetch();
-    await apiFetch('/api/auth/login/local', { method: 'POST' });
+    await apiFetch('/api/auth/login/local', { method: 'POST' }).catch(() => {});
 
     expect(locationAssignments).toHaveLength(0);
   });
@@ -165,12 +168,12 @@ describe('apiFetch', () => {
   it('DATABASE_UNKNOWN (404) avec un cookie de base présent redirige vers /select-database', async () => {
     document.cookie = 'skolastix_db=base-supprimee; path=/; SameSite=Lax';
     const fetchMock = vi.fn().mockResolvedValue(
-      mockResponse({ status: 404, body: { detail: { code: 'DATABASE_UNKNOWN' } } }),
+      mockResponse({ status: 404, body: { code: 'DATABASE_UNKNOWN', message: 'Base introuvable.', details: {} } }),
     );
     vi.stubGlobal('fetch', fetchMock);
 
     const apiFetch = await freshApiFetch();
-    await apiFetch('/api/ui/menus');
+    await apiFetch('/api/ui/menus').catch(() => {});
 
     expect(locationAssignments).toHaveLength(1);
     expect(new URL(locationAssignments[0], 'http://localhost').pathname).toBe('/select-database');
@@ -188,7 +191,7 @@ describe('apiFetch', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const apiFetch = await freshApiFetch();
-    await apiFetch('/api/instance/admin/databases/xyz');
+    await expect(apiFetch('/api/instance/admin/databases/xyz')).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Base introuvable.' });
 
     expect(locationAssignments).toHaveLength(0);
   });
@@ -204,7 +207,7 @@ describe('apiFetch', () => {
     const apiFetch = await freshApiFetch();
     await apiFetch('/api/ui/menus');
 
-    expect((window.location.reload as any)).toHaveBeenCalled();
+    expect(window.location.reload).toHaveBeenCalled();
     const mismatchEvent = dispatchSpy.mock.calls.map(c => c[0]).find(e => e.type === 'database:mismatch');
     expect(mismatchEvent).toBeTruthy();
     expect((mismatchEvent as CustomEvent).detail).toEqual({ expected: 'timetable', echoed: 'autre-base' });
@@ -226,20 +229,21 @@ describe('apiFetch', () => {
   it('un jeton X-Write-Token qui CHANGE après avoir déjà été connu déclenche write-token:stale', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(mockResponse({ headers: { 'X-Write-Token': 'jeton-1' } }))
-      .mockResolvedValueOnce(mockResponse({ status: 409, headers: { 'X-Write-Token': 'jeton-2' } }));
+      .mockResolvedValueOnce(mockResponse({ status: 409, headers: { 'X-Write-Token': 'jeton-2' }, body: { code: 'WRITE_TOKEN_STALE', message: 'Rechargez.', details: {} } }));
     vi.stubGlobal('fetch', fetchMock);
 
     const apiFetch = await freshApiFetch();
     await apiFetch('/api/ui/menus'); // connaît jeton-1
 
     const dispatchSpy = vi.spyOn(window, 'dispatchEvent');
-    await apiFetch('/api/timetable/courses/1', { method: 'PUT' }); // reçoit jeton-2, rejeté 409
+    // reçoit jeton-2, rejeté 409 `WRITE_TOKEN_STALE`
+    await expect(apiFetch('/api/generic/courses/1/call/set_placement', { method: 'POST' })).rejects.toMatchObject({ code: 'WRITE_TOKEN_STALE' });
 
     const staleEvent = dispatchSpy.mock.calls.map(c => c[0]).find(e => e.type === 'write-token:stale') as CustomEvent;
     expect(staleEvent).toBeTruthy();
-    // 409 sur une méthode d'écriture : l'appelant doit distinguer "ma propre écriture vient d'être
-    // rejetée" (notification explicite) de "une lecture est simplement périmée" (silencieux) — voir
-    // App.vue, écouteur de cet évènement.
+    // Écriture refusée pour jeton périmé (`WRITE_TOKEN_STALE`) : l'appelant doit distinguer "ma
+    // propre écriture vient d'être rejetée" (notification explicite, comportement du code) de "une
+    // lecture est simplement périmée" (silencieux) — voir App.vue, écouteur de cet évènement.
     expect(staleEvent.detail).toEqual({ wasWriteAttempt: true });
   });
 
@@ -259,10 +263,12 @@ describe('downloadReport', () => {
     vi.unstubAllGlobals();
   });
 
-  async function failingDownload(status: number, detail: string) {
+  const PRINT_CODES: Record<number, string> = { 503: 'PRINT_QUEUE_FULL', 504: 'PRINT_TIMEOUT', 500: 'PRINT_ENGINE_ERROR' };
+
+  async function failingDownload(status: number, message: string) {
     vi.resetModules();
     const api = await import('./api');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse({ status, body: { detail } })));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse({ status, body: { code: PRINT_CODES[status], message, details: {} } })));
     const error = await api.downloadReport('course_list').catch((caught) => caught);
     return { api, error };
   }

@@ -15,7 +15,7 @@
       <tbody>
         <tr
           v-for="(id, index) in localModel"
-          :key="id + '-' + index"
+          :key="`${id}-${index}`"
           :class="[rowDecorationClasses(widgetParams?.decorations, { model: getRowData(id), parent: parentRecord }), { 'm2m-row-link': !!openScreenId, 'is-grabbed': grabbedIndex === index, 'is-drop-target': dropIndex === index && dragIndex !== index }]"
           :title="openScreenId ? $gettext('Ouvrir dans son écran') : undefined"
           @click="openScreenId && openRecords([id])"
@@ -99,27 +99,36 @@
 
 <script setup lang="ts">
 import BaseIcon from '../BaseIcon.vue';
-import { ref, computed, watch, inject } from 'vue';
+import { ref, computed, watch, watchEffect } from 'vue';
 import { useRowReorder } from '../../composables/useRowReorder';
-import { relationColumns, handleColumn } from '../../utils/relationColumns';
-import { contextDefaults, evalFlag, filterOptionsByDomain, resolveDomain, rowDecorationClasses } from '../../utils/fieldExpressions';
-import { fetchAllGenericItems } from '../../services/api';
+import { relationColumns, handleColumn, type RelationColumn, type RelationWidgetParams } from '../../utils/relationColumns';
+import { contextDefaults, evalFlag, evaluateCondition, filterOptionsByDomain, resolveDomain, rowDecorationClasses, domainFieldNames } from '../../utils/fieldExpressions';
+import { relatedRecord, requestRelatedRecords } from '../../services/relatedRecords';
+import type { DomainNode } from '../../utils/domain';
+import { relationTarget, useResourceSchema } from '../../services/resourceSchema';
 import { loadScreens, screenById, screenUrl } from '../../services/screens';
 import { getAppHost } from '../../modules/registry';
 import SearchableSelect from '../SearchableSelect.vue';
+import type { RelationConfig } from '../../composables/useRelationAutocomplete';
 import { useNotificationStore } from '../../stores/notifications';
 import { $gettext } from '../../i18n';
+import { relationNameOf } from '../../utils/relationNames';
+import { formatFieldValue } from './fieldDisplay';
+import type { WidgetField } from './fields/fieldWidget';
+import type { ListRow } from '../../composables/listData';
 
-const fkOptionsCache = inject<any>('fkOptionsCache', ref({}));
-const openApiSpec = inject<any>('openApiSpec', ref(null));
+/** Identifiant d'un enregistrement lié. */
+type RecordId = number | string;
+
+const resourceSchema = useResourceSchema();
 const notificationStore = useNotificationStore();
 
 const props = defineProps<{
-  modelValue: any[];
-  field: any;
-  widgetParams?: any;
+  modelValue: RecordId[];
+  field: WidgetField;
+  widgetParams?: RelationWidgetParams;
   disabled?: boolean;
-  parentRecord?: any;
+  parentRecord?: ListRow;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
   labelId?: string;
@@ -128,10 +137,10 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: any[]): void;
+  (e: 'update:modelValue', value: RecordId[]): void;
 }>();
 
-const localModel = ref<any[]>(Array.isArray(props.modelValue) ? [...props.modelValue] : []);
+const localModel = ref<RecordId[]>(Array.isArray(props.modelValue) ? [...props.modelValue] : []);
 
 watch(() => props.modelValue, (newVal) => {
   if (Array.isArray(newVal)) {
@@ -149,7 +158,7 @@ const addKey = ref(0);
 // fait ailleurs. Sans effet si l'écran n'est pas accessible à l'utilisateur.
 const openScreenId = computed<string | undefined>(() => props.widgetParams?.openScreen);
 
-async function openRecords(ids: any[]) {
+async function openRecords(ids: RecordId[]) {
   if (!openScreenId.value) return;
   const screen = screenById(await loadScreens(), openScreenId.value);
   if (screen) getAppHost().navigate(screenUrl(screen, { ids }));
@@ -158,50 +167,46 @@ async function openRecords(ids: any[]) {
 // Poignée seulement si l'ordre a un sens ET est enregistré : une colonne `widget: "handle"` nomme
 // la colonne de la table d'association qui le porte (pendant côté modèle : `"ordered_by"` dans le
 // dict `info` de la relation, voir architecture.md). Sans elle, réordonner ne ferait que changer
-// l'ordre d'affichage local — trompeur (ex: les cours d'un groupe). `invisibleExpr` (expression sur
-// la fiche, `model`) la masque quand l'ordre ne compte pas : les cours d'une contrainte ne sont
+// l'ordre d'affichage local — trompeur (ex: les cours d'un groupe). `invisibleExpr` (domaine sur
+// la fiche) la masque quand l'ordre ne compte pas : les cours d'une contrainte ne sont
 // ordonnés que pour « Imposer un ordre ».
 const handle = computed(() => handleColumn(props.widgetParams));
 const isOrderable = computed(() => {
   if (!handle.value || props.disabled) return false;
-  const expr = handle.value.invisibleExpr;
-  if (!expr) return true;
-  try {
-    return !new Function('model', `return ${expr}`)(props.parentRecord || {});
-  } catch (e) {
-    console.error('Expression invisibleExpr de la poignée', e);
-    return true;
-  }
+  return !evaluateCondition(handle.value.invisibleExpr, { model: props.parentRecord || {} });
 });
 
-const columns = computed(() => {
-  const declared = relationColumns(props.widgetParams).filter((column: any) => column.widget !== 'handle');
+const columns = computed<RelationColumn[]>(() => {
+  const declared = relationColumns(props.widgetParams).filter((column) => column.widget !== 'handle');
   return declared.length ? declared : [{ key: 'label', label: $gettext('Élément') }];
 });
 
-// fkOptionsCache (injecté) n'est peuplé qu'à partir du schéma du formulaire ACTIF, jamais de celui
-// de la ressource cible du widget — donc les colonnes qui résolvent une autre ressource (ex:
-// division_ids -> divisions) chargent leurs propres options.
-const columnOptionsCache = ref<Record<string, any[]>>({});
+// Lignes : les enregistrements liés, lus par identifiant (services/relatedRecords.ts, audit FRONT-1)
+// avec les seules colonnes déclarées et les champs de leurs décorations — en lot, une requête pour
+// toute la liste, plus aucune ressource chargée en entier. Le nom d'une valeur d'une colonne de
+// relation est celui que la ligne lue porte (`relation_names`).
+const targetResource = computed<string | undefined>(() => props.field?.resource);
+const rowFields = computed<string[]>(() => {
+  const published = resourceSchema.listProperties(targetResource.value);
+  const wanted = new Set<string>();
+  for (const column of relationColumns(props.widgetParams)) if (column.key !== 'label') wanted.add(column.key);
+  for (const condition of Object.values(props.widgetParams?.decorations || {})) {
+    for (const key of domainFieldNames(condition)) wanted.add(key);
+  }
+  return [...wanted].filter((key) => key in published);
+});
+watchEffect(() => {
+  // Le nom de chaque ligne : celui de la fiche (`relation_names`) quand elle le donne.
+  const needsName = localModel.value.some((id) => !relationNameOf(props.parentRecord, props.field?.key, id));
+  if (!rowFields.value.length && !needsName) return;
+  requestRelatedRecords(targetResource.value, localModel.value, rowFields.value);
+});
 
-async function loadColumnResourceOptions() {
-  const resourceNames = new Set<string>(
-    (props.widgetParams?.columns || [])
-      .map((c: any) => c.resource)
-      .filter((r: string | undefined) => !!r)
-  );
-  await Promise.all(Array.from(resourceNames).map(async (resourceName) => {
-    const res = await fetchAllGenericItems(resourceName);
-    columnOptionsCache.value = { ...columnOptionsCache.value, [resourceName]: res.items };
-  }));
-}
-
-watch(() => props.widgetParams?.columns, loadColumnResourceOptions, { immediate: true });
-
-function getRowData(id: any): any {
+function getRowData(id: RecordId): ListRow {
   const options = props.field?.options || [];
-  const opt = options.find((o: any) => o.value === id);
-  return opt?.rawData || {};
+  const opt = options.find((o) => o.value === id);
+  // `rawData` : l'enregistrement lié lu avec le choix.
+  return (opt?.rawData as ListRow | undefined) || relatedRecord(targetResource.value, id) || {};
 }
 
 // Options de sous-liste d'Odoo (utils/fieldExpressions.ts) : `domain` limite les choix proposés à
@@ -213,18 +218,23 @@ const domain = computed(() => resolveDomain(props.widgetParams?.domain ?? props.
 const canAdd = computed(() => !props.disabled && evalFlag(props.widgetParams?.create, scope.value, true));
 const canRemove = computed(() => !props.disabled && evalFlag(props.widgetParams?.delete, scope.value, true));
 
+// Options fournies par l'appelant (rare) : filtrées sur place ; sinon les choix sont cherchés au
+// serveur (`name_search`), sans les valeurs déjà présentes.
 const availableOptions = computed(() => {
-  const options: any[] = filterOptionsByDomain<any>(props.field?.options || [], domain.value);
-  return options.filter((o: any) => !localModel.value.includes(o.value));
+  const options = filterOptionsByDomain(props.field?.options || [], domain.value);
+  const present: readonly unknown[] = localModel.value;
+  return options.filter((o) => !present.includes(o.value));
 });
 
-function getCellValue(id: any, col: any): string {
+function getCellValue(id: RecordId, col: RelationColumn): string {
   const raw = getRowData(id);
 
   if (col.key === 'label') {
     const options = props.field?.options || [];
-    const opt = options.find((o: any) => o.value === id);
-    return opt?.label || String(id);
+    const opt = options.find((o) => o.value === id);
+    // Hors des options : le nom lu dans la fiche (`relation_names`, utils/relationNames.ts), sinon
+    // celui de l'enregistrement lu par identifiant (valeur ajoutée pendant la saisie).
+    return opt?.label || relationNameOf(props.parentRecord, props.field?.key, id) || (raw.display_name as string | undefined) || String(id);
   }
 
   const val = raw[col.key];
@@ -232,67 +242,22 @@ function getCellValue(id: any, col: any): string {
   // contrainte sans classe désignée s'applique à toutes les classes : « Toutes »).
   if (val === undefined || val === null || (Array.isArray(val) && val.length === 0)) return col.emptyText || '';
 
-  let resourceName = col.resource;
   // Définition de la colonne dans le schéma publié du modèle cible (relation, liste de choix…).
-  let propConfig: any = null;
-
-  if (props.field?.resource && openApiSpec.value?.components?.schemas) {
-    const targetSchemaName = `${props.field.resource}_CreatePayload`;
-    const targetSchema = openApiSpec.value.components.schemas[targetSchemaName];
-    propConfig = targetSchema?.properties?.[col.key] ?? null;
-  }
-
-  if (!resourceName && propConfig) {
-    resourceName = propConfig.resource;
-    if (!resourceName && propConfig.anyOf) {
-      const opt = propConfig.anyOf.find((o: any) => o.resource);
-      if (opt) resourceName = opt.resource;
-    }
-  }
-
-  if (resourceName) {
-    const localItems = columnOptionsCache.value[resourceName];
-    if (localItems) {
-      const resolveLabel = (vId: any) => {
-        const found = localItems.find((item: any) => item.id === vId);
-        return found ? (found.display_name || found.name || String(vId)) : String(vId);
-      };
-      return Array.isArray(val) ? val.map(resolveLabel).join(', ') : resolveLabel(val);
-    }
-
-    const cache = fkOptionsCache.value[resourceName];
-    if (cache && cache.items) {
-      if (Array.isArray(val)) {
-        return val.map((vId: any) => {
-          const found = cache.items.find((item: any) => item.value === vId);
-          return found ? found.label : String(vId);
-        }).join(', ');
-      } else {
-        const found = cache.items.find((item: any) => item.value === val);
-        return found ? found.label : String(val);
-      }
-    }
-  }
-
-  // Champ à liste de choix (`options` du schéma, ex. le type d'une contrainte) : son libellé, pas
-  // sa valeur technique.
-  const choices: any[] | undefined = propConfig?.options;
-  if (Array.isArray(choices) && choices.length) {
-    const choiceLabel = (choice: any) => choices.find((option: any) => option.value === choice)?.label ?? String(choice);
-    return Array.isArray(val) ? val.map(choiceLabel).join(', ') : choiceLabel(val);
-  }
-
-  if (Array.isArray(val)) {
-    return val.join(', ');
-  }
-
-  if (typeof val === 'boolean') return val ? $gettext('Oui') : $gettext('Non');
-
-  return String(val);
+  // Champ calculé (en lecture seule) : publié par le seul schéma de lecture. La valeur en texte vient
+  // de l'afficheur commun des types (widgets/fieldDisplay.ts, audit GEN-3) : nom d'une relation lu
+  // dans la ligne (`relation_names`), libellé d'un choix, Oui/Non, valeurs d'une liste.
+  const propConfig = resourceSchema.property(targetResource.value, col.key)
+    ?? resourceSchema.property(targetResource.value, col.key, 'ReadPayload');
+  const choices = propConfig?.options;
+  return formatFieldValue({
+    key: col.key,
+    resource: col.resource || relationTarget(propConfig),
+    options: Array.isArray(choices) && choices.length ? choices : undefined,
+  }, val, raw);
 }
 
 /** Libellé d'une ligne, pour nommer ses boutons et annoncer ses déplacements. */
-function rowLabel(id: any): string {
+function rowLabel(id: RecordId): string {
   const first = columns.value[0];
   return first ? getCellValue(id, first) || String(id) : String(id);
 }
@@ -325,7 +290,7 @@ function removeItem(index: number) {
   });
 }
 
-function undoRemove(id: any, index: number) {
+function undoRemove(id: RecordId, index: number) {
   const next = [...localModel.value];
   next.splice(Math.min(index, next.length), 0, id);
   localModel.value = next;
@@ -334,17 +299,26 @@ function undoRemove(id: any, index: number) {
 
 // Ressource proposée à l'ajout : la relation elle-même, avec les options du widget (création,
 // masquage…).
-const addRelation = computed(() => ({
-  resource: props.field?.resource,
-  params: props.widgetParams,
-  label: props.field?.label,
-  defaults: contextDefaults(props.widgetParams?.context ?? props.field?.context, scope.value),
-  ...(domain.value ? { allowedIds: filterOptionsByDomain(props.field?.options || [], domain.value).map((o: any) => o.value) } : {}),
-}));
+const addRelation = computed<RelationConfig>(() => {
+  const provided = (props.field?.options || []).length > 0;
+  const present = localModel.value.filter((id) => id !== null && id !== undefined);
+  return {
+    // Le registre ne pose ce widget que sur une relation (`field.resource`).
+    resource: props.field?.resource as string,
+    // Options de création et d'ouverture du ui.json (`openTarget` y est une chaîne libre).
+    params: props.widgetParams as RelationConfig['params'],
+    label: props.field?.label,
+    defaults: contextDefaults(props.widgetParams?.context ?? props.field?.context, scope.value),
+    ...(provided
+      ? (domain.value ? { allowedIds: filterOptionsByDomain(props.field?.options || [], domain.value).map((o) => o.value as number) } : {})
+      : { remote: true, domain: [...(domain.value || []), ...(present.length ? [['id', 'not in', present]] : [])] as DomainNode }),
+  };
+});
 
-function addItems(values: any[]) {
+function addItems(values: unknown[]) {
   addKey.value++;
-  const toAdd = values.filter((v) => v !== null && v !== undefined);
+  // Identifiants choisis ; rien (null) : pas d'ajout.
+  const toAdd = values.filter((v): v is RecordId => typeof v === 'number' || typeof v === 'string');
   if (props.disabled || !toAdd.length) return;
 
   const existing = new Set(localModel.value.map(String));

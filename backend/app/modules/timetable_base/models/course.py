@@ -1,13 +1,44 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
 import enum
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, select, Enum, Table, event, JSON, false as sa_false
-from sqlalchemy.orm import relationship, Session
-from sqlalchemy.ext.hybrid import hybrid_property
-from backend.app.core.models.base import Base, exposed, constrains, onchange, requires_access
-from backend.app.core.i18n import _, N_
+from typing import TYPE_CHECKING, Any, Optional
+
+from sqlalchemy import JSON, Boolean, Column, Enum, ForeignKey, Integer, String, Table, select
+from sqlalchemy import false as sa_false
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import (
+    Base,
+    batch_value,
+    constrains,
+    exposed,
+    onchange,
+    requires_access,
+    string_length,
+)
 from backend.app.core.richtext import RichText
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.family import Family
+    from backend.app.modules.base_school.models.group import ClassPart, Group
+    from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+    from backend.app.modules.base_school.models.period import Period
+    from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.base_school.models.subject import Subject
+    from backend.app.modules.timetable_base.models.alternation import Alternation
+    from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+    from backend.app.modules.timetable_base.models.division import (
+        DivisionTimetable as Division,  # avec ce que ce module lui ajoute (« Typage », core/modules/extension.py)
+    )
+    from backend.app.modules.timetable_base.models.material import Material
+    from backend.app.modules.timetable_base.models.modality import Modality
+    from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
+    from backend.app.modules.timetable_base.models.teacher import (
+        TeacherTimetable as Teacher,  # avec ce que ce module lui ajoute (« Typage », core/modules/extension.py)
+    )
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
 
 class CourseWeekType(str, enum.Enum):
@@ -103,7 +134,9 @@ def _detached_students_join():
     (bindparam à valeur calculée) — pas CURRENT_DATE, qui est en UTC sous SQLite et retarderait
     d'un jour juste après minuit."""
     from datetime import date as _date
-    from sqlalchemy import and_, bindparam, or_, Date
+
+    from sqlalchemy import Date, and_, bindparam, or_
+
     from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
     today = bindparam("detached_today", callable_=_date.today, type_=Date)
     return and_(
@@ -114,20 +147,57 @@ def _detached_students_join():
 
 
 
-class PlacementConflictError(ValueError):
+class PlacementConflictError(AppError, ValueError):
     """
-    Placement refusé pour chevauchement strict d'une ou plusieurs ressources. Reste une
-    `ValueError` (message du premier conflit, comme avant) ; porte en plus la liste de TOUS les
-    cours gênants (`conflicts`), que la route de déplacement renvoie dans sa réponse 409 pour la
-    fenêtre de conflit de la grille.
+    Placement refusé pour chevauchement strict d'une ou plusieurs ressources : erreur « avec charge
+    utile » (audit d'architecture SEP-6 point 4 et GEN-5), 409 `PLACEMENT_CONFLICT`, quelle que soit
+    la route qui l'a provoquée (placement de la grille, PATCH générique d'une fiche, liste
+    intégrée…). `message` : le premier conflit ; `details.conflicts` : TOUS les cours gênants, pour
+    la fenêtre de conflit de l'interface ; `details.course` : le cours refusé et la place demandée
+    (créneau, semaine, durée), pour que la fenêtre puisse proposer « Retirer et placer » d'où que
+    vienne l'erreur — sauf pour un cours que la requête créait (il n'existera plus). Reste une `ValueError` pour le code qui intercepte les erreurs de validation.
     """
+    code = declare_error_code("PLACEMENT_CONFLICT", 409, N_("Ce créneau est occupé : le cours chevaucherait un autre cours."))
 
-    def __init__(self, message: str, conflicts: list):
-        super().__init__(message)
-        self.conflicts = conflicts
+    def __init__(self, message: str, conflicts: list, course: "Course | None" = None):
+        details: dict = {"conflicts": conflicts}
+        # Un cours créé par la même requête (`create()`) n'existera plus après l'annulation : la place
+        # demandée n'est donnée que pour un cours déjà enregistré, que l'on peut placer ensuite.
+        if course is not None and not getattr(course, "_via_crud_mixin_create", False):
+            details["course"] = {
+                "id": course.id,
+                "name": course.display_name,
+                "timeslot_id": course.timeslot_id,
+                "week_type": getattr(course.week_type, "value", course.week_type),
+                "duration_minutes": course.duration_minutes,
+            }
+        super().__init__(message, details=details)
 
-class Course(Base):
+    @property
+    def conflicts(self) -> list:
+        return self.details["conflicts"]
+
+
+from backend.app.modules.timetable_base.models.course_placement_actions import CoursePlacementActions  # noqa: E402
+
+
+class Course(CoursePlacementActions, Base):
     __tablename__ = "courses"
+
+    # Projection légère de la grille (`GET /api/generic/courses?projection=grid`, architecture.md
+    # § 5.H ; audit SEP-5, BACK-2) : ce que lit le visualiseur d'emploi du temps — placement,
+    # durée, semaines et périodes, ressources, statut, nom. Ni la liste des élèves, ni les
+    # contraintes entre cours, ni les durées pondérées ou les champs STS, coûteux et inutiles à la
+    # grille. Un champ dont la grille a besoin s'ajoute ici.
+    _projections = {
+        "grid": (
+            "parent_id", "subject_id", "timeslot_id", "is_pinned", "parent_timeslot_offset", "week_type",
+            "period_type_id", "is_co_teaching", "duration_minutes", "name", "is_composed", "lock_structure",
+            "status", "decomposition_status", "underventilated_resource_ids", "school_id", "display_name",
+            "children_ids", "teacher_ids", "non_teaching_staff_ids", "classroom_requirement_ids", "material_ids",
+            "division_ids", "period_ids", "class_part_ids", "group_ids", "detached_student_ids",
+        ),
+    }
     # "component" absent : GenericForm.vue route par défaut vers GenericWizard.vue (mécanisme
     # générique piloté par "steps", voir architecture.md) plutôt qu'un composant bespoke —
     # componentsMap reste un échappatoire pour un futur wizard qui ne rentrerait pas dans ce moule.
@@ -150,22 +220,33 @@ class Course(Base):
             "label": N_("Décomposer le cours"),
             "type": "wizard",
             "icon": "fa-sitemap",
-            "condition": "record.status !== 'PLACED'",
+            # Plus de condition « non placé » (D5, proposition_decomposition_cours.md P6) : sur un
+            # cours placé, chaque séance prend le créneau du cours, plus son décalage
+            # (_sync_vals_from_parent), et un conflit est refusé (validate_placement_conflicts).
+            # Bouton principal de la fiche, hors du menu, tant que le cours est à décomposer
+            # (proposition_decomposition_cours.md, P5-2, D6).
+            "highlight": [["decomposition_status", "in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]]],
             "cancelRpc": "rpc_cancel_composition",
             "steps": [
                 {
                     "id": "mapping",
-                    "title": N_("1. Mapping et mode de répartition"),
-                    "submitLabel": "Générer l'aperçu",
+                    "title": N_("1. Séances et organisation"),
+                    "submitLabel": N_("Générer l'aperçu"),
                     "rpc": "rpc_preview_composition",
-                    "rpcParams": {"mode": "composition_mode", "mapping": "composition_mapping"},
+                    "rpcParams": {"mode": "composition_mode", "mapping": "composition_mapping",
+                                  "side_by_side": "composition_side_by_side", "stacked": "composition_stacked",
+                                  "alternate_weeks": "composition_alternate_weeks", "use_full_mode": "composition_use_full_mode"},
                     "fields": [
                         {
-                            "key": "composition_mapping", "label": N_("Répartition (mapping)"), "type": "text",
+                            "key": "composition_mapping", "label": N_("Séances"), "type": "text",
                             "widget": "list_preview", "fullWidth": True,
                             "widgetParams": {
                                 "columns": [
-                                    {"key": "teacher_ids", "label": N_("Professeurs"), "width": 200, "type": "multiselect", "resource": "teachers"},
+                                    # Listes limitées aux ressources du cours (D1, proposition_decomposition_cours.md
+                                    # P1-3) : la fiche du cours est le `parent` des colonnes (ListPreviewField.vue).
+                                    # Salles non limitées : la plupart des cours n'en déclarent aucune.
+                                    {"key": "teacher_ids", "label": N_("Professeurs"), "width": 200, "type": "multiselect", "resource": "teachers",
+                                     "domain": [["id", "in", {"field": "parent.teacher_ids"}]]},
                                     {
                                         "key": "subject_id", "label": N_("Matière"), "width": 160, "type": "select", "resource": "subjects",
                                         # Pré-remplissage depuis la matière préférée du 1er professeur choisi sur CETTE
@@ -176,15 +257,18 @@ class Course(Base):
                                     },
                                     {
                                         "key": "group_ids", "label": N_("Groupes"), "width": 160, "type": "multiselect", "resource": "groups",
-                                        "readOnlyExpr": "(model.class_part_ids && model.class_part_ids.length > 0) || (model.division_targets && model.division_targets.length > 0)",
+                                        "domain": [["id", "in", {"field": "parent.group_ids"}]],
+                                        "readOnlyExpr": ["|", ["class_part_ids", "!=", False], ["division_targets", "!=", False]],
                                     },
                                     {
                                         "key": "class_part_ids", "label": N_("Parties de classe"), "width": 160, "type": "multiselect", "resource": "class_parts",
-                                        "readOnlyExpr": "(model.group_ids && model.group_ids.length > 0) || (model.division_targets && model.division_targets.length > 0)",
+                                        "domain": [["id", "in", {"field": "parent.class_part_ids"}]],
+                                        "readOnlyExpr": ["|", ["group_ids", "!=", False], ["division_targets", "!=", False]],
                                     },
                                     {
                                         "key": "division_targets", "label": N_("Classes"), "width": 260, "type": "multiselect", "resource": "divisions",
-                                        "readOnlyExpr": "(model.group_ids && model.group_ids.length > 0) || (model.class_part_ids && model.class_part_ids.length > 0)",
+                                        "domain": [["id", "in", {"field": "parent.division_ids"}]],
+                                        "readOnlyExpr": ["|", ["group_ids", "!=", False], ["class_part_ids", "!=", False]],
                                         # Sous-mode par classe ciblée (voir SearchableMultiSelect.vue::itemModeOptions) :
                                         # modelValue de cette colonne devient [{id, mode}] au lieu de [id]. "CLASS_PART"
                                         # reproduit EXACTEMENT le comportement historique (une ClassPart par matière,
@@ -200,7 +284,9 @@ class Course(Base):
                                     },
                                     {"key": "classroom_ids", "label": N_("Salles"), "width": 160, "type": "multiselect", "resource": "classrooms"},
                                 ],
-                                "listConfig": {"editableInline": True, "disableAdd": False, "disableDelete": False, "allowMultiSelect": False},
+                                # Ni filtres ni regroupement : une liste de quelques séances (P1-5).
+                                "listConfig": {"editableInline": True, "disableAdd": False, "disableDelete": False, "allowMultiSelect": False,
+                                               "showFilterWidget": False, "showGroupByWidget": False},
                                 # Règles de cohérence entre lignes (voir ListPreviewField.vue::applyCrossRowRules) :
                                 # pour un même id de la colonne division_targets, un seul mode à la fois à travers
                                 # tout le tableau (WHOLE_CLASS/CLASS_PART/dédoublement ne se mélangent jamais pour
@@ -213,20 +299,50 @@ class Course(Base):
                                 "crossRowMaxRowsByMode": {"HALF_GENDER": 2, "HALF_ALPHA": 2},
                             },
                         },
-                        {
-                            "key": "composition_mode", "label": N_("Mode de répartition temporelle"), "type": "select",
-                            "resource": "composition_mode_options", "fullWidth": True,
-                            "dynamicOptionsFilter": {
-                                "filterQueryParam": "mapping", "sourceField": "composition_mapping",
-                                "recordIdQueryParam": "course_id",
+                        # Mode simplifié (P2, D2) : trois cases, en mots de l'emploi du temps ;
+                        # « Les unes en dessous des autres » seulement avec « Côte à côte » (échange à
+                        # mi-cours) tant que la succession seule attend le calcul par séance (D3).
+                        {"type": "separator", "label": N_("Comment ces séances se placent-elles ?")},
+                        {"key": "composition_side_by_side", "label": N_("Côte à côte"), "help": N_("En même temps : chaque professeur avec son public, au même moment."), "type": "boolean", "readOnly": False, "labelInline": True,
+                         "invisibleExpr": [["composition_use_full_mode", "=", True]]},
+                        {"key": "composition_stacked", "label": N_("Les unes en dessous des autres"), "help": N_("À la suite : la durée du cours est partagée entre les séances."), "type": "boolean", "labelInline": True,
+                         "readOnly": [["composition_side_by_side", "=", False]],
+                         "invisibleExpr": [["composition_use_full_mode", "=", True]]},
+                        {"key": "composition_alternate_weeks", "label": N_("Une semaine sur deux"), "help": N_("Chaque séance n'a lieu qu'en semaine A ou en semaine B."), "type": "boolean", "readOnly": False, "labelInline": True,
+                         "invisibleExpr": [["composition_use_full_mode", "=", True]]},
+                        # Mini-grille du résultat (P3), recalculée à chaque changement, et bilan de ce
+                        # qui sera créé (D10).
+                        {"key": "composition_preview_grid", "label": N_("Résultat"), "type": "text", "fullWidth": True,
+                         "widget": "course_composition_grid", "widgetParams": {"mode": "preview"}},
+                        # Mode complet replié (les 9 modes d'EDT), ouvert d'office pour un mode 5 à 9
+                        # ou au-delà de 4 séances (Course.composition_use_full_mode).
+                        {"type": "group", "label": N_("Mode complet (les 9 modes d'EDT, dédoublements, parties à créer)"), "foldable": True, "col": 1,
+                         "folded": True,
+                         "children": [
+                             {"key": "composition_use_full_mode", "label": N_("Utiliser le mode complet"), "type": "boolean", "readOnly": False, "labelInline": True},
+                            {
+                                # Boutons radio à pictogramme et explication (P1-4) : les organisations
+                                # possibles pour les séances saisies, lues dans la ressource
+                                # composition_mode_options (dynamicOptionsFilter) ; texte d'attente tant
+                                # qu'aucune ligne n'a de professeur et de public (P1-2, constat C1).
+                                "key": "composition_mode", "invisibleExpr": [["composition_use_full_mode", "=", False]], "label": N_("Organisation dans le temps"), "type": "select",
+                                "resource": "composition_mode_options", "fullWidth": True, "widget": "radio",
+                                "widgetParams": {
+                                    "optionColumns": 3,
+                                    "emptyText": N_("Choisissez, sur chaque ligne, au moins un professeur et un public (groupe, partie de classe ou classe) : les organisations possibles s'affichent alors."),
+                                },
+                                "dynamicOptionsFilter": {
+                                    "filterQueryParam": "mapping", "sourceField": "composition_mapping",
+                                    "recordIdQueryParam": "course_id",
+                                },
                             },
-                        },
+                         ]},
                     ]
                 },
                 {
                     "id": "preview",
-                    "title": N_("2. Aperçu des cours enfants (brouillon)"),
-                    "submitLabel": "Valider",
+                    "title": N_("2. Aperçu des séances"),
+                    "submitLabel": N_("Valider"),
                     "rpc": "rpc_save_composition",
                     # mapping/mode : toujours le brouillon ORIGINAL saisi à l'étape 1
                     # (composition_mapping/composition_mode restent dans draft, accumulé par
@@ -239,8 +355,11 @@ class Course(Base):
                     "rpcParams": {"children_vals": "children_vals", "mapping": "composition_mapping", "mode": "composition_mode"},
                     "isLast": True,
                     "fields": [
+                        {"key": "children_vals", "label": N_("Séances"), "type": "text", "fullWidth": True,
+                         "widget": "course_composition_grid", "widgetParams": {"mode": "edit"}},
+                        {"type": "group", "label": N_("Tableau des séances"), "foldable": True, "col": 1, "folded": True, "children": [
                         {
-                            "key": "children_vals", "label": N_("Cours enfants"), "type": "text",
+                            "key": "children_vals", "label": None, "type": "text",
                             "widget": "list_preview", "fullWidth": True,
                             "widgetParams": {
                                 "columns": [
@@ -255,7 +374,9 @@ class Course(Base):
                                         ],
                                     },
                                     {"key": "duration_minutes", "label": N_("Durée (min)"), "width": 110, "type": "number"},
-                                    {"key": "parent_timeslot_offset", "label": N_("Décalage"), "width": 100, "type": "number"},
+                                    {"key": "parent_timeslot_offset", "label": N_("Commence après (créneaux)"), "width": 120, "type": "number"},
+                                    # Cours placé (D5) : où la séance se posera, calculé par l'aperçu.
+                                    {"key": "slot_label", "label": N_("Créneau"), "width": 140, "type": "text", "readOnly": True},
                                     {"key": "period_ids", "label": N_("Périodes"), "width": 160, "type": "multiselect", "resource": "periods"},
                                     {"key": "teacher_ids", "label": N_("Professeurs"), "width": 180, "type": "multiselect", "resource": "teachers", "readOnly": True},
                                     {"key": "is_co_teaching", "label": N_("Co-enseignement"), "width": 120, "type": "boolean", "readOnly": True},
@@ -266,16 +387,36 @@ class Course(Base):
                                     {"key": "non_teaching_staff_ids", "label": N_("Personnel non enseignant"), "width": 180, "type": "multiselect", "resource": "non_teaching_staffs", "readOnly": True},
                                     {"key": "pending_summary", "label": N_("Ressources à créer"), "width": 220, "type": "text", "readOnly": True},
                                 ],
-                                "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
+                                "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False,
+                                               "showFilterWidget": False, "showGroupByWidget": False},
                             },
                         },
+                        ]},
                     ]
                 }
             ]
-        }
+        },
+        # Actions groupées de la liste (`bulk_api`, architecture.md § 15.AK) : la cinématique
+        # « bottom-up » de la spec (regrouper des cours simples non placés en un cours composé) et
+        # son inverse. Les conditions ne filtrent que l'affichage (au moins un cours de la
+        # sélection les vérifie) ; group_courses_bulk et ungroup_courses_bulk refont les contrôles.
+        {
+            "id": "group_courses_bulk",
+            "label": N_("Regrouper en un cours composé"),
+            "type": "bulk_api",
+            "icon": "fa-object-group",
+            "condition": {"min_records": 2, "domain": [["is_composed", "=", False], ["parent_id", "=", False], ["status", "!=", "PLACED"]]},
+        },
+        {
+            "id": "ungroup_courses_bulk",
+            "label": N_("Dissocier les cours composés"),
+            "type": "bulk_api",
+            "icon": "fa-object-ungroup",
+            "condition": [["is_composed", "=", True]],
+        },
     ]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     parent_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=True, info={"label": N_("Cours parent")})
     
     # Pour les cours simples, un subject_id est requis. Pour les cours complexes (parents), il peut être NULL.
@@ -304,7 +445,9 @@ class Course(Base):
     is_co_teaching: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Co-enseignement")})
     
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": N_("Durée"), "type": "duration"})
-    name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": N_("Nom / Libellé"), "placeholder": N_("ex: Cours de maths avancé")})
+    name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": N_("Nom / Libellé"), "placeholder": N_("ex: Cours de maths avancé"), "help": N_("Calculé d'après la matière, les classes, les groupes et les professeurs. Un nom saisi n'est plus recalculé ; effacez-le pour revenir au nom calculé.")})
+    # Vrai quand `name` a été saisi (voir _resolve_name_vals) : compute_name ne le réécrit plus.
+    has_custom_name: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Nom saisi"), "hidden": True, "readOnly": True})
     # Texte mis en forme (RichText, migration timetable_base 1.11.0).
     memo: Mapped[Optional[str]] = mapped_column(RichText, nullable=True, info={"label": N_("Mémo / Note interne")})
     is_composed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Cours composé"), "help": N_("Cours réunissant plusieurs parties qui ont lieu en même temps (ex. des groupes de langue) : il se place d'un bloc, ses parties avec lui.")})
@@ -319,12 +462,15 @@ class Course(Base):
         ],
     })
     decomposition_status: Mapped[Optional[Any]] = mapped_column(Enum(CourseDecompositionStatus, name="course_decomposition_status_enum"), nullable=True, default=CourseDecompositionStatus.UNVENTILATED, server_default="UNVENTILATED", info={
-        "label": N_("Statut de décomposition"), "type": "select", "readOnly": True,
+        "label": N_("Décomposition"), "type": "select", "readOnly": True,
         "options": [
-            {"value": "UNVENTILATED", "label": N_("Non ventilé")},
-            {"value": "PARTIALLY_VENTILATED", "label": N_("Partiellement ventilé")},
-            {"value": "FULLY_VENTILATED", "label": N_("Totalement ventilé")},
+            {"value": "UNVENTILATED", "label": N_("Non décomposé")},
+            {"value": "PARTIALLY_VENTILATED", "label": N_("Partiel")},
+            {"value": "FULLY_VENTILATED", "label": N_("Décomposé")},
         ],
+        # Pastille colorée en liste et en fiche (proposition_decomposition_cours.md, P5, D6).
+        "widget": "badge",
+        "widgetParams": {"colors": {"UNVENTILATED": "danger", "PARTIALLY_VENTILATED": "warning", "FULLY_VENTILATED": "success"}},
     })
     # Recalculé dans recompute_status() en même temps que decomposition_status (voir
     # _missing_resource_ids_by_type) : {champ_ressource: [ids présents sur ce cours composé mais
@@ -387,7 +533,7 @@ class Course(Base):
     # utils/fieldExpressions.ts ; le serveur le vérifie aussi, validate_periods_coherence plus bas).
     periods: Mapped[list["Period"]] = relationship("Period", secondary=course_periods, info={
         "label": N_("Périodes"), "widget": "many2many_checkboxes",
-        "widgetParams": {"domain": [["period_type_id", "=", {"expr": "model.period_type_id"}]]},
+        "widgetParams": {"domain": [["period_type_id", "=", {"field": "model.period_type_id"}]]},
     })
     class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=course_class_parts, info={"label": N_("Parties de classe")})
     groups: Mapped[list["Group"]] = relationship("Group", secondary=course_groups, back_populates="courses", info={"label": N_("Groupes")})
@@ -428,66 +574,61 @@ class Course(Base):
         except ValueError:
             return True
 
-    def _resolve_students(self) -> list:
+    # Relations lues par le calcul des élèves d'un cours (structure, créneau, composition) : une
+    # liste les charge en lot pour toute la page avant d'appeler `_compute_rosters`.
+    _ROSTER_DEPENDS = ("class_parts", "divisions", "timeslot")
+
+    @classmethod
+    def _compute_rosters(cls, db: Session, records: list, fields: set) -> dict:
         """
-        Élèves du cours aujourd'hui, aménagements compris (spec.md, « Élèves détachés et
-        aménagements d'emploi du temps ») : voir student_timetable.effective_roster, qui part de
-        _resolve_structural_students ci-dessous. Factorisé entre student_ids (juste les ids) et
-        student_previews (onglet "Élèves" du formulaire).
+        Élèves de chaque cours aujourd'hui, aménagements compris (spec.md, « Élèves détachés et
+        aménagements d'emploi du temps » ; student_timetable.effective_rosters), calculés UNE fois
+        pour toute une page de cours et partagés par `student_ids` et `student_previews` (champs
+        « par lot », audit BACK-2). Un cours composé n'est qu'un conteneur : les élèves de sa
+        structure, les aménagements visent ses enfants.
         """
-        return [student for student, _mention in self._resolve_roster()]
+        from backend.app.modules.timetable_base.models.student_timetable import effective_rosters
 
-    def _resolve_roster(self) -> list:
-        """(élève, mention) — mention : "detached", "partial" ou None (student_timetable.py)."""
-        from sqlalchemy.orm import object_session
-        from backend.app.modules.timetable_base.models.student_timetable import effective_roster
+        rosters = effective_rosters(db, records, structure_only=frozenset(c.id for c in records if c.is_composed))
+        values: dict = {}
+        if "student_ids" in fields:
+            values["student_ids"] = {course_id: [s.id for s, _mention in roster] for course_id, roster in rosters.items()}
+        if "student_previews" in fields:
+            labels = {"detached": _("détaché"), "partial": _("partiel")}
+            divisions = cls._roster_division_names(db, rosters)
+            values["student_previews"] = {
+                course_id: [
+                    {
+                        "id": s.id, "last_name": s.last_name, "first_name": s.first_name,
+                        "division_name": divisions.get(s.division_id),
+                        "mention": labels.get(mention) if mention else None,
+                    }
+                    for s, mention in roster
+                ]
+                for course_id, roster in rosters.items()
+            }
+        return values
 
-        db = object_session(self)
-        if not db:
-            return []
-        if self.is_composed:
-            # Un cours composé n'est qu'un conteneur : les aménagements visent ses enfants.
-            return [(student, None) for student in self._resolve_structural_students()]
-        return effective_roster(db, self)
+    @staticmethod
+    def _roster_division_names(db: Session, rosters: dict) -> dict:
+        """Nom de la classe de chaque élève des listes, en une requête."""
+        from backend.app.modules.base_school.models.division import Division
 
-    def _resolve_structural_students(self) -> list:
-        """
-        Élèves de la STRUCTURE du cours, avant aménagements — calculé à la demande, jamais stocké :
-        union des élèves des parties de classe et des divisions entières associées au cours (deux
-        façons distinctes de rattacher un cours à des élèves, voir Course.divisions/
-        Course.class_parts). Le moteur de droits (voir architecture.md) traverse class_parts/
-        divisions directement, il ne dépend pas de ce champ.
-        """
-        from sqlalchemy import or_
-        from sqlalchemy.orm import object_session
-        from backend.app.modules.base_school.models.student import Student
-        from backend.app.modules.base_school.models.group import ClassPart
+        ids = {s.division_id for roster in rosters.values() for s, _mention in roster if s.division_id}
+        if not ids:
+            return {}
+        return dict(db.execute(select(Division.id, Division.name).where(Division.id.in_(sorted(ids)))).tuples().all())
 
-        db = object_session(self)
-        if not db:
-            return []
-        class_part_ids = [cp.id for cp in self.class_parts]
-        division_ids = [d.id for d in self.divisions]
-        if not class_part_ids and not division_ids:
-            return []
-        conditions = []
-        if class_part_ids:
-            # Student.class_parts est un viewonly filtré sur le rattachement ACTUEL (end_date NULL,
-            # voir StudentClassPartLink) : un élève qui a quitté la partie de classe ne remonte pas
-            # dans le roster du cours.
-            conditions.append(Student.class_parts.any(ClassPart.id.in_(class_part_ids)))
-        if division_ids:
-            conditions.append(Student.division_id.in_(division_ids))
-        return list(db.execute(select(Student).where(or_(*conditions)).distinct()).scalars().all())
-
-    @exposed(info={"label": N_("Salles à attribuer"), "readOnly": True})
+    @exposed(store=True, info={"label": N_("Salles à attribuer"), "readOnly": True},
+             depends=("classroom_requirements.quantity", "classroom_requirements.classroom.children_classrooms"))
     @property
     def unassigned_classroom_count(self) -> int:
         """
         Salles encore demandées sur un GROUPE de salles, pas sur une salle précise : l'attribution
         des salles (domaine CLASSROOM_ASSIGNMENT) ne les a pas encore résolues. Somme des quantités
         de ces exigences (voir CourseClassroomRequirement.classroom_is_group). Sert au point à
-        traiter « cours placés en attente de salle » du tableau de bord (architecture.md § 28.Q).
+        traiter « cours placés en attente de salle » du tableau de bord (architecture.md § 28.Q) :
+        champ STOCKÉ (core/models/stored.py), donc filtrable au serveur.
         """
         return sum(
             requirement.quantity or 0
@@ -498,7 +639,7 @@ class Course(Base):
     @exposed(info={
         "label": N_("Contraintes entre cours"), "readOnly": True,
         "resource": "course_to_course_constraints", "type": "multiselect",
-    })
+    }, batch="_compute_course_constraint_ids")
     @property
     def course_constraint_ids(self) -> list:
         """
@@ -506,26 +647,36 @@ class Course(Base):
         PLUSIEURS cours (dans un ordre donné), elle n'appartient à aucun d'eux et se gère dans son
         propre écran (« Cours › Contraintes »), comme les contraintes 2 à 2 des matières
         (Subject.subject_constraint_ids). Ce champ ne sert qu'à les afficher depuis la fiche du
-        cours, en lecture seule. Requête ORM ordinaire : les règles de lecture de l'utilisateur s'y
-        appliquent (il ne voit que les contraintes qu'il peut lire).
+        cours, en lecture seule. Calculé par lot (`_compute_course_constraint_ids`).
         """
-        from sqlalchemy.orm import object_session
-        session = object_session(self)
-        if session is None or self.id is None:
-            return []
+        return batch_value(self, "course_constraint_ids", [])
+
+    @classmethod
+    def _compute_course_constraint_ids(cls, db: Session, records: list, fields: set) -> dict:
+        """
+        Contraintes entre cours de chaque cours de la page, en une requête (audit BACK-2). Requête
+        de l'ORM ordinaire : les règles de lecture de l'utilisateur s'y appliquent (il ne voit que
+        les contraintes qu'il peut lire).
+        """
         from backend.app.modules.timetable_base.models.constraint import CourseToCourseConstraint as Constraint
+        from backend.app.modules.timetable_base.models.constraint import course_constraint_associations as links
 
-        return list(session.scalars(
-            select(Constraint.id)
-            .where(Constraint.courses.any(type(self).id == self.id))
+        values: dict = {course.id: [] for course in records}
+        rows = db.execute(
+            select(links.c.course_id, Constraint.id)
+            .join(links, links.c.constraint_id == Constraint.id)
+            .where(links.c.course_id.in_(list(values)))
             .order_by(Constraint.id)
-        ))
+        ).all()
+        for course_id, constraint_id in rows:
+            values[course_id].append(constraint_id)
+        return {"course_constraint_ids": values}
 
-    @exposed
+    @exposed(batch="_compute_rosters", depends=_ROSTER_DEPENDS)
     @property
     def student_ids(self) -> list[int]:
-        """Voir _resolve_students — ne garde que les ids (roster léger, utilisé par les tests)."""
-        return [s.id for s in self._resolve_students()]
+        """Élèves du cours aujourd'hui (voir _compute_rosters) — seulement leurs identifiants."""
+        return batch_value(self, "student_ids", [])
 
     @exposed(info={
         "label": N_("Élèves"), "readOnly": True, "fullWidth": True,
@@ -539,20 +690,12 @@ class Course(Base):
             ],
             "listConfig": {"editableInline": False, "disableAdd": True, "disableEditModal": True, "allowMultiSelect": False},
         },
-    })
+    }, batch="_compute_rosters", depends=_ROSTER_DEPENDS)
     @property
     def student_previews(self) -> list[dict]:
         """Aperçu en lecture seule des élèves du cours (nom, prénom, division, mention « détaché » ou
-        « partiel ») — onglet "Élèves" du formulaire, voir _resolve_roster."""
-        labels = {"detached": _("détaché"), "partial": _("partiel")}
-        return [
-            {
-                "id": s.id, "last_name": s.last_name, "first_name": s.first_name,
-                "division_name": s.division.name if s.division else None,
-                "mention": labels.get(mention) if mention else None,
-            }
-            for s, mention in self._resolve_roster()
-        ]
+        « partiel ») — onglet "Élèves" du formulaire, voir _compute_rosters."""
+        return batch_value(self, "student_previews", [])
 
     @exposed(info={"label": N_("Répartition initiale"), "readOnly": True})
     @property
@@ -572,6 +715,10 @@ class Course(Base):
         if self.composition_config and self.composition_config.get("mapping"):
             return self.composition_config["mapping"]
         from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+        # Séances déjà là sans passage par l'assistant (« Regrouper », démonstration) : on les
+        # montre, au lieu de repartir de zéro (proposition_decomposition_cours.md, P1-1).
+        if self.children:
+            return CompositionModes.mapping_from_children(self)
         return CompositionModes.default_mapping(self)
 
     @exposed(info={"label": N_("Mode de répartition (dernier utilisé)"), "readOnly": True})
@@ -586,7 +733,40 @@ class Course(Base):
         """
         if self.composition_config:
             return self.composition_config.get("mode")
+        if self.children:
+            from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+            return CompositionModes.mode_from_children(self)
         return None
+
+    # Mode simplifié de l'assistant (proposition_decomposition_cours.md, P2) : les trois cases,
+    # pré-cochées d'après la dernière organisation (composition_mode), et « Mode complet », ouvert
+    # d'office pour un mode sans équivalent simple (5 à 9) ou au-delà de 4 séances (D2).
+    @exposed(info={"label": N_("Côte à côte"), "type": "boolean", "readOnly": True,
+                   "help": N_("En même temps : chaque professeur avec son public, au même moment.")})
+    @property
+    def composition_side_by_side(self) -> bool:
+        from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+        return CompositionModes.organisation_from_mode(self.composition_mode)[0]
+
+    @exposed(info={"label": N_("Les unes en dessous des autres"), "type": "boolean", "readOnly": True,
+                   "help": N_("À la suite : la durée du cours est partagée entre les séances.")})
+    @property
+    def composition_stacked(self) -> bool:
+        from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+        return CompositionModes.organisation_from_mode(self.composition_mode)[1]
+
+    @exposed(info={"label": N_("Une semaine sur deux"), "type": "boolean", "readOnly": True,
+                   "help": N_("Chaque séance n'a lieu qu'en semaine A ou en semaine B.")})
+    @property
+    def composition_alternate_weeks(self) -> bool:
+        from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+        return CompositionModes.organisation_from_mode(self.composition_mode)[2]
+
+    @exposed(info={"label": N_("Utiliser le mode complet"), "type": "boolean", "readOnly": True})
+    @property
+    def composition_use_full_mode(self) -> bool:
+        mode = self.composition_mode
+        return (mode is not None and mode not in (1, 2, 3, 4)) or len(self.composition_mapping) > 4
 
     # Relations de ressources (hors matière) prises en compte pour la ventilation composé/enfants
     # — associées au champ _ids correspondant, seul nom que le front connaît (voir
@@ -617,7 +797,7 @@ class Course(Base):
             parent_ids = {x.id for x in getattr(self, relation)}
             if not parent_ids:
                 continue
-            child_ids = set()
+            child_ids: set[int] = set()
             for child in children_list:
                 child_ids.update(x.id for x in getattr(child, relation))
             gap = parent_ids - child_ids
@@ -650,9 +830,13 @@ class Course(Base):
         else:
             self.status = CourseStatus.PLACED
 
-        # 2. Statut de décomposition (decomposition_status) : uniquement pour les cours composés
+        # 2. Statut de décomposition (decomposition_status) : pour les cours composés ; et « Non
+        # décomposé » pour un cours simple de premier niveau à plusieurs professeurs non déclaré en
+        # co-enseignement — le « cours complexe non précisé » d'EDT (D7,
+        # proposition_decomposition_cours.md), signalé comme les cours composés partiels.
         if not self.is_composed:
-            self.decomposition_status = None
+            needs = not self.parent_id and len(self.teachers or []) > 1 and not self.is_co_teaching
+            self.decomposition_status = CourseDecompositionStatus.UNVENTILATED if needs else None
             self.underventilated_resource_ids = None
         else:
             # Récupérer les enfants par requête directe (pas via self.children) ET les nouveaux
@@ -859,10 +1043,53 @@ class Course(Base):
         if total == 0:
             raise ValueError(_("Impossible de retirer la dernière ressource d'un cours : au moins un professeur, personnel non enseignant, salle, classe, groupe, matériel ou partie de classe doit rester."))
 
-    @constrains('subject_id', 'teacher_ids', 'division_ids', 'group_ids', 'class_part_ids', 'is_composed')
+    @constrains('subject_id', 'teacher_ids', 'division_ids', 'group_ids', 'class_part_ids', 'is_composed', 'has_custom_name')
     def compute_name(self, db):
-        """Met à jour dynamiquement le nom du cours en fonction de ses attributs clés."""
+        """Met à jour dynamiquement le nom du cours en fonction de ses attributs clés — sauf s'il a
+        été saisi (has_custom_name, voir _resolve_name_vals). `has_custom_name` figure parmi les
+        déclencheurs : effacer un nom saisi fait revenir aussitôt le nom calculé."""
+        if self.has_custom_name:
+            return
         self.name = self._default_name(db)
+
+    @constrains('subject_id', 'parent_id')
+    def _sync_parent_name(self, db):
+        """Le nom calculé d'un cours composé sans matière liste les matières de ses enfants (voir
+        _default_name) : un enfant qui le rejoint ou change de matière le fait recalculer, sauf
+        nom saisi. Même patron que _sync_parent_week_type."""
+        if not self.parent_id:
+            return
+        parent = db.get(self.__class__, self.parent_id)
+        # Seul le nom d'un cours composé SANS matière dépend de ses enfants.
+        if parent is None or parent.has_custom_name or parent.subject_id is not None or not parent.is_composed:
+            return
+        new_name = parent._default_name(db)
+        # Par update() (une écriture directe du parent est refusée, voir base.py), et seulement si
+        # le nom change.
+        if new_name != parent.name:
+            parent.update(db, {"name": new_name})
+
+    def _resolve_name_vals(self, vals: dict) -> dict:
+        """
+        Écriture de `name` : la fiche envoie tous ses champs à chaque enregistrement, un nom n'est
+        donc « saisi » que s'il diffère du nom enregistré. Renvoyé tel quel, il est ignoré (sans
+        quoi changer un professeur figerait l'ancien nom) ; effacé, ou égal au nom calculé, il
+        redevient calculé ; autre chose, il est saisi et n'est plus recalculé (has_custom_name).
+        """
+        if "name" not in vals or "has_custom_name" in vals:
+            return vals
+        from sqlalchemy.orm import object_session
+        vals = dict(vals)
+        new_name = (vals["name"] or "").strip()
+        if new_name == (self.name or ""):
+            vals.pop("name")
+        elif not new_name or new_name == self._default_name(object_session(self)):
+            vals["name"] = new_name or None
+            vals["has_custom_name"] = False
+        else:
+            vals["name"] = new_name
+            vals["has_custom_name"] = True
+        return vals
 
     @property
     def display_name(self) -> str:
@@ -874,6 +1101,30 @@ class Course(Base):
         """
         return self.name or self._default_name()
 
+    def _children_for_name(self, db=None) -> list:
+        """Enfants du cours, par ordre de création. Requête directe quand une session est fournie :
+        la collection `children` peut être obsolète pendant une écriture (voir recompute_status)."""
+        if db is not None and self.id is not None:
+            return db.query(self.__class__).filter(self.__class__.parent_id == self.id).order_by(self.__class__.id).all()
+        return sorted(getattr(self, 'children', None) or [], key=lambda c: c.id or 0)
+
+    @staticmethod
+    def _subject_name(course, db=None) -> Optional[str]:
+        """Nom de la matière d'un cours, lu par son identifiant quand une session est fournie : la
+        relation `subject_relation` n'est pas encore rafraîchie pendant l'écriture de `subject_id`."""
+        if db is not None and course.subject_id is not None:
+            from backend.app.modules.base_school.models.subject import Subject
+            subject = db.get(Subject, course.subject_id)
+            return subject.name if subject else None
+        subject = getattr(course, 'subject_relation', None)
+        return subject.name if subject else None
+
+    @classmethod
+    def _truncate_name(cls, name: str) -> str:
+        """Le nom tient dans sa colonne (String(100)) : au-delà, coupé et terminé par « … »."""
+        limit = string_length(cls.__table__.c.name)
+        return name if len(name) <= limit else name[:limit - 1] + "…"
+
     def _default_name(self, db=None) -> str:
         """
         Nom construit à partir des attributs clés du cours : « Matière - Classes, Groupes -
@@ -882,14 +1133,28 @@ class Course(Base):
         """
         # 1. Base : La matière
         parts = []
-        if getattr(self, 'subject_relation', None):
-            parts.append(self.subject_relation.name)
+        subject_relation = getattr(self, 'subject_relation', None)
+        if subject_relation:
+            parts.append(subject_relation.name)
         elif getattr(self, 'subject_id', None) and db is not None:
             from backend.app.modules.base_school.models.subject import Subject
             subj = db.get(Subject, self.subject_id)
             if subj:
                 parts.append(subj.name)
                 
+        if not parts and self.is_composed:
+            # Pôle sans matière propre : les matières de ses enfants, puis ses classes et groupes
+            # (« Composé : Français / Histoire-géographie - 2D1 »), au lieu de « Composé : Cours »
+            # pour tous les pôles.
+            subjects = list(dict.fromkeys(
+                name for name in (self._subject_name(child, db) for child in self._children_for_name(db)) if name
+            ))
+            audiences = [d.name for d in (self.divisions or [])] + [g.name for g in (self.groups or [])]
+            label = " / ".join(subjects) or "Cours"
+            if audiences:
+                label = f"{label} - {', '.join(audiences)}"
+            return self._truncate_name(f"Composé : {label}")
+
         if not parts:
             parts.append("Cours")
             
@@ -917,29 +1182,51 @@ class Course(Base):
         return " - ".join(parts)
 
     def transform_to_simple_courses(self, db):
-        """Transforme ce cours complexe en N cours simples en libérant ses enfants et en se supprimant."""
+        """Transforme ce cours complexe en N cours simples en libérant ses enfants et en se
+        supprimant. Sur un cours placé (D5, proposition_decomposition_cours.md P6), chaque séance
+        garde son créneau et sa semaine : elle est d'abord retirée de la grille (tant que le cours
+        existe, il réserve les mêmes ressources), le cours supprimé, puis la séance replacée, avec le
+        contrôle de conflit habituel (un conflit refuse tout)."""
         if not self.is_composed:
             raise ValueError(_("Ce cours n'est pas composé."))
-        
-        for child in self.children:
-            child.update(db, {'parent_id': None})
-            
+
+        children = list(self.children)
+        placements = {child.id: (child.timeslot_id, child.week_type) for child in children}
+        for child in children:
+            child.update(db, {'parent_id': None, 'timeslot_id': None} if child.timeslot_id is not None else {'parent_id': None})
+
         self.delete(db)
+
+        for child in children:
+            timeslot_id, week_type = placements[child.id]
+            if timeslot_id is not None:
+                child.update(db, {'timeslot_id': timeslot_id, 'week_type': getattr(week_type, 'value', week_type)})
 
     @classmethod
     def group_into_complex_course(cls, db, course_ids: list[int]):
         """Regroupe plusieurs cours simples non placés en un seul cours complexe parent."""
-        courses = db.query(cls).filter(cls.id.in_(course_ids)).all()
-        if not courses:
-            raise ValueError(_("Aucun cours fourni."))
-        
+        courses = db.query(cls).filter(cls.id.in_(course_ids)).order_by(cls.id).all()
+        if len(courses) < 2:
+            raise ValueError(_("Il faut sélectionner au moins 2 cours pour les regrouper."))
+
+        # Tous les contrôles AVANT de créer le parent : aucun cours composé orphelin si l'un échoue.
         for c in courses:
             if c.parent_id is not None:
-                raise ValueError(_("Le cours {id} est déjà un cours enfant.", id=c.id))
+                raise ValueError(_("Le cours « {name} » est déjà l'enfant d'un cours composé.", name=c.display_name))
+            if c.is_composed:
+                raise ValueError(_("Le cours « {name} » est déjà un cours composé : dissociez-le d'abord.", name=c.display_name))
             if c.timeslot_id is not None:
-                raise ValueError(_("Le cours {id} est déjà placé sur la grille, veuillez le dépositionner d'abord.", id=c.id))
+                raise ValueError(_("Le cours « {name} » est placé sur la grille : dépositionnez-le avant de le regrouper.", name=c.display_name))
+            if c.subject_id is None:
+                raise ValueError(_("Le cours « {name} » n'a pas de matière : un cours enfant doit en avoir une.", name=c.display_name))
+        if len({c.school_id for c in courses}) > 1:
+            raise ValueError(_("Les cours à regrouper doivent appartenir au même établissement."))
 
         first_course = courses[0]
+        # Matière du parent : celle des enfants s'ils la partagent, sinon aucune (un pôle de
+        # plusieurs matières, ex. « Pôle Sciences » : seul un parent peut rester sans matière).
+        subject_ids = {c.subject_id for c in courses}
+        parent_subject_id = first_course.subject_id if len(subject_ids) == 1 else None
 
         # Calcul de l'union de toutes les ressources des enfants
         def union_ids(attr):
@@ -965,7 +1252,7 @@ class Course(Base):
         # Création du cours parent via CRUDMixin.create() pour passer par tous les hooks
         parent = cls.create(db, {
             'is_composed': True,
-            'subject_id': first_course.subject_id,
+            'subject_id': parent_subject_id,
             'school_id': first_course.school_id,
             'duration_minutes': max(c.duration_minutes for c in courses),
             'week_type': first_course.week_type,
@@ -984,6 +1271,33 @@ class Course(Base):
 
         return parent
 
+    @classmethod
+    @requires_access("write")
+    def group_courses_bulk(cls, db: Session, ids: list[int]) -> dict:
+        """Action groupée « Regrouper en un cours composé » (voir __actions__) : les cours
+        sélectionnés deviennent les enfants d'un nouveau cours composé (group_into_complex_course).
+        Paramètre `ids` : nom générique des actions `bulk_api` (voir Service.align_bulk)."""
+        parent = cls.group_into_complex_course(db, ids)
+        return {"parent_id": parent.id, "children_count": len(ids)}
+
+    @classmethod
+    @requires_access("write")
+    def ungroup_courses_bulk(cls, db: Session, ids: list[int]) -> dict:
+        """Action groupée « Dissocier les cours composés » (voir __actions__) : chaque cours composé
+        de la sélection rend ses enfants indépendants puis disparaît (transform_to_simple_courses).
+        Les cours simples de la sélection (par exemple des enfants cochés dans la vue arbre) sont
+        ignorés ; tous les contrôles passent avant la première dissociation."""
+        composed = [c for c in db.query(cls).filter(cls.id.in_(ids)).order_by(cls.id).all() if c.is_composed]
+        if not composed:
+            raise ValueError(_("La sélection ne contient aucun cours composé à dissocier."))
+        # Un cours placé se dissocie aussi (D5) : ses séances gardent leur créneau
+        # (transform_to_simple_courses).
+        children_count = 0
+        for course in composed:
+            children_count += len(course.children)
+            course.transform_to_simple_courses(db)
+        return {"ungrouped_count": len(composed), "children_count": children_count}
+
 
 
     @constrains('is_pinned', 'timeslot_id')
@@ -998,7 +1312,7 @@ class Course(Base):
         if self.is_pinned and self.timeslot_id is None:
             raise ValueError(_("Impossible d'épingler un cours qui n'est pas placé sur un créneau."))
 
-    @constrains('timeslot_id', 'duration_minutes', 'week_type', 'period_id', 'parent_id', 'teacher_ids', 'classroom_requirement_ids', 'division_ids', 'non_teaching_staff_ids', 'forbid_break_overlap')
+    @constrains('timeslot_id', 'duration_minutes', 'week_type', 'period_id', 'parent_id', 'teacher_ids', 'classroom_requirement_ids', 'division_ids', 'class_part_ids', 'group_ids', 'non_teaching_staff_ids', 'forbid_break_overlap')
     def validate_placement_conflicts(self, db):
         target_ts_id = self.timeslot_id
         if target_ts_id is None:
@@ -1013,11 +1327,6 @@ class Course(Base):
             raise ValueError(_("Impossible de placer un cours dont la semaine (A ou B) n'a pas encore été déterminée (quinzaine Q)."))
 
         from backend.app.modules.timetable_base.models.timeslot import Timeslot
-        from backend.app.modules.base_school.models.teacher import Teacher
-        from backend.app.modules.timetable_base.models.classroom import Classroom
-        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
-        from backend.app.modules.base_school.models.division import Division
-        from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 
         target_ts = db.query(Timeslot).filter(Timeslot.id == target_ts_id).first()
         if not target_ts:
@@ -1056,7 +1365,7 @@ class Course(Base):
         get_conflict_query = self._conflict_query_builder(db, target_ts, target_start, target_end)
         message, conflicts = self._resource_conflicts(db, get_conflict_query)
         if conflicts:
-            raise PlacementConflictError(message, conflicts)
+            raise PlacementConflictError(message, conflicts, course=self)
 
     def _resource_conflicts(self, db, get_conflict_query):
         """
@@ -1064,19 +1373,21 @@ class Course(Base):
         premier trouvé : la grille les liste dans sa fenêtre de conflit et propose de les retirer
         (spec.md, « Déposer un cours sur un créneau occupé »). Rend `(message, conflits)` : le
         message du premier type de ressource en conflit, dans l'ordre historique des contrôles
-        (enseignant, personnel, salle, division, élève détaché), et une entrée par cours gênant avec
-        les ressources partagées.
+        (enseignant, personnel, salle, division, partie de classe, élève détaché), et une entrée par
+        cours gênant avec les ressources partagées.
         """
-        from backend.app.modules.base_school.models.teacher import Teacher
-        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
         from backend.app.modules.base_school.models.division import Division
         from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+        from backend.app.modules.base_school.models.teacher import Teacher
+        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
 
         conflicts: dict = {}
         messages: list = []
 
         def collect(kind: str, message: str, resource_filter, shared_of, names: dict):
-            found = get_conflict_query(resource_filter).all()
+            add_conflicts(kind, message, get_conflict_query(resource_filter).all(), shared_of, names)
+
+        def add_conflicts(kind: str, message: str, found: list, shared_of, names: dict):
             if not found:
                 return
             messages.append(message)
@@ -1117,8 +1428,83 @@ class Course(Base):
             collect("division", _("Conflit : La division est déjà occupée sur ce créneau (chevauchement)"),
                     Course.divisions.any(Division.id.in_(list(divisions))), lambda c: {d.id for d in c.divisions}, divisions)
 
+        self._collect_class_part_conflicts(db, get_conflict_query, add_conflicts)
         self._collect_detached_student_conflicts(db, get_conflict_query, conflicts, messages)
         return (messages[0] if messages else None), list(conflicts.values())
+
+    def _student_class_part_ids(self) -> set:
+        """
+        Parties de classe dont ce cours occupe les élèves — même calcul que le moteur
+        (timetable_solver/models/course_placement_common.py) : ses parties directes, celles de ses
+        groupes, et toutes les parties de ses classes pour un cours de classe entière.
+        """
+        ids = {cp.id for cp in self.class_parts}
+        for group in self.groups:
+            ids.update(cp.id for cp in group.class_parts)
+        for division in self.divisions:
+            for partition in division.partitions:
+                ids.update(cp.id for cp in partition.class_parts)
+        return ids
+
+    def _collect_class_part_conflicts(self, db, get_conflict_query, add_conflicts) -> None:
+        """
+        Conflits côté élèves au-delà de la classe directe (spec.md BR-001, « Contrôle immédiat au
+        placement à la main ») : un cours qui chevauche et occupe une partie de classe en commun
+        (« Conflit de partie de classe » du moteur), ou une partie liée à l'une des nôtres par un
+        `ClassPartLink` (« Conflit entre groupes d'élèves »). Un cours de groupe n'a pas de classe
+        directe : sans ce contrôle, il échappait au contrôle « division ». Une paire qui partage
+        déjà une classe directe relève du conflit de classe et n'est pas signalée deux fois, comme
+        dans le moteur.
+        """
+        from sqlalchemy import or_, select
+
+        from backend.app.modules.base_school.models.division import Division
+        from backend.app.modules.base_school.models.group import ClassPart, ClassPartLink, Group
+
+        own_parts = self._student_class_part_ids()
+        if not own_parts:
+            return
+
+        # Parties des autres cours liées aux nôtres (le lien n'a pas de sens : a-b vaut b-a).
+        links = db.execute(select(ClassPartLink).filter(or_(
+            ClassPartLink.class_part_a_id.in_(own_parts), ClassPartLink.class_part_b_id.in_(own_parts),
+        ))).scalars().all()
+        linked_parts: set = set()
+        for link in links:
+            if link.class_part_a_id in own_parts:
+                linked_parts.add(link.class_part_b_id)
+            if link.class_part_b_id in own_parts:
+                linked_parts.add(link.class_part_a_id)
+
+        watched = own_parts | linked_parts
+        parts = db.execute(select(ClassPart).filter(ClassPart.id.in_(watched))).scalars().all()
+        names = {cp.id: cp.display_name for cp in parts}
+        watched_divisions = {cp.division_id for cp in parts if cp.division_id}
+        resource_filters = [
+            Course.class_parts.any(ClassPart.id.in_(watched)),
+            Course.groups.any(Group.class_parts.any(ClassPart.id.in_(watched))),
+        ]
+        if watched_divisions:
+            resource_filters.append(Course.divisions.any(Division.id.in_(watched_divisions)))
+
+        own_divisions = {d.id for d in self.divisions}
+        other_parts_of: dict = {}
+        shared: list = []
+        linked: list = []
+        for other in get_conflict_query(or_(*resource_filters)).all():
+            if own_divisions & {d.id for d in other.divisions}:
+                continue
+            other_parts = other._student_class_part_ids()
+            other_parts_of[other.id] = other_parts
+            if own_parts & other_parts:
+                shared.append(other)
+            elif linked_parts & other_parts:
+                linked.append(other)
+
+        add_conflicts("class_part", _("Conflit : Des élèves de ce cours ont déjà cours sur ce créneau (partie de classe commune)"),
+                      shared, lambda c: own_parts & other_parts_of[c.id], names)
+        add_conflicts("class_part", _("Conflit : Des élèves de ce cours peuvent déjà avoir cours sur ce créneau (parties de classe liées)"),
+                      linked, lambda c: linked_parts & other_parts_of[c.id], names)
 
     def _conflict_query_builder(self, db, target_ts, target_start: int, target_end: int):
         """
@@ -1170,6 +1556,7 @@ class Course(Base):
             # coexiste jamais avec un cours du semestre 1 bien que leurs types diffèrent.
             if self.periods:
                 from sqlalchemy import and_
+
                 from backend.app.modules.base_school.models.period import Period
                 query = query.filter(
                     or_(
@@ -1203,7 +1590,9 @@ class Course(Base):
         actives. Les cours de sa classe ne sont jamais comparés : c'est la règle de priorité.
         """
         from backend.app.modules.timetable_base.models.student_course_adjustment import (
-            StudentCourseAdjustment, StudentCourseAdjustmentMode, periods_overlap,
+            StudentCourseAdjustment,
+            StudentCourseAdjustmentMode,
+            periods_overlap,
         )
 
         own = [l for l in self.student_adjustments if l.mode == StudentCourseAdjustmentMode.DETACHED]
@@ -1436,7 +1825,14 @@ class Course(Base):
     @classmethod
     def create(cls, db: Session, vals: dict):
         detached_student_ids = vals.pop("detached_student_ids", None)
+        # Un nom fourni à la création est saisi (voir _resolve_name_vals), sauf si l'appelant dit le
+        # contraire (copie d'un cours au nom calculé : copy_data recopie has_custom_name).
+        if (vals.get("name") or "").strip() and "has_custom_name" not in vals:
+            vals = {**vals, "has_custom_name": True}
         instance = cls._create_course(db, vals)
+        # Nom fourni identique au nom calculé (import d'un export, par exemple) : il reste calculé.
+        if instance.has_custom_name and instance.name == instance._default_name(db):
+            instance.update(db, {"has_custom_name": False})
         if detached_student_ids is not None:
             instance._sync_detached_students(db, detached_student_ids)
         return instance
@@ -1446,7 +1842,9 @@ class Course(Base):
         """Début d'une ligne créée depuis le cours : aujourd'hui, ou le premier jour de l'année
         scolaire (début de la plus ancienne période) si elle n'a pas encore commencé."""
         from datetime import date as _date
+
         from sqlalchemy import func as sa_func
+
         from backend.app.modules.base_school.models.period import Period
         today = _date.today()
         first = db.query(sa_func.min(Period.start_date)).scalar()
@@ -1459,9 +1857,12 @@ class Course(Base):
         scolaire) ; un élève retiré voit sa ligne close la veille si elle avait commencé, supprimée
         sinon — l'historique est conservé, comme pour les parties de classe.
         """
-        from datetime import date as _date, timedelta
+        from datetime import date as _date
+        from datetime import timedelta
+
         from backend.app.modules.timetable_base.models.student_course_adjustment import (
-            StudentCourseAdjustment, StudentCourseAdjustmentMode,
+            StudentCourseAdjustment,
+            StudentCourseAdjustmentMode,
         )
         wanted = {int(i) for i in (student_ids or [])}
         today = _date.today()
@@ -1513,6 +1914,13 @@ class Course(Base):
         return instance
 
     def update(self, db: Session, vals: dict):
+        # Une écriture vide reste permise : `child.update(db, {})` force le recalcul d'un enfant
+        # (propagation du créneau du parent, voir _update_course). Seule une écriture vidée par le
+        # retrait du nom inchangé (_resolve_name_vals) n'a plus rien à faire.
+        if vals:
+            vals = self._resolve_name_vals(vals)
+            if not vals:
+                return self
         if "detached_student_ids" in vals:
             vals = dict(vals)
             detached_student_ids = vals.pop("detached_student_ids")
@@ -1590,6 +1998,8 @@ class Course(Base):
         if self.parent_id and (touches_any_resource or parent_id_changed):
             self._cascade_resources_to_parent(db)
         if touches_any_resource:
+            # Photographiées avant l'enregistrement dès qu'une ressource est touchée (ci-dessus).
+            assert before_resources is not None
             self._cascade_resource_removal_to_children(db, before_resources)
 
         # Recalculer son propre statut
@@ -1612,7 +2022,7 @@ class Course(Base):
 
         return res
 
-    def compose_by_mode(self, db: Session, mode: int, mapping: list[dict] = None) -> dict:
+    def compose_by_mode(self, db: Session, mode: int, mapping: Optional[list[dict]] = None) -> dict:
         """Méthode RPC legacy conservée pour compatibilité."""
         from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
         children = CompositionModes.apply(db, self, mode, mapping, preview=False)
@@ -1625,11 +2035,42 @@ class Course(Base):
         }
 
     @requires_access("write")
-    def rpc_preview_composition(self, db: Session, mode: int, mapping: list[dict]) -> dict:
-        """Génère l'aperçu des enfants sans les sauvegarder."""
-        from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+    def rpc_preview_composition(self, db: Session, mode: Optional[int], mapping: list[dict],
+                                side_by_side: Optional[bool] = None, stacked: Optional[bool] = None,
+                                alternate_weeks: Optional[bool] = None, use_full_mode: Optional[bool] = None) -> dict:
+        """Génère l'aperçu des enfants sans les sauvegarder. Mode simplifié (`use_full_mode` faux et
+        cases transmises) : l'organisation vient des trois cases (P2) ; sinon, du mode choisi. Renvoie
+        aussi le mode retenu (`composition_mode`), que l'assistant garde pour l'enregistrement."""
+        from backend.app.modules.timetable_base.models.composition_mode import CompositionError, CompositionModes
+        if not use_full_mode and side_by_side is not None:
+            mode = CompositionModes.mode_from_organisation(bool(side_by_side), bool(stacked), bool(alternate_weeks))
+            if mode is None:
+                raise CompositionError(_("Cette organisation n'existe pas en mode simplifié : cochez « Côte à côte », ou passez au mode complet."))
         children_vals = CompositionModes.apply(db, self, mode, mapping, preview=True)
-        return {"status": "ok", "children_vals": children_vals}
+        # Cours placé (D5, P6) : le créneau où chaque séance se posera, créneau du cours avancé de
+        # son décalage — affiché par l'assistant (colonne « Créneau », mini-grille).
+        if self.timeslot_id:
+            for vals in children_vals:
+                vals["slot_label"] = self._child_slot_label(db, vals)
+        return {"status": "ok", "children_vals": children_vals, "composition_mode": mode}
+
+    def _child_slot_label(self, db: Session, vals: dict) -> str:
+        """« mar. 10 h – 11 h » : jour et heures d'une séance de ce cours placé ; « hors de la
+        journée » si son décalage la fait sortir de la grille."""
+        from backend.app.modules.timetable_base.models.timeslot import Timeslot
+        parent_slot = db.get(Timeslot, self.timeslot_id)
+        try:
+            slot = parent_slot and db.get(Timeslot, parent_slot.get_offset_timeslot(db, int(vals.get("parent_timeslot_offset") or 0)))
+        except ValueError:
+            slot = None
+        if slot is None:
+            return _("hors de la journée")
+        days = [_("lun."), _("mar."), _("mer."), _("jeu."), _("ven."), _("sam."), _("dim.")]
+        day = days[(slot.day_of_week - 1) % 7] if slot.day_of_week else ""
+        start = slot.minutes_from_midnight
+        end = start + int(vals.get("duration_minutes") or self.duration_minutes)
+        clock = lambda m: f"{m // 60} h {m % 60:02d}" if m % 60 else f"{m // 60} h"  # noqa: E731
+        return f"{day} {clock(start)} – {clock(end)}"
 
     @requires_access("write")
     def rpc_cancel_composition(self, db: Session) -> dict:
@@ -1645,7 +2086,7 @@ class Course(Base):
         return {"status": "ok"}
 
     @requires_access("write")
-    def rpc_save_composition(self, db: Session, children_vals: list[dict], mapping: list[dict] = None, mode: int = None) -> dict:
+    def rpc_save_composition(self, db: Session, children_vals: list[dict], mapping: Optional[list[dict]] = None, mode: Optional[int] = None) -> dict:
         """
         Sauvegarde définitivement les enfants modifiés par l'utilisateur. Résout d'abord pour de
         vrai (materialize_pending_resources) toute ressource (Partition/ClassPart/Group) restée en
@@ -1672,8 +2113,8 @@ class Course(Base):
         # différé après la recréation des enfants (juste en dessous), pour ne pas supprimer pour de
         # vrai une partie de classe/un groupe que children_vals s'apprête à réutiliser.
         children_to_delete = db.query(Course).filter(Course.parent_id == self.id).all()
-        former_class_part_ids = set()
-        former_group_ids = set()
+        former_class_part_ids: set[int] = set()
+        former_group_ids: set[int] = set()
         for child in children_to_delete:
             former_class_part_ids.update(cp.id for cp in child.class_parts)
             former_group_ids.update(g.id for g in child.groups)
@@ -1698,7 +2139,7 @@ class Course(Base):
         # Cela déclenchera correctement les calculs métier (@onchange, etc). composition_config
         # embarqué dans le même appel (pas un update() séparé) : mapping/mode ne sont significatifs
         # que si la sauvegarde des enfants réussit, les deux doivent progresser ensemble.
-        update_vals = {'children_ids': [c.id for c in children]}
+        update_vals: dict[str, Any] = {'children_ids': [c.id for c in children]}
         if mapping is not None and mode is not None:
             update_vals['composition_config'] = {"mapping": mapping, "mode": mode}
         self.update(db, update_vals)
@@ -1720,6 +2161,7 @@ class Course(Base):
         cleanup_orphaned_resources (voir backend/app/models/group.py) une fois la recréation terminée.
         """
         from sqlalchemy import delete
+
         from backend.app.modules.timetable_base.models.preference import ResourcePreference
         db.execute(delete(ResourcePreference).filter_by(
             resource_type="Course",

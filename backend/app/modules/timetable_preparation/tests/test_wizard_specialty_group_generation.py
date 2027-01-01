@@ -1,22 +1,36 @@
 """
 Tests pour les enseignements de spécialité (réforme du lycée) : StudentSpecialtyChoice,
-SpecialtyGroupConfig, l'unicité MefService(mef_id, subject_id), et le wizard de génération des
-groupes (backend/app/models/wizard_specialty_group_generation.py).
+SpecialtyGroupConfig, l'unicité MefService(mef_id, subject_id), et l'assistant « Répartir les élèves
+dans les groupes » (wizards/specialty_group_generation.py), second temps des groupes de spécialité
+après « Créer les groupes » (wizards/specialty_group_creation.py).
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
+
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Discipline, Subject, Mef, MefDivision, Division, Student, SystemSetting, Course, RefGrade,
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import (
+    ClassPart,
+    Group,
+    ensure_specialty_class_parts,
+    find_or_create_specialty_partition,
 )
-from backend.app.modules.base_school.models.mef import MefService
-from backend.app.modules.base_school.models.student import StudentSpecialtyChoice
-from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
-from backend.app.modules.base_school.models.group import Group
+from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.base_school.models.student import Student, StudentSpecialtyChoice
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
 from backend.app.modules.timetable_preparation.wizards.course_generation import generate_courses_from_services
+from backend.app.modules.timetable_preparation.wizards.specialty_group_creation import create_specialty_groups
 from backend.app.modules.timetable_preparation.wizards.specialty_group_generation import (
-    _compute_specialty_plan, _apply_specialty_plan, WizardSpecialtyGroupGeneration,
+    WizardSpecialtyGroupGeneration,
+    _apply_specialty_plan,
+    _compute_specialty_plan,
 )
 from backend.tests.db_test_utils import make_test_engine
 
@@ -125,7 +139,8 @@ class TestSpecialtyGroupConfig:
         subject = _make_specialty_subject(db_session, discipline, "MATH")
         _, ref_grade, _, _, _ = _make_1ere_scaffold(db_session)
 
-        with pytest.raises(ValueError, match="supérieur à 0"):
+        # Borne déclarée (`min: 1`), vérifiée par l'ORM avant le contrôle du modèle.
+        with pytest.raises(ValueError, match="doit valoir au moins 1"):
             SpecialtyGroupConfig.create(db_session, {"subject_id": subject.id, "ref_grade_id": ref_grade.id, "max_students_per_group": 0})
 
     def test_rejects_duplicate_subject_ref_grade_pair(self, db_session):
@@ -176,142 +191,183 @@ def _seed_two_specialties_four_students(db, limit=3, threshold=1):
     }
 
 
+def _create_groups(db, ctx):
+    """Premier temps : « Créer les groupes » sur toutes les lignes de seuils du niveau."""
+    configs = db.query(SpecialtyGroupConfig).filter(SpecialtyGroupConfig.ref_grade_id == ctx["ref_grade"].id).all()
+    create_specialty_groups(db, configs)
+    return {subject.id: db.query(Group).filter(Group.id.in_(next(c for c in configs if c.subject_id == subject.id).group_ids)).order_by(Group.id).all()
+            for subject in ctx["subjects"]}
+
+
 class TestComputeSpecialtyPlan:
     def test_raises_when_grade_has_no_limit(self, db_session):
         _, ref_grade, _, _, _ = _make_1ere_scaffold(db_session, limit=None)
         with pytest.raises(ValueError, match="n'est pas configuré"):
             _compute_specialty_plan(db_session, ref_grade.id)
 
-    def test_groups_students_by_parcours(self, db_session):
-        ctx = _seed_two_specialties_four_students(db_session, threshold=4)
+    def test_specialty_without_groups_is_reported_and_skipped(self, db_session):
+        ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+
         plan = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
-        subject_math, subject_svt = ctx["subjects"]
 
-        assert plan["parcours_counts"] == {(subject_math.id, subject_svt.id): 4}
+        assert plan["specialties"] == []
+        assert sum("aucun groupe" in w for w in plan["warnings"]) == 2
 
-    def test_computes_groups_needed_from_threshold(self, db_session):
-        ctx = _seed_two_specialties_four_students(db_session, threshold=1)
-        plan = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
-        subject_math, subject_svt = ctx["subjects"]
-
-        assert len(plan["subject_bins"][subject_math.id]) == 4
-        assert len(plan["subject_bins"][subject_svt.id]) == 4
-        assert not plan["warnings"]
-
-    def test_eleve_sans_classe_laisse_de_cote_et_signale(self, db_session):
+    def test_student_without_class_is_left_aside_and_reported(self, db_session):
         """Élève sans classe (spec.md §6ter) : il ne peut entrer dans aucune partie de classe."""
-        ctx = _seed_two_specialties_four_students(db_session, threshold=4)
-        subject_math, subject_svt = ctx["subjects"]
+        ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+        subject_math, _ = ctx["subjects"]
         newcomer = Student.create(db_session, {"first_name": "N", "last_name": "Nouveau", "mef_id": ctx["mef"].id})
         StudentSpecialtyChoice.create(db_session, {"student_id": newcomer.id, "subject_id": subject_math.id, "rank": 1})
+        _create_groups(db_session, ctx)
 
         plan = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
 
-        assert plan["parcours_counts"] == {(subject_math.id, subject_svt.id): 4}
-        assert all(newcomer not in group for group in plan["subject_bins"][subject_math.id])
+        assert all(newcomer not in bucket for specialty in plan["specialties"] for bucket in specialty["bins"])
         assert any("1 élève(s) de ce niveau n'ont pas encore de classe" in w for w in plan["warnings"])
 
-    def test_warns_and_ignores_subject_without_config(self, db_session):
-        discipline = Discipline.create(db_session, {"code": "GEN", "name": "Général"})
-        subject = _make_specialty_subject(db_session, discipline, "MATH")
-        _, ref_grade, mef, div_a, _ = _make_1ere_scaffold(db_session)
-        student = _make_student(db_session, div_a, mef)
-        StudentSpecialtyChoice.create(db_session, {"student_id": student.id, "subject_id": subject.id, "rank": 1})
+    def test_never_exceeds_planned_size_and_reports_students_without_room(self, db_session):
+        ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+        groups = _create_groups(db_session, ctx)
+        subject_math, _ = ctx["subjects"]
+        groups[subject_math.id][0].update(db_session, {"student_count": 1})
 
-        plan = _compute_specialty_plan(db_session, ref_grade.id)
+        plan = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
 
-        assert subject.id not in plan["subject_bins"]
-        assert any("Aucun seuil configuré" in w for w in plan["warnings"])
+        math = next(s for s in plan["specialties"] if s["subject"].id == subject_math.id)
+        assert [len(bucket) for bucket in math["bins"]] == [1, 2]
+        assert len(math["unplaced"]) == 1
+        assert any("1 élève sans place" in w for w in plan["warnings"])
 
-    def test_warns_when_max_groups_count_is_exceeded(self, db_session):
-        discipline = Discipline.create(db_session, {"code": "GEN", "name": "Général"})
-        subject = _make_specialty_subject(db_session, discipline, "MATH")
-        _, ref_grade, mef, div_a, _ = _make_1ere_scaffold(db_session)
-        SpecialtyGroupConfig.create(db_session, {"subject_id": subject.id, "ref_grade_id": ref_grade.id, "max_students_per_group": 1, "max_groups_count": 1})
-        for i in range(3):
-            student = _make_student(db_session, div_a, mef, first_name=f"E{i}", last_name="X")
-            StudentSpecialtyChoice.create(db_session, {"student_id": student.id, "subject_id": subject.id, "rank": 1})
+    def test_keeps_students_of_a_class_together(self, db_session):
+        """2 élèves par classe, 2 groupes de 2 : chaque groupe reçoit une classe entière, donc une
+        seule partie de classe (moins de liens entre parties)."""
+        ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+        _create_groups(db_session, ctx)
 
-        plan = _compute_specialty_plan(db_session, ref_grade.id)
+        plan = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
 
-        assert len(plan["subject_bins"][subject.id]) == 1  # plafonné
-        assert any("sera dépassé" in w for w in plan["warnings"])
+        for specialty in plan["specialties"]:
+            assert [len({s.division_id for s in bucket}) for bucket in specialty["bins"]] == [1, 1]
+
+
+    def test_ignores_wishes_for_non_specialty_subjects(self, db_session):
+        """Un vœu de langue ou d'option (import SIECLE) n'est pas une spécialité : ni groupe attendu,
+        ni avertissement."""
+        ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+        _create_groups(db_session, ctx)
+        discipline = Discipline.create(db_session, {"code": "LV", "name": "Langues"})
+        english = _make_specialty_subject(db_session, discipline, "ANG", is_specialty=False)
+        StudentSpecialtyChoice.create(db_session, {"student_id": ctx["students"][0].id, "subject_id": english.id, "rank": 3})
+
+        plan = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
+
+        assert {s["subject"].id for s in plan["specialties"]} == {subject.id for subject in ctx["subjects"]}
+        assert plan["warnings"] == []
 
 
 class TestApplySpecialtyPlan:
-    def test_creates_groups_services_and_repartitions(self, db_session):
+    def test_puts_students_in_class_parts_that_compose_the_groups(self, db_session):
         ctx = _seed_two_specialties_four_students(db_session, threshold=2)
-        plan = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
+        groups = _create_groups(db_session, ctx)
+        services_before = db_session.query(Service).count()
 
-        result = _apply_specialty_plan(db_session, plan)
+        result = _apply_specialty_plan(db_session, _compute_specialty_plan(db_session, ctx["ref_grade"].id))
 
-        assert result["created_groups"] == 4  # 2 matières x 2 groupes (4 élèves / seuil 2)
-        assert result["created_services"] == 4
+        assert result["placed"] == 8  # 4 élèves x 2 spécialités
+        for subject_groups in groups.values():
+            for group in subject_groups:
+                db_session.refresh(group)
+                students = [s for part in group.class_parts for s in part.students]
+                assert len(group.class_parts) == 1
+                assert len(students) == 2 <= group.student_count
+                assert all(part.division_id == students[0].division_id for part in group.class_parts)
+        # Ni groupe ni service créé au second temps.
         assert db_session.query(Group).count() == 4
-        assert db_session.query(Service).filter(Service.group_id.isnot(None)).count() == 4
-        # Un seul MefService par matière (find-or-create), pas un par groupe
-        assert db_session.query(MefService).filter(MefService.mef_id == ctx["mef"].id).count() == 2
+        assert db_session.query(Service).count() == services_before
 
-    def test_second_run_reuses_existing_mef_service(self, db_session):
+    def test_relaunch_replaces_previous_distribution(self, db_session):
         ctx = _seed_two_specialties_four_students(db_session, threshold=2)
-        plan = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
-        _apply_specialty_plan(db_session, plan)
-        mef_service_ids_before = {ms.id for ms in db_session.query(MefService).all()}
+        _create_groups(db_session, ctx)
+        _apply_specialty_plan(db_session, _compute_specialty_plan(db_session, ctx["ref_grade"].id))
+        parts_before = db_session.query(ClassPart).count()
 
-        plan_again = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
-        _apply_specialty_plan(db_session, plan_again)
+        result = _apply_specialty_plan(db_session, _compute_specialty_plan(db_session, ctx["ref_grade"].id))
 
-        mef_service_ids_after = {ms.id for ms in db_session.query(MefService).all()}
-        assert mef_service_ids_before == mef_service_ids_after
+        assert result["placed"] == 8
+        assert db_session.query(ClassPart).count() == parts_before
+        for student in ctx["students"]:
+            db_session.refresh(student)
+            assert len(student.class_parts) == 2  # une partie par spécialité, jamais deux
 
-    def test_generated_services_produce_courses_via_course_generation_wizard(self, db_session):
+    def test_option_removes_class_parts_left_empty(self, db_session):
         ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+        _create_groups(db_session, ctx)
+        div_a, _ = ctx["divisions"]
+        subject_math, _ = ctx["subjects"]
+        partition = find_or_create_specialty_partition(db_session, div_a.id, subject_math)
+        ensure_specialty_class_parts(db_session, partition, subject_math, 3)  # une partie de trop
         plan = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
-        _apply_specialty_plan(db_session, plan)
 
-        result = generate_courses_from_services(db_session)
+        kept = _apply_specialty_plan(db_session, plan, remove_empty_parts=False)
+        assert kept["parts_removed"] == 0
+        assert len(db_session.query(ClassPart).filter(ClassPart.partition_id == partition.id).all()) == 3
 
-        assert result["generated_count"] > 0
-        courses_with_group = [c for c in db_session.query(Course).all() if c.groups]
-        assert len(courses_with_group) > 0
-        for c in courses_with_group:
-            assert len(c.groups) == 1
+        removed = _apply_specialty_plan(db_session, _compute_specialty_plan(db_session, ctx["ref_grade"].id))
+        assert removed["parts_removed"] > 0
+        remaining = db_session.query(ClassPart).filter(ClassPart.partition_id == partition.id).all()
+        assert remaining and all(part.students for part in remaining)
+
+    def test_course_generation_counts_each_specialty_hour_once(self, db_session):
+        """Constat P1 de la proposition : après les deux temps, chaque heure de spécialité donne un
+        cours de groupe et un seul — aucun service ni cours de classe en double pour la spécialité."""
+        ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+        _create_groups(db_session, ctx)
+        _apply_specialty_plan(db_session, _compute_specialty_plan(db_session, ctx["ref_grade"].id))
+        services = db_session.query(Service).all()
+        assert len(services) == 4 and all(service.group_id for service in services)
+
+        generate_courses_from_services(db_session)
+
+        courses = db_session.query(Course).filter(Course.is_composed.is_(False)).all()
+        assert courses and all(len(course.groups) == 1 and not course.divisions for course in courses)
+        minutes_by_group: dict[int, int] = {}
+        for course in courses:
+            minutes_by_group[course.groups[0].id] = minutes_by_group.get(course.groups[0].id, 0) + course.duration_minutes
+        assert minutes_by_group == {service.group_id: service.weekly_duration_full_class_minutes for service in services}
 
 
 class TestWizardSpecialtyGroupGeneration:
     def test_rpc_preview_is_read_only(self, db_session):
         ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+        _create_groups(db_session, ctx)
         wizard = WizardSpecialtyGroupGeneration(id=1)
 
         result = wizard.rpc_preview(db_session, ctx["ref_grade"].id)
 
-        assert db_session.query(Group).count() == 0
-        assert db_session.query(Service).count() == 0
-        assert len(result["parcours_rows"]) == 1
-        assert result["parcours_rows"][0]["student_count"] == 4
-        assert len(result["groups_rows"]) == 2
+        assert db_session.query(ClassPart).count() == 0
+        assert [(row["group_count"], row["capacity"], row["placed"], row["unplaced"]) for row in result["groups_rows"]] == [(2, 4, 4, 0)] * 2
 
-    def test_rpc_generate_creates_resources_and_reports_counts(self, db_session):
+    def test_rpc_generate_reports_counts(self, db_session):
         ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+        _create_groups(db_session, ctx)
         wizard = WizardSpecialtyGroupGeneration(id=1)
 
         result = wizard.rpc_generate(db_session, ctx["ref_grade"].id)
 
-        assert "4 groupe(s)" in result["result_html"]
-        assert "4 service(s)" in result["result_html"]
-        assert db_session.query(Group).count() == 4
+        assert "8 vœux servis" in result["result_html"]
+        assert "class_parts" in result["mutated_resources"]
 
+    def test_option_removes_optional_links_of_the_grade(self, db_session):
+        """Lot 5 : « Supprimer ensuite les liens facultatifs des classes du niveau » ôte les liens
+        automatiques sans élève commun ; ceux qui ont des élèves en commun restent."""
+        from backend.app.modules.base_school.models.group import ClassPartLink
+        ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+        _create_groups(db_session, ctx)
+        wizard = WizardSpecialtyGroupGeneration(id=1)
 
-class TestDefaultSpecialtyVolume:
-    """Volume par défaut du gabarit d'une spécialité, faute de gabarit existant : réforme du lycée,
-    trois spécialités de 4 h en première, deux de 6 h en terminale. Il était inversé (6 h en
-    première) jusqu'à ce que le jeu de démonstration du lycée le révèle (architecture.md § 34.D)."""
+        result = wizard.rpc_generate(db_session, ctx["ref_grade"].id, remove_optional_links=True)
 
-    @pytest.mark.parametrize("limit, minutes", [(3, 240), (2, 360)])
-    def test_volume_follows_the_number_of_specialties(self, db_session, limit, minutes):
-        from backend.app.modules.timetable_preparation.wizards.specialty_group_generation import _find_or_create_mef_service
-        _school, ref_grade, mef, _div_a, _div_b = _make_1ere_scaffold(db_session, limit=limit)
-        discipline = Discipline.create(db_session, {"code": "MATHS", "name": "Mathématiques"})
-        subject = _make_specialty_subject(db_session, discipline, "MATHS")
-        mef_service = _find_or_create_mef_service(db_session, mef.id, subject, ref_grade)
-        assert mef_service.weekly_duration_full_class_minutes == minutes
+        assert "lien" in result["result_html"]
+        links = db_session.query(ClassPartLink).all()
+        assert links and all(link.common_student_count > 0 or not link.is_system_generated for link in links)

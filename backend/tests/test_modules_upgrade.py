@@ -21,9 +21,9 @@ import pytest
 import yaml
 
 from backend.app.core.modules import ModuleError
-from backend.app.core.modules.instance_file import available_modules, ensure_modules_line
-from backend.app.core.modules.upgrade import compute_plan
+from backend.app.core.modules.instance_file import available_modules, ensure_modules_line, ensure_setting
 from backend.app.core.modules.manifest import read_manifest
+from backend.app.core.modules.upgrade import compute_plan
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "module_fixtures"
@@ -34,7 +34,7 @@ def _postgres_available() -> bool:
         import psycopg
         with psycopg.connect("dbname=postgres host=/var/run/postgresql", connect_timeout=3):
             return True
-    except Exception:
+    except Exception:  # noqa: BLE001 — pilote absent ou serveur arrêté : PostgreSQL indisponible
         return False
 
 
@@ -167,6 +167,9 @@ class Instance:
     def drop(self) -> None:
         if self.backend == "postgresql":
             subprocess.run(["dropdb", "-h", "/var/run/postgresql", "--if-exists", self.slug], capture_output=True)
+            # Rôle dédié créé avec la base (db_admin_ops.create_database, SEC-3).
+            from backend.app.core.db_admin_ops import database_role_name
+            subprocess.run(["dropuser", "-h", "/var/run/postgresql", "--if-exists", database_role_name(self.slug)], capture_output=True)
 
 
 BASE = ["timetable_base"]
@@ -380,19 +383,51 @@ class TestPlanAndConfig:
         ensure_modules_line(config, modules_dir)
         assert yaml.safe_load(config.read_text(encoding="utf-8"))["modules"] == ["timetable_base"]
 
+    def test_ensure_setting_adds_an_absent_setting_and_never_touches_a_present_one(self, tmp_path):
+        """Défaut du paquet qui change (deploy/deb/postinst, BACK-8) : ajouté à une configuration qui
+        n'en dit rien, à la fin de sa section, commentaires conservés ; une valeur écrite par
+        l'administrateur, quelle qu'elle soit, reste la sienne."""
+        config = tmp_path / "instance.yaml"
+        template = (REPO_ROOT / "deploy" / "deb" / "instance.template.yaml").read_text(encoding="utf-8")
+        before = template.replace("  server_executor: separate\n", "")
+        assert "server_executor" not in yaml.safe_load(before)["timetable_solver"]
+        config.write_text(before, encoding="utf-8")
+        message = ensure_setting(config, "timetable_solver.server_executor", "separate", "Ajouté par la mise à jour.")
+        text = config.read_text(encoding="utf-8")
+        assert message and yaml.safe_load(text)["timetable_solver"] == {
+            "engine": "solverforge", "execution_mode": "client", "server_executor": "separate"}
+        assert "  # Ajouté par la mise à jour.\n  server_executor: separate\n\nidentity_providers:" in text
+        assert ensure_setting(config, "timetable_solver.server_executor", "separate") is None
+        assert config.read_text(encoding="utf-8") == text
+
+        config.write_text("timetable_solver:\n  server_executor: in_web\n", encoding="utf-8")
+        assert ensure_setting(config, "timetable_solver.server_executor", "separate") is None
+        assert yaml.safe_load(config.read_text(encoding="utf-8"))["timetable_solver"]["server_executor"] == "in_web"
+
+        config.write_text("language: fr", encoding="utf-8")  # sans section ni fin de ligne
+        ensure_setting(config, "timetable_solver.server_executor", "separate")
+        assert yaml.safe_load(config.read_text(encoding="utf-8")) == {
+            "language": "fr", "timetable_solver": {"server_executor": "separate"}}
+
+        config.write_text("timetable_solver: {engine: solverforge}\n", encoding="utf-8")
+        assert "à la main" in ensure_setting(config, "timetable_solver.server_executor", "separate")
+        assert config.read_text(encoding="utf-8") == "timetable_solver: {engine: solverforge}\n"
+
 
 class TestRelaxNotNull:
     """Colonne obligatoire devenue facultative sur une base existante (migration du lot 4)."""
 
     def _check(self, engine):
         from sqlalchemy import inspect, text
+
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
         from backend.app.core.modules.schema import relax_not_null
 
         with engine.begin() as c:
             c.execute(text('CREATE TABLE "demo_relax" (id INTEGER PRIMARY KEY, code VARCHAR(8) NOT NULL, other VARCHAR(5) NOT NULL, UNIQUE (code))'))
             c.execute(text('CREATE INDEX ix_demo_relax_other ON demo_relax (other)'))
             c.execute(text("INSERT INTO demo_relax (id, code, other) VALUES (1, 'A', 'x')"))
-        with engine.begin() as c:
+        with sqlite_foreign_keys_suspended(engine) as c, c.begin():
             assert relax_not_null(c, "demo_relax", "code") is True
             assert relax_not_null(c, "demo_relax", "code") is False
         with engine.begin() as c:
@@ -432,6 +467,7 @@ class TestWidenToText:
 
     def _check(self, engine, expect_change):
         from sqlalchemy import inspect, text
+
         from backend.app.core.modules.schema import widen_to_text
 
         with engine.begin() as c:
@@ -476,6 +512,7 @@ class TestHalfBoardSettingsMigration:
     def _check(self, engine):
         from sqlalchemy import inspect, text
         from sqlalchemy.orm import Session
+
         from backend.app.modules.timetable_base.migrations.v1_8_0.pre_half_board_settings import migrate
 
         def run(modes):
@@ -549,6 +586,8 @@ class TestSetForeignKeyOndelete:
 
     def _check(self, engine):
         from sqlalchemy import inspect, text
+
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
         from backend.app.core.modules.schema import set_foreign_key_ondelete
 
         with engine.begin() as c:
@@ -561,7 +600,7 @@ class TestSetForeignKeyOndelete:
             c.execute(text("CREATE INDEX ix_children_demo_parent ON children_demo (parent_id)"))
             c.execute(text("INSERT INTO parents_demo (id) VALUES (1)"))
             c.execute(text("INSERT INTO children_demo (id, parent_id, other_id) VALUES (1, 1, 1)"))
-        with engine.begin() as c:
+        with sqlite_foreign_keys_suspended(engine) as c, c.begin():
             assert set_foreign_key_ondelete(c, "children_demo", "parent_id", "SET NULL") is True
             assert set_foreign_key_ondelete(c, "children_demo", "parent_id", "SET NULL") is False
         with engine.begin() as c:
@@ -569,9 +608,7 @@ class TestSetForeignKeyOndelete:
             assert rules == {"parent_id": "SET NULL", "other_id": "CASCADE"}
             assert c.execute(text("SELECT id, parent_id FROM children_demo")).all() == [(1, 1)]
             assert "ix_children_demo_parent" in {i["name"] for i in inspect(c).get_indexes("children_demo")}
-        with engine.begin() as c:
-            if c.dialect.name == "sqlite":
-                c.execute(text("PRAGMA foreign_keys = ON"))
+        with engine.begin() as c:  # clés étrangères appliquées à toute connexion (models/base.py)
             c.execute(text("DELETE FROM parents_demo WHERE id = 1"))
             assert c.execute(text("SELECT count(*) FROM children_demo")).scalar() == 0  # other_id : CASCADE
 
@@ -604,6 +641,8 @@ class TestDropForeignKeyColumn:
 
     def _check(self, engine):
         from sqlalchemy import inspect, text
+
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
         from backend.app.core.modules.schema import drop_column
 
         with engine.begin() as c:
@@ -617,7 +656,7 @@ class TestDropForeignKeyColumn:
             c.execute(text("CREATE INDEX ix_children_demo_name ON children_demo (name)"))
             c.execute(text("INSERT INTO parents_demo (id) VALUES (1)"))
             c.execute(text("INSERT INTO children_demo (id, parent_id, other_id, name) VALUES (1, 1, 1, 'a')"))
-        with engine.begin() as c:
+        with sqlite_foreign_keys_suspended(engine) as c, c.begin():
             assert drop_column(c, "children_demo", "parent_id") is True
             assert drop_column(c, "children_demo", "parent_id") is False
         with engine.begin() as c:
@@ -683,13 +722,15 @@ def test_every_valid_module_combination_starts(tmp_path, modules):
 class TestSetServerDefault:
     def _check(self, engine):
         from sqlalchemy import inspect, text
+
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
         from backend.app.core.modules.schema import set_server_default
 
         with engine.begin() as c:
             c.execute(text('CREATE TABLE "demo_default" (id INTEGER PRIMARY KEY, total INTEGER NOT NULL, label VARCHAR(10))'))
             c.execute(text('CREATE INDEX ix_demo_default_label ON demo_default (label)'))
             c.execute(text("INSERT INTO demo_default (id, total, label) VALUES (1, 5, 'a')"))
-        with engine.begin() as c:
+        with sqlite_foreign_keys_suspended(engine) as c, c.begin():
             assert set_server_default(c, "demo_default", "total", "'0'") is True
             assert set_server_default(c, "demo_default", "total", "'0'") is False
         with engine.begin() as c:
@@ -728,12 +769,13 @@ class TestCoreChanges:
 
     def test_missing_system_group_and_column_are_detected_then_applied(self):
         from sqlalchemy import create_engine, text
+        from sqlalchemy.orm import Session
         from sqlalchemy.pool import StaticPool
+
         from backend.app.core.models.base import Base
         from backend.app.core.modules.schema import add_missing_schema
         from backend.app.core.modules.security import EXPORT_GROUP, sync_rights
         from backend.app.core.modules.upgrade import detect_core_changes
-        from sqlalchemy.orm import Session
 
         engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
         with engine.begin() as connection:

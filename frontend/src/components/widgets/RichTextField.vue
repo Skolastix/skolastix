@@ -78,21 +78,12 @@ import { EditorContent, useEditor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import { $gettext } from '../../i18n';
 import BaseIcon from '../BaseIcon.vue';
+import type { FieldWidgetProps } from './fields/fieldWidget';
 import { looksLikeHtml, normalizeLinkUrl, plainToHtml, sanitizeRichText } from '../../utils/richText';
 
-const props = defineProps<{
-  modelValue?: string | null;
-  field?: any;
-  widgetParams?: any;
-  disabled?: boolean;
-  placeholder?: string;
-  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
-  inputId?: string;
-  labelId?: string;
-  describedBy?: string;
-  invalid?: boolean;
-  ariaLabel?: string;
-}>();
+// Éditeur du type `richtext` du registre (widgets/fields/fieldWidget.ts) : contrat commun des types
+// simples, dont l'accessibilité (architecture.md § 31). En cellule de liste : RichTextCell.vue.
+const props = defineProps<Omit<FieldWidgetProps, 'modelValue'> & { modelValue?: string | null }>();
 
 const emit = defineEmits<{ (e: 'update:modelValue', value: string | null): void }>();
 

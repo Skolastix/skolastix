@@ -15,7 +15,12 @@ lien), `ilike`/`like` cherchent dans les colonnes de nom du modèle lié (`_rec_
 `name`), `any` applique un sous-domaine au modèle lié.
 """
 import json
-from sqlalchemy import Boolean, and_, cast, inspect, not_, null, or_, true
+from datetime import date, datetime, time
+from typing import Optional, Protocol
+
+from sqlalchemy import Boolean, and_, cast, false, inspect, not_, null, or_, true
+from sqlalchemy import Enum as SqlEnum
+
 from backend.app.core.i18n import _
 from backend.app.core.richtext import RichText, escape_search_term
 
@@ -28,6 +33,7 @@ def system_user(user):
     sans utilisateur : renvoyé tel quel.
     """
     from sqlalchemy.orm import object_session
+
     from backend.app.core.system_mode import current_user_id, system_session
 
     session = object_session(user) if user is not None else None
@@ -40,8 +46,8 @@ def system_user(user):
 
 def current_user(db):
     """L'utilisateur courant de la session (`db.skolastix_user_id`), vu sans filtre ; None en mode système."""
-    from backend.app.core.system_mode import current_user_id, system_session
     from backend.app.core.models.user import User
+    from backend.app.core.system_mode import current_user_id, system_session
 
     user_id = current_user_id(db)
     if user_id is None:
@@ -142,6 +148,135 @@ _OPERATORS = {
 }
 
 
+# Opérateurs de comparaison : leur valeur est convertie au type de la colonne (`_coerce_value`).
+_COMPARISONS = ("=", "!=", ">", "<", ">=", "<=", "in", "not in")
+
+
+def _coerce_one(column_type, value):
+    if not isinstance(value, str):
+        return value
+    if isinstance(column_type, SqlEnum) and column_type.enum_class is not None:
+        enum_class = column_type.enum_class
+        for member in enum_class:
+            if value in (member.value, member.name):
+                return member
+        raise ValueError(_("Valeur « {value} » inconnue pour ce champ.", value=value))
+    try:
+        python_type = column_type.python_type
+    except (NotImplementedError, AttributeError):
+        return value
+    try:
+        if python_type is datetime:
+            return datetime.fromisoformat(value)
+        if python_type is date:
+            return date.fromisoformat(value)
+        if python_type is time:
+            return time.fromisoformat(value)
+    except ValueError:
+        raise ValueError(_("Valeur « {value} » invalide pour ce champ (date ou heure attendue).", value=value))
+    return value
+
+
+def _coerce_value(column, op: str, value):
+    """
+    Valeur d'une comparaison convertie au type de la colonne : un domaine arrive en JSON, où une
+    date, une heure ou une valeur d'énumération sont du texte (« 2026-09-01 », « PLACED ») ; la base
+    attend l'objet Python (SQLite refuse une date en texte). `like`/`ilike` gardent leur texte.
+    """
+    column_type = getattr(column, "type", None)
+    if column_type is None or op not in _COMPARISONS:
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_coerce_one(column_type, item) for item in value]
+    return _coerce_one(column_type, value)
+
+
+def _scalar_clause(column, op: str, value):
+    """
+    Condition sur une colonne, avec la sémantique d'Odoo pour les valeurs vides — la même que
+    l'évaluateur du navigateur (frontend/src/utils/domain.ts), tenue par un jeu de cas commun
+    (backend/tests/domain_parity_cases.json ; audit d'architecture du 2026-12-29, SEP-2) :
+    - `= false` (ou `None`) désigne une valeur vide (`IS NULL`), et aussi `false` pour un booléen ;
+      `!= false` une valeur renseignée (`true` pour un booléen) ;
+    - `!=` et `not in` retiennent aussi les valeurs vides, qu'une comparaison SQL écarterait (une
+      ligne sans courriel est bien « différente de a@x.fr »).
+    Une valeur magique vide (`user.teacher.id` d'un non-enseignant) n'arrive jamais ici : elle
+    devient une condition inconnue (`_unknown_clause`), dont la négation ne rouvre rien.
+    """
+    is_boolean = isinstance(getattr(column, "type", None), Boolean)
+    value = _coerce_value(column, op, value)
+    if value is False or value is None:
+        if op == "=":
+            return or_(column.is_(None), column == false()) if is_boolean else column.is_(None)
+        if op == "!=":
+            return column == true() if is_boolean else column.is_not(None)
+    clause = _OPERATORS[op](column, value)
+    if op in ("!=", "not in"):
+        return or_(clause, column.is_(None))
+    return clause
+
+
+class DomainGuard(Protocol):
+    """
+    Garde d'un domaine écrit par l'utilisateur (recherche d'une liste, `?domain=` ; audit SEP-5
+    temps 2), absente pour les domaines des droits, écrits par l'administrateur :
+    - `check(model, name)` refuse (ValueError) un champ que le modèle ne publie pas filtrable — un
+      champ privé (`password_hash`) ou un champ calculé sans expression SQL ;
+    - `restrict(model)` : condition de lecture de l'utilisateur sur un modèle traversé par le
+      domaine (`subject_id.name`, `any`, recherche par nom d'un lien), pour qu'un filtre ne teste
+      jamais des lignes qu'il ne peut pas lire. None : aucune restriction.
+    - `computed_clause(model, name, op, value)` (facultatif) : condition d'un terme sur un champ
+      calculé à méthode de recherche (`@exposed(search=…)`, core/models/computed_search.py) — la
+      garde porte la session dont la méthode a besoin. Sans elle, un tel champ est refusé.
+    """
+    def check(self, model, name: str) -> None: ...
+
+    def restrict(self, model): ...
+
+
+def name_searchable(model) -> bool:
+    """Le modèle a-t-il des colonnes de nom (`_rec_names_search`, à défaut `name`) pour une recherche
+    par nom (`_name_search_clause`) ?"""
+    table = getattr(model, "__table__", None)
+    return bool(getattr(model, "_rec_names_search", None)) or (table is not None and "name" in table.columns)
+
+
+def _many2one_of_column(model, name: str):
+    """La relation many2one dont `name` est la clé étrangère (`subject_id` → `subject`), comme un
+    many2one d'Odoo se désigne par son champ ; None sinon."""
+    table = getattr(model, "__table__", None)
+    column = table.columns.get(name) if table is not None else None
+    if column is None or not column.foreign_keys:
+        return None
+    for rel in inspect(model).relationships:
+        local = list(rel.local_columns)
+        if not rel.uselist and rel.secondary is None and len(local) == 1 and local[0] is column:
+            return rel
+    return None
+
+
+def _published_name(model, rel) -> str:
+    """Nom publié d'une relation (celui du schéma) : `teacher_ids` pour une collection, la clé
+    étrangère pour un many2one, la clé de la relation à défaut."""
+    from backend.app.core.api.generic import _collection_field_name  # import tardif, comme plus bas
+
+    if rel.uselist:
+        return _collection_field_name(rel.key)
+    columns = list(rel.local_columns)
+    if len(columns) == 1 and columns[0].foreign_keys and columns[0].table is getattr(model, "__table__", None):
+        return columns[0].name
+    return rel.key
+
+
+def _restricted(clause, model, guard):
+    """`clause` limitée aux lignes de `model` que l'utilisateur peut lire (garde d'un domaine écrit
+    par l'utilisateur, voir DomainGuard)."""
+    if guard is None:
+        return clause
+    restriction = guard.restrict(model)
+    return clause if restriction is None else and_(clause, restriction)
+
+
 def _relationship(model, name: str):
     """Relation désignée par sa clé (`teachers`) ou par le nom publié de sa collection
     (`teacher_ids`, même règle que l'API générique) ; None si `name` n'en désigne aucune."""
@@ -169,14 +304,16 @@ def _name_search_clause(model, op: str, value):
     return or_(*[_compile_path(model, path.split("."), op, value) for path in paths])
 
 
-def _relation_clause(model, rel, op: str, value, user):
+def _relation_clause(model, rel, op: str, value, user, guard=None):
     attr = getattr(model, rel.key)
     target = rel.mapper.class_
     wrap = attr.any if rel.uselist else attr.has
     if op == "any":
-        return wrap(_compile_domain_list(target, value, user) if value else true())
+        if not isinstance(value, list):
+            raise ValueError(_("L'opérateur « any » attend un domaine (une liste)."))
+        return wrap(_restricted(_compile_domain_list(target, value, user, guard) if value else true(), target, guard))
     if op in ("like", "ilike"):
-        return wrap(_name_search_clause(target, op, value))
+        return wrap(_restricted(_name_search_clause(target, op, value), target, guard))
     if not rel.uselist:
         raise ValueError(_("Opérateur « {op} » non supporté sur la relation « {field} » : utiliser sa colonne.", op=op, field=rel.key))
     if op in ("=", "!="):
@@ -191,44 +328,76 @@ def _relation_clause(model, rel, op: str, value, user):
     raise ValueError(_("Opérateur « {op} » non supporté sur la liste « {field} ».", op=op, field=rel.key))
 
 
-def _compile_path(model, parts: list, op: str, value, user=None):
-    if len(parts) == 1:
-        rel = _relationship(model, parts[0])
-        if rel is not None:
-            return _relation_clause(model, rel, op, value, user)
-        column = getattr(model, parts[0], None)
-        if column is None:
-            raise ValueError(_("« {value} » n'existe pas sur {name} (chemin de domaine invalide).", value=parts[0], name=model.__name__))
-        if op == "any":
-            raise ValueError(_("L'opérateur « any » s'applique à une relation, pas à « {field} ».", field=parts[0]))
-        if op in ("like", "ilike") and isinstance(value, str) and isinstance(getattr(column, "type", None), RichText):
-            # Texte mis en forme : le terme est échappé comme le texte stocké (« A & B » → « A &amp; B »).
-            value = escape_search_term(value)
-        return _OPERATORS[op](column, value)
+def _field_clause(model, name: str, op: str, value, guard=None):
+    """Condition sur un champ non relationnel : une colonne, ou un champ calculé qui a une
+    expression SQL (`models/base.py::field_sql_expression` : champ lié, `hybrid_property`, champ stocké…)."""
+    from backend.app.core.models.base import field_sql_expression
 
+    if name == "display_name" and op in ("like", "ilike") and field_sql_expression(model, name) is None and name_searchable(model):
+        # Nom d'usage calculé en Python : cherché dans les colonnes de nom, comme le `name_search`
+        # d'Odoo (seuls `like` et `ilike` ont un sens).
+        return _name_search_clause(model, op, value)
+    column = field_sql_expression(model, name)
+    if column is None:
+        from backend.app.core.models.computed_search import search_method
+
+        computed_clause = getattr(guard, "computed_clause", None)
+        if computed_clause is not None and search_method(model, name) is not None:
+            # Champ calculé à méthode de recherche, le `search=` d'Odoo : `id in (…)` calculé en Python.
+            return computed_clause(model, name, op, value)
+        attribute = getattr(model, name, None)
+        if attribute is None:
+            raise ValueError(_("« {value} » n'existe pas sur {name} (chemin de domaine invalide).", value=name, name=model.__name__))
+        if not hasattr(attribute, "__clause_element__"):
+            raise ValueError(_("« {field} » est calculé : il ne se filtre pas côté serveur.", field=name))
+        column = attribute
+    if op == "any":
+        raise ValueError(_("L'opérateur « any » s'applique à une relation, pas à « {field} ».", field=name))
+    if op in ("like", "ilike") and isinstance(value, str) and isinstance(getattr(column, "type", None), RichText):
+        # Texte mis en forme : le terme est échappé comme le texte stocké (« A & B » → « A &amp; B »).
+        value = escape_search_term(value)
+    return _scalar_clause(column, op, value)
+
+
+def _compile_path(model, parts: list, op: str, value, user=None, guard=None):
     head, *rest = parts
     rel = _relationship(model, head)
+    if rel is None and (rest or op == "any" or (op in ("like", "ilike") and isinstance(value, str))):
+        # Un many2one désigné par sa clé étrangère, comme chez Odoo : `subject_id.name`,
+        # `subject_id any [...]`, `subject_id ilike "math"` (recherche par nom).
+        rel = _many2one_of_column(model, head)
+    if guard is not None:
+        guard.check(model, _published_name(model, rel) if rel is not None else head)
+    if not rest:
+        if rel is not None:
+            return _relation_clause(model, rel, op, value, user, guard)
+        return _field_clause(model, head, op, value, guard)
+
     if rel is None:
         raise ValueError(_("« {head} » n'est pas une relation de {name} (chemin de domaine invalide).", head=head, name=model.__name__))
     target_cls = rel.mapper.class_
-    sub_clause = _compile_path(target_cls, rest, op, value, user)
+    sub_clause = _restricted(_compile_path(target_cls, rest, op, value, user, guard), target_cls, guard)
     attr = getattr(model, rel.key)
     return attr.any(sub_clause) if rel.uselist else attr.has(sub_clause)
 
 
-def _compile_term(model, domain: list, pos: int, user):
+def _compile_term(model, domain: list, pos: int, user, guard=None):
+    if pos >= len(domain):
+        raise ValueError(_("Domaine incomplet : un opérateur « & », « | » ou « ! » attend une condition."))
     token = domain[pos]
     if token == "&":
-        left, pos = _compile_term(model, domain, pos + 1, user)
-        right, pos = _compile_term(model, domain, pos, user)
+        left, pos = _compile_term(model, domain, pos + 1, user, guard)
+        right, pos = _compile_term(model, domain, pos, user, guard)
         return and_(left, right), pos
     if token == "|":
-        left, pos = _compile_term(model, domain, pos + 1, user)
-        right, pos = _compile_term(model, domain, pos, user)
+        left, pos = _compile_term(model, domain, pos + 1, user, guard)
+        right, pos = _compile_term(model, domain, pos, user, guard)
         return or_(left, right), pos
     if token == "!":
-        operand, pos = _compile_term(model, domain, pos + 1, user)
+        operand, pos = _compile_term(model, domain, pos + 1, user, guard)
         return not_(operand), pos
+    if not (isinstance(token, (list, tuple)) and len(token) == 3 and isinstance(token[0], str) and isinstance(token[1], str)):
+        raise ValueError(_("Terme de domaine invalide : {term}", term=json.dumps(token, ensure_ascii=False, default=str)))
     field_path, op, value = token
     path = field_path.split(".")
     if op not in _OPERATORS and op != "any":
@@ -238,9 +407,9 @@ def _compile_term(model, domain: list, pos: int, user):
         if value is None:
             # Compilé pour rien d'autre que sa validation : un chemin invalide doit être signalé
             # quel que soit l'utilisateur (voir CustomFilter, qui valide ainsi un domaine saisi).
-            _compile_path(model, path, "=", None, user)
+            _compile_path(model, path, "=", None, user, guard)
             return _unknown_clause(), pos + 1
-    return _compile_path(model, path, op, value, user), pos + 1
+    return _compile_path(model, path, op, value, user, guard), pos + 1
 
 
 def compile_domain(model, domain_json: str, user):
@@ -253,12 +422,34 @@ def compile_domain(model, domain_json: str, user):
     return _compile_domain_list(model, domain, user)
 
 
-def _compile_domain_list(model, domain: list, user):
+def compile_search_domain(model, domain, user, guard: Optional[DomainGuard] = None):
+    """
+    Domaine de RECHERCHE écrit par l'utilisateur (liste générique `?domain=`, `read_group` ; audit
+    SEP-5 temps 2, architecture.md § 5.I), en JSON ou déjà décodé : même langage et même compilateur
+    que les droits, avec la garde `guard` (champs publiés filtrables seulement, lignes traversées
+    limitées à celles que l'utilisateur lit). Un domaine mal formé lève ValueError (400 à travers
+    l'API), jamais une erreur interne. None : aucune condition.
+    """
+    if isinstance(domain, str):
+        try:
+            domain = json.loads(domain) if domain.strip() else []
+        except ValueError:
+            raise ValueError(_("Le paramètre « domain » doit être un domaine JSON (une liste)."))
+    if domain is None:
+        return None
+    if not isinstance(domain, list):
+        raise ValueError(_("Le paramètre « domain » doit être un domaine JSON (une liste)."))
+    if not domain:
+        return None
+    return _compile_domain_list(model, domain, user, guard)
+
+
+def _compile_domain_list(model, domain: list, user, guard=None):
     """Domaine déjà décodé (liste de termes préfixés), non vide — aussi le sous-domaine d'un `any`."""
     clauses = []
     pos = 0
     while pos < len(domain):
-        clause, pos = _compile_term(model, domain, pos, user)
+        clause, pos = _compile_term(model, domain, pos, user, guard)
         clauses.append(clause)
     result = clauses[0]
     for extra in clauses[1:]:
@@ -293,23 +484,6 @@ def access_rows_for(db, model, user, operation: str) -> list:
     ).all()
 
 
-def get_display_name_unchecked(db, model, obj_id: int):
-    """
-    Lecture privilégiée du SEUL display_name d'un enregistrement — utilisée pour résoudre le
-    libellé d'une relation que l'utilisateur courant n'a pas forcément le droit de lire dans son
-    intégralité (voir architecture.md, "display_name d'une relation non lisible" : sans elle, tout
-    formulaire/liste/widget relation casse pour un profil non-admin dès qu'un droit restrictif
-    existe). N'ÉLARGIT RIEN d'autre — n'importe quel autre champ de l'objet reste soumis au moteur
-    de droits normal. Retourne None si l'enregistrement n'existe pas, jamais une exception.
-    """
-    from backend.app.core.system_mode import sudo
-
-    # Mode système délibéré : seul le nom de l'enregistrement sort, jamais l'objet lui-même.
-    with sudo(db) as sdb:
-        obj = sdb.get(model, obj_id)
-        return obj.display_name if obj is not None else None
-
-
 def access_domain_clause(db, model, user, operation: str):
     """
     (has_access, clause) :
@@ -330,6 +504,52 @@ def access_domain_clause(db, model, user, operation: str):
             return True, None
         domain_clauses.append(clause)
     return True, or_(*domain_clauses)
+
+
+def require_model_access(db, model, operation: str) -> None:
+    """
+    Contrôle de droit public du socle, pour une opération qui porte sur **tous** les
+    enregistrements d'un modèle à la fois et ne passe pas par le CRUD générique : score, aide au
+    placement, calcul, remise à zéro de la grille, emploi du temps d'un élève (pour `Course`).
+    `require_model_access(db, Course, "write")`. Lève `AccessDeniedError` (403 `ACCESS_DENIED`,
+    core/errors.py), jamais une `HTTPException`. Venu de `timetable_base` (`require_course_access`,
+    audit d'architecture MOD-4) ; voir architecture.md § 18.F.
+
+    Traitement dissymétrique entre lecture et écriture :
+    - **lecture** (`"read"`) : le droit suffit. Un domaine restrictif n'est pas appliqué — ces
+      opérations renvoient des agrégats calculés sur l'ensemble des enregistrements, limite
+      assumée et documentée ;
+    - **écriture et autres** : le droit ne suffit PAS s'il est assorti d'un domaine. Un domaine
+      signifie « vous pouvez écrire sur CE sous-ensemble » ; or ces opérations ne savent pas se
+      restreindre à un sous-ensemble. Les laisser passer reviendrait à écrire hors du domaine —
+      exactement ce que le domaine interdit. Refus, plutôt qu'une écriture qui déborde.
+
+    **Fail-closed sur le drapeau absent**, contrairement au reste du moteur de droits (base.py,
+    generic.py::_check_rpc_access) qui traite son absence comme un mode système légitime. La
+    différence tient au point d'appel : cette fonction n'est appelée QUE depuis des routes HTTP ou
+    des méthodes appelées à distance (`/call/…`), où `current_db_user` a nécessairement déjà posé le
+    drapeau (dépendance de routeur, garantie au démarrage par `core/route_guard.py`). Un drapeau
+    absent ici ne peut donc signaler qu'un câblage cassé — cas où laisser passer une opération sur
+    l'intégralité des enregistrements serait le pire des comportements.
+    """
+    from backend.app.core.models.base import AccessDeniedError
+
+    if getattr(db, "skolastix_user_id", None) is None:
+        raise RuntimeError(
+            "require_model_access appelée sans db.skolastix_user_id : cette fonction n'est "
+            "appelée que depuis des routes HTTP, où current_db_user pose toujours le drapeau. "
+            "Son absence signale un câblage de routage cassé, pas un mode système légitime."
+        )
+    tablename = model.__tablename__
+    has_access, clause = access_domain_clause(db, model, current_user(db), operation)
+    if not has_access:
+        raise AccessDeniedError(_("Droit « {operation} » refusé sur {tablename}.", operation=operation, tablename=tablename))
+    # clause None = droit total (au moins une ligne ir_model_access sans domaine) ; non-None =
+    # restreint à un sous-ensemble, incompatible avec une action globale.
+    if operation != "read" and clause is not None:
+        raise AccessDeniedError(_(
+            "Cette action porte sur tous les enregistrements de {tablename}, or votre droit « {operation} » "
+            "y est restreint à une partie d'entre eux.", operation=operation, tablename=tablename))
 
 
 def user_has_group(db, name: str) -> bool:

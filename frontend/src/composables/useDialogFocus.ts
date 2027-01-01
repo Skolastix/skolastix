@@ -42,6 +42,10 @@ export function useDialogFocus(container: Ref<HTMLElement | null>, isOpen: Ref<b
       || focusableIn(root).find((el) => el.matches('input, select, textarea'))
       || focusableIn(root).find((el) => !el.matches('.btn-close'))
       || root;
+    // Focus d'ouverture sans geste de l'utilisateur : une liste de choix (combobox) ne se déplie pas
+    // pour autant (2026-12-31 : la liste du premier champ d'une fiche en fenêtre s'ouvrait seule) ;
+    // un clic, une frappe ou ↓ l'ouvrent ensuite (useSearchableDropdown.ts::handleFocus).
+    if (preferred.getAttribute('role') === 'combobox') preferred.dataset.focusSilent = 'true';
     preferred.focus();
   }
 

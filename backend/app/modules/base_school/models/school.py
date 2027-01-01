@@ -1,17 +1,22 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Date, Float, ForeignKey
-from sqlalchemy.orm import relationship
-from backend.app.core.models.base import Base, requires_access
+from datetime import date
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import Date, ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, constrains, requires_access
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.ref_city import RefCity
+
 
 class School(Base):
     __tablename__ = "schools"
     # Jamais dupliqué seul (architecture.md § 15.AM) : un établissement par base, et son code UAI est obligatoire.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de l'établissement"), "placeholder": N_("ex: Collège Jean Jaurès")})
     student_start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de rentrée des élèves")})
     student_end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de sortie des élèves")})
@@ -41,6 +46,13 @@ class School(Base):
     # écrans listent les enseignants d'un établissement en filtrant sur ce champ.
     # La suppression en cascade ne dépend pas de ces relations non plus : elle parcourt les clés
     # étrangères et leur `ondelete=` (voir CRUDMixin._cascade_delete_dependents, §15.H).
+
+    @constrains("student_start_date", "student_end_date")
+    def _align_period_calendars(self, db):
+        """Les calendriers de périodes suivent la rentrée et la sortie des élèves (period.py)."""
+        from backend.app.modules.base_school.models.period import align_period_calendars
+
+        align_period_calendars(db, self, self.student_start_date, self.student_end_date)
 
     @classmethod
     def test_class_method(cls, db, multiplier: int):

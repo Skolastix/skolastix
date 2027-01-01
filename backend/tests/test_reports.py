@@ -10,13 +10,19 @@ Deux niveaux, comme prévu par le socle :
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models.base import Base, AccessDeniedError
-from backend.app.core.models import (
-    Course, Discipline, Division, Mef, MefDivision, RefGrade, School, Student, Subject,
-    SystemSetting, Timeslot, User, ResGroup, IrModelAccess,
-)
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
+from backend.app.core.models.base import AccessDeniedError, Base
 from backend.app.core.reports import REGISTRY, get_report
 from backend.app.core.reports.base import render_html, render_pdf
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :

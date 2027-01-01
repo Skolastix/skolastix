@@ -1,12 +1,18 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
 import enum
-from typing import List
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, ForeignKey, UniqueConstraint, Table, Enum
-from sqlalchemy.orm import relationship
+from typing import TYPE_CHECKING, Any, Optional
+
+from sqlalchemy import Column, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains
-from backend.app.core.i18n import _, N_
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from sqlalchemy.orm import Session
+
+    from backend.app.modules.base_school.models.period import Period
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
+
 
 class WeekType(str, enum.Enum):
     A = "A"
@@ -34,10 +40,12 @@ preference_periods = Table(
 
 class ResourcePreference(Base):
     __tablename__ = "resource_preferences"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("timeslot",)
     # Jamais dupliqué seul (architecture.md § 15.AM) : grille de vœux d'une ressource, fusionnée à l'écriture.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     resource_type: Mapped[str] = mapped_column(String(30), nullable=False) # 'Teacher', 'Classroom', 'Division', 'NonTeachingStaff', 'Course'
     resource_id: Mapped[int] = mapped_column(Integer, nullable=False)
     timeslot_id: Mapped[int] = mapped_column(Integer, ForeignKey("timeslots.id", ondelete="CASCADE"), nullable=False)
@@ -144,8 +152,9 @@ class ResourcePreference(Base):
             if res:
                 school_id = res.school_id
         elif resource_type == "Course":
-            from backend.app.modules.timetable_base.models.course import Course
             from sqlalchemy import select
+
+            from backend.app.modules.timetable_base.models.course import Course
             res = db.execute(select(Course).filter_by(id=resource_id)).scalars().first()
             if res:
                 school_id = res.school_id
@@ -170,7 +179,7 @@ class ResourcePreference(Base):
                 period_type_id=period_type_id
             ).all()
             
-            grid = {}
+            grid: dict[tuple[str, int], Any] = {}
             for w in ["A", "B"]:
                 for p in type_periods:
                     matched_level = "Neutral"
@@ -203,7 +212,7 @@ class ResourcePreference(Base):
                 ext.delete(db)
 
             # Reconstruire les candidats
-            candidates = []
+            candidates: list[tuple[str, Any, frozenset[int]]] = []
             for w in ["A", "B"]:
                 levels_in_w = set(grid[(w, p.id)] for p in type_periods)
                 for lvl in levels_in_w:
@@ -216,7 +225,7 @@ class ResourcePreference(Base):
                         candidates.append((w, lvl, frozenset(pids)))
 
             # Fusionner A et B en W si possible
-            by_key = {}
+            by_key: dict[tuple[Any, frozenset[int]], list[str]] = {}
             for w, lvl, pids in candidates:
                 by_key.setdefault((lvl, pids), []).append(w)
 
@@ -228,7 +237,7 @@ class ResourcePreference(Base):
 
         else:
             # Cas sans dimension de période (uniquement semaine A/B/W)
-            grid = {}
+            week_grid: dict[str, Any] = {}
             for w in ["A", "B"]:
                 matched_level = "Neutral"
                 best_score = -1
@@ -240,27 +249,27 @@ class ResourcePreference(Base):
                         if score > best_score:
                             best_score = score
                             matched_level = ext.preference_level
-                grid[w] = matched_level
+                week_grid[w] = matched_level
 
             # Appliquer la cible
             target_weeks = ["A", "B"] if week_type == "W" else [week_type]
             for w in target_weeks:
-                grid[w] = level
+                week_grid[w] = level
 
             # Supprimer existants
             for ext in existings:
                 ext.delete(db)
 
             # Reconstruire candidats
-            candidates = []
+            week_candidates: list[tuple[str, Any]] = []
             for w in ["A", "B"]:
-                lvl = grid[w]
+                lvl = week_grid[w]
                 if lvl != "Neutral":
-                    candidates.append((w, lvl))
+                    week_candidates.append((w, lvl))
 
             # Fusionner A et B en W
-            by_lvl = {}
-            for w, lvl in candidates:
+            by_lvl: dict[Any, list[str]] = {}
+            for w, lvl in week_candidates:
                 by_lvl.setdefault(lvl, []).append(w)
 
             for lvl, weeks in by_lvl.items():

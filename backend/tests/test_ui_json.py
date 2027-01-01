@@ -3,9 +3,8 @@ Tests pour la validation d'unicité des IDs de menu dans ui.json (voir
 backend/app/core/api/ui_endpoints.py::validate_menu_ids) — condition nécessaire à la résolution d'un
 chemin d'URL de navigation (ex: /timetable_root/courses_setting/courses_constraints_tab).
 """
-import json
-import os
 import pytest
+
 from backend.app.core.api.ui_endpoints import validate_menu_ids
 
 
@@ -64,6 +63,52 @@ class TestRealUiJson:
                     yield from deeper(node.get("children"), depth + 1)
         assert list(deeper(data, 0)) == []
 
+    def test_default_screens_are_unique_and_show_their_resource(self):
+        # Écran de référence d'une ressource (`defaultFor`, services/screens.ts::screenForResource) :
+        # un seul par ressource — sinon l'ordre du menu trancherait de nouveau en silence —, sur une
+        # feuille qui montre vraiment cette ressource dans l'un de ses panneaux.
+        from backend.app.core.modules.ui import assembled_ui, menus_for_output
+        data = menus_for_output(assembled_ui())
+        owners: dict[str, list[str]] = {}
+        wrong: list[str] = []
+
+        def resources_of(panels):
+            for panel in panels or []:
+                if isinstance(panel, dict):
+                    if panel.get("resourceKey"):
+                        yield panel["resourceKey"]
+                    yield from resources_of(panel.get("panels") or panel.get("children"))
+
+        def walk(nodes):
+            for node in nodes or []:
+                if not isinstance(node, dict):
+                    continue
+                shown = set(resources_of(node.get("panels")))
+                for resource in node.get("defaultFor") or []:
+                    owners.setdefault(resource, []).append(node["id"])
+                    if resource not in shown:
+                        wrong.append(f"{node['id']} ne montre pas {resource}")
+                walk(node.get("children"))
+        shown_by: dict[str, list[str]] = {}
+
+        def count(nodes):
+            for node in nodes or []:
+                if isinstance(node, dict):
+                    for resource in set(resources_of(node.get("panels"))):
+                        shown_by.setdefault(resource, []).append(node["id"])
+                    count(node.get("children"))
+        walk(data)
+        count(data)
+        assert not wrong, wrong
+        assert {resource: ids for resource, ids in owners.items() if len(ids) > 1} == {}
+        from backend.app.core.modules import loaded_modules
+        if "timetable_preparation" in {manifest.name for manifest in loaded_modules()}:
+            # Écran déclaré par timetable_preparation (absent de la passe « socle » de la CI).
+            assert owners.get("services") == ["services_list_setting"]
+        assert owners.get("divisions") == ["divisions_setting"]
+        # Une ressource montrée par plusieurs écrans désigne le sien : l'ordre du menu ne tranche plus.
+        assert sorted(resource for resource, ids in shown_by.items() if len(ids) > 1 and resource not in owners) == []
+
     def test_every_screen_target_exists(self):
         # Les tuiles du tableau de bord (et tout élément qui ouvre un écran) le désignent par l'id
         # de sa feuille de menu (`"screen": "teachers_setting"`). Aplatir un menu (retirer un
@@ -91,7 +136,7 @@ class TestRealUiJson:
 
     def test_every_form_field_exists_in_its_resource(self):
         # Un champ de formulaire dont la clé n'existe pas dans le schéma de sa ressource est ignoré
-        # SANS AUCUN message par la fiche (GenericForm.vue::parseLayoutElement) : constaté sur
+        # SANS AUCUN message par la fiche (frontend form/formLayout.ts::buildLayoutTree) : constaté sur
         # « Classes concernées » des contraintes 2 à 2, déclaré `divisions` au lieu de
         # `division_ids` et donc absent de l'écran — impossible de limiter une contrainte à
         # certaines classes depuis l'interface.

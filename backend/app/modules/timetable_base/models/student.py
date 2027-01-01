@@ -4,11 +4,13 @@ d'emploi du temps aménagé (élève détaché dans un cours, cours non suivi �
 student_course_adjustment.py). Ajoutées à `Student` et `StudentAccompanimentProject` du module
 base_school.
 """
+from typing import TYPE_CHECKING, Optional
+
 from sqlalchemy.orm import Session, object_session, relationship
 
 from backend.app.core.html_text import esc
 from backend.app.core.i18n import N_, _, ngettext
-from backend.app.core.models.base import exposed, requires_access
+from backend.app.core.models.base import batch_value, exposed, requires_access
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.student import Student, StudentAccompanimentProject
 
@@ -22,7 +24,7 @@ def _adjustment_columns(with_project: bool) -> list:
         # Seulement les projets de l'élève de la fiche (`domain` d'Odoo, utils/fieldExpressions.ts).
         columns.append({
             "key": "accompaniment_project_id", "label": N_("Dispositif"), "resource": "student_accompaniment_projects", "editable": True,
-            "domain": [["student_id", "=", {"expr": "parent.id"}]],
+            "domain": [["student_id", "=", {"field": "parent.id"}]],
         })
     columns += [
         {"key": "begin_date", "label": N_("Date de début"), "editable": True},
@@ -35,12 +37,20 @@ def _adjustment_columns(with_project: bool) -> list:
 
 # Lignes passées en grisé (`decoration-muted` d'Odoo), texte du bouton d'ajout.
 _ADJUSTMENT_LIST_OPTIONS = {
-    "decorations": {"muted": "model.state === 'past'"},
+    "decorations": {"muted": [["state", "=", "past"]]},
     "createText": N_("Ajouter un aménagement"),
 }
 
 
-class StudentTimetable(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _StudentExtension = Student
+else:
+    _StudentExtension = ModelExtension
+
+
+class StudentTimetable(_StudentExtension):
     __extends__ = Student
 
     @exposed(info={
@@ -81,6 +91,37 @@ class StudentTimetable(ModelExtension):
             raise ValueError(_("Cours introuvable."))
         assign_staff(db, course, int(row["staff_id"]))
         return {"status": "ok", "mutated": ["courses", "student_accompaniment_projects"]}
+
+    @requires_access("read")
+    def timetable(self, db: Session) -> dict:
+        """
+        Emploi du temps effectif de l'élève pour le filtre « Élèves » du visualiseur et l'onglet
+        « Emploi du temps » de sa fiche, avec les règles de l'emploi du temps imprimé (spec.md) :
+        morceaux réellement suivis, « partiel » pour un cours partiellement remplacé, cours non
+        suivis absents, à la date du jour (ou au premier jour de l'année scolaire).
+
+        Méthode de LECTURE appelée par le mécanisme générique
+        (`POST /api/generic/students/{id}/call/timetable`, décision n° 13 du suivi de l'audit
+        d'architecture) : l'appel générique lit l'élève avec le filtre de lecture du moteur de droits
+        (404 `NOT_FOUND` hors de portée) et exige le droit de lecture de `students` ; le droit de
+        lecture des cours est vérifié ici, comme le faisait l'ancienne route
+        `GET /api/timetable/students/{id}/timetable`.
+        """
+        from backend.app.core.access_control import require_model_access
+        from backend.app.modules.timetable_base.models.course import Course
+        from backend.app.modules.timetable_base.models.student_timetable import fragment_rows, timetable_date
+        require_model_access(db, Course, "read")
+        on_date = timetable_date(db)
+        return {
+            "date": on_date.isoformat(),
+            "student": {
+                "id": self.id,
+                "name": self.display_name,
+                "division": self.division.display_name if self.division else None,
+                "groups": sorted(cp.display_name for cp in self.class_parts),
+            },
+            "fragments": fragment_rows(db, self, on_date),
+        }
 
     # Emploi du temps EFFECTIF de l'élève, aménagements compris (reports/timetable.py).
     __actions__ = [
@@ -125,7 +166,15 @@ def _plan_list(key: str, label: str, apply_label: str) -> dict:
     }
 
 
-class StudentAccompanimentProjectTimetable(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _StudentAccompanimentProjectExtension = StudentAccompanimentProject
+else:
+    _StudentAccompanimentProjectExtension = ModelExtension
+
+
+class StudentAccompanimentProjectTimetable(_StudentAccompanimentProjectExtension):
     __extends__ = StudentAccompanimentProject
 
     # Action « Affecter les accompagnants aux cours » (spec.md, « Accompagnants (AESH) ») : aperçu,
@@ -140,7 +189,7 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
                 "id": "preview",
                 "title": N_("1. Calcul"),
                 "fields": [{"key": "accompaniment_intro_html", "type": "html", "label": " "}],
-                "submitLabel": "Calculer",
+                "submitLabel": N_("Calculer"),
                 "rpc": "rpc_preview_accompaniment",
             },
             {
@@ -152,7 +201,7 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
                     {"key": "accompaniment_skipped_html", "type": "html", "label": " "},
                     _plan_list("accompaniment_removals", N_("Retraits proposés"), N_("Retirer")),
                 ],
-                "submitLabel": "Appliquer",
+                "submitLabel": N_("Appliquer"),
                 "rpc": "rpc_apply_accompaniment",
                 "rpcParams": {"additions": "accompaniment_additions", "removals": "accompaniment_removals"},
             },
@@ -161,7 +210,7 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
                 "title": N_("3. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "accompaniment_result_html", "type": "html", "label": " "}],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
@@ -184,38 +233,63 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
                 line._check_detached_conflicts(db)
         return result
 
-    def _hours(self):
-        """Recalculé à chaque lecture (jamais mis en cache sur l'objet, qui survit aux modifications
-        de l'emploi du temps dans la même session)."""
-        from backend.app.modules.timetable_base.models.accompaniment import AccompanimentHours, accompaniment_hours
-        db = object_session(self)
-        return accompaniment_hours(db, self) if db else AccompanimentHours()
+    # Suivi des heures d'accompagnement : quatre champs calculés EN LOT par une seule méthode
+    # (`@exposed(batch=…)`, architecture.md § 5.H) — une page de projets en quelques requêtes, et la
+    # même méthode pour un projet seul (`batch_value`). Recalculé à chaque lecture, jamais stocké :
+    # la valeur dépend du jour (accompagnants actifs, aménagements en cours).
 
-    @exposed(info={"after": None, "label": N_("Heures de cours"), "type": "duration", "readOnly": True, "help": N_("Heures hebdomadaires de l'élève, aménagements compris (moyenne des semaines A et B). Zéro sans accompagnant actif.")})
+    @classmethod
+    def _compute_accompaniment_hours(cls, db: Session, records: list, fields) -> dict:
+        from backend.app.modules.timetable_base.models.accompaniment import accompaniment_hours_batch
+        hours = accompaniment_hours_batch(db, records)
+        values: dict = {field: {} for field in fields}
+        for project, project_hours in zip(records, hours):
+            notified = project.notified_accompaniment_minutes
+            computed = {
+                "course_minutes": project_hours.course_minutes,
+                "accompanied_minutes": project_hours.accompanied_minutes,
+                "unaccompanied_course_count": len(project_hours.unaccompanied_course_ids),
+                "below_notification": bool(notified) and project_hours.accompanied_minutes < notified,
+            }
+            for field in fields:
+                values[field][project.id] = computed[field]
+        return values
+
+    @classmethod
+    def _search_unaccompanied_course_count(cls, db: Session, operator: str, value) -> list:
+        """Recherche du nombre de cours sans accompagnant (décision n° 20 du suivi de l'audit) : le
+        calcul de la colonne, en lot, pour tous les projets lisibles, comparé en Python — le point à
+        traiter « Projets d'accompagnement dont des cours n'ont aucun accompagnant » et son lien
+        « Ouvrir » (`> 0`) se servent au serveur."""
+        from backend.app.core.models.computed_search import search_by_values
+        return search_by_values(cls, db, "unaccompanied_course_count", operator, value)
+
+    @exposed(batch="_compute_accompaniment_hours", info={"after": None, "label": N_("Heures de cours"), "type": "duration", "readOnly": True, "help": N_("Heures hebdomadaires de l'élève, aménagements compris (moyenne des semaines A et B). Zéro sans accompagnant actif.")})
     @property
     def course_minutes(self) -> int:
-        return self._hours().course_minutes
+        return batch_value(self, "course_minutes", 0)
 
-    @exposed(info={"after": "course_minutes", "label": N_("Heures accompagnées"), "type": "duration", "readOnly": True, "help": N_("Part des heures de cours où au moins un accompagnant actif du projet est affecté au cours.")})
+    @exposed(batch="_compute_accompaniment_hours", info={"after": "course_minutes", "label": N_("Heures accompagnées"), "type": "duration", "readOnly": True, "help": N_("Part des heures de cours où au moins un accompagnant actif du projet est affecté au cours.")})
     @property
     def accompanied_minutes(self) -> int:
-        return self._hours().accompanied_minutes
+        return batch_value(self, "accompanied_minutes", 0)
 
-    @exposed(info={"after": "accompanied_minutes", "label": N_("Cours sans accompagnant"), "type": "number", "readOnly": True})
+    @exposed(batch="_compute_accompaniment_hours", search="_search_unaccompanied_course_count",
+             info={"after": "accompanied_minutes", "label": N_("Cours sans accompagnant"), "type": "number", "readOnly": True})
     @property
     def unaccompanied_course_count(self) -> int:
-        return len(self._hours().unaccompanied_course_ids)
+        return batch_value(self, "unaccompanied_course_count", 0)
 
-    @exposed(info={"after": "unaccompanied_course_count", "label": N_("En dessous de la notification"), "type": "boolean", "readOnly": True, "help": N_("Heures accompagnées inférieures aux heures notifiées.")})
+    @exposed(batch="_compute_accompaniment_hours", info={"after": "unaccompanied_course_count", "label": N_("En dessous de la notification"), "type": "boolean", "readOnly": True, "help": N_("Heures accompagnées inférieures aux heures notifiées.")})
     @property
     def below_notification(self) -> bool:
-        notified = self.notified_accompaniment_minutes
-        return bool(notified) and self._hours().accompanied_minutes < notified
+        return batch_value(self, "below_notification", False)
 
     @exposed(info={"after": None, "label": " ", "type": "html", "readOnly": True, "hidden": True})
     @property
     def accompaniment_intro_html(self) -> str:
         from datetime import date as _date
+
         from backend.app.modules.timetable_base.models.accompaniment import active_staff_links
         links = active_staff_links(self, _date.today())
         if not links:
@@ -241,7 +315,7 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
         }
 
     @requires_access("write")
-    def rpc_apply_accompaniment(self, db: Session, additions: list = None, removals: list = None) -> dict:
+    def rpc_apply_accompaniment(self, db: Session, additions: Optional[list] = None, removals: Optional[list] = None) -> dict:
         from backend.app.modules.timetable_base.models.accompaniment import assign_staff, unassign_staff
         from backend.app.modules.timetable_base.models.course import Course
         done, errors, removed = 0, [], 0

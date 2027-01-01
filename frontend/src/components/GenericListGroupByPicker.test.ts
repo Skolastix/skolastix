@@ -3,15 +3,16 @@
  * champ date revient à chaque niveau avec une maille différente, dans l'ordre choisi, comme Odoo.
  */
 import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import GenericListGroupByPicker from './GenericListGroupByPicker.vue';
+import type { GroupByLevel } from '../composables/listData';
 
 const candidateFields = [
   { key: 'name', label: 'Nom', type: 'text' },
   { key: 'create_date', label: 'Créé le', type: 'text', dateTime: true },
 ];
 
-async function open(modelValue: any[]) {
+async function open(modelValue: GroupByLevel[]) {
   const wrapper = mount(GenericListGroupByPicker, {
     props: { modelValue, candidateFields },
     global: { stubs: { teleport: true } },
@@ -20,8 +21,8 @@ async function open(modelValue: any[]) {
   return wrapper;
 }
 
-function addableKeys(wrapper: any): string[] {
-  return wrapper.findAll('.groupby-add-select option').map((o: any) => o.attributes('value')).filter(Boolean);
+function addableKeys(wrapper: VueWrapper): string[] {
+  return wrapper.findAll('.groupby-add-select option').map((o) => o.attributes('value')).filter((value): value is string => Boolean(value));
 }
 
 describe('GenericListGroupByPicker — plusieurs niveaux sur un champ date', () => {
@@ -34,7 +35,7 @@ describe('GenericListGroupByPicker — plusieurs niveaux sur un champ date', () 
     const wrapper = await open([{ key: 'create_date', granularity: 'month' }]);
     await wrapper.find('.groupby-add-select').setValue('create_date');
     await wrapper.find('.groupby-add-btn').trigger('click');
-    const emitted = wrapper.emitted('update:modelValue')!.at(-1)![0] as any[];
+    const emitted = wrapper.emitted<[GroupByLevel[]]>('update:modelValue')!.at(-1)![0];
     expect(emitted).toEqual([
       { key: 'create_date', granularity: 'month' },
       { key: 'create_date', granularity: 'year' },
@@ -47,13 +48,13 @@ describe('GenericListGroupByPicker — plusieurs niveaux sur un champ date', () 
       { key: 'create_date', granularity: 'week' },
     ]);
     const disabled = (index: number) => wrapper.findAll('.groupby-granularity-select')[index]
-      .findAll('option').filter((o: any) => o.attributes('disabled') !== undefined).map((o: any) => o.attributes('value'));
+      .findAll('option').filter((o) => o.attributes('disabled') !== undefined).map((o) => o.attributes('value'));
     expect(disabled(0)).toEqual(['week']);
     expect(disabled(1)).toEqual(['year']);
   });
 
   it("ne propose plus le champ quand ses cinq mailles sont prises", async () => {
-    const all = ['year', 'quarter', 'month', 'week', 'day'].map(granularity => ({ key: 'create_date', granularity }));
+    const all = (['year', 'quarter', 'month', 'week', 'day'] as const).map(granularity => ({ key: 'create_date', granularity }));
     const wrapper = await open([{ key: 'name' }, ...all]);
     expect(wrapper.find('.groupby-add-select').exists()).toBe(false);
   });

@@ -1,0 +1,1461 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skolastix.app/schemas/ui.schema.json",
+  "title": "ui.json d'un module Skolastix",
+  "description": "Liste d'opérations (UiOperation). Ce qu'elles insèrent est vérifié dans l'arbre assemblé : MenuNode, PanelConfig, ListConfig, FormConfig… (backend/app/core/modules/ui_schema.py).",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/UiOperation"
+  },
+  "$defs": {
+    "ColumnConfig": {
+      "additionalProperties": false,
+      "description": "Réglage d'une colonne d'une liste (`listConfig.columns.<champ>`, GenericList).",
+      "properties": {
+        "visibleByDefault": {
+          "type": "boolean"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "label": {
+          "description": "Libellé de la colonne, à la place de celui du modèle.",
+          "type": "string"
+        },
+        "readOnly": {
+          "$ref": "#/$defs/Condition"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "help": {
+          "type": "string"
+        },
+        "width": {
+          "description": "Largeur en pixels.",
+          "type": "number"
+        },
+        "hideTotal": {
+          "type": "boolean"
+        },
+        "aggregator": {
+          "enum": [
+            "sum",
+            "avg"
+          ],
+          "type": "string"
+        },
+        "sortable": {
+          "type": "boolean"
+        },
+        "filterable": {
+          "type": "boolean"
+        },
+        "listConfig": {
+          "$ref": "#/$defs/ListConfig"
+        }
+      },
+      "title": "ColumnConfig",
+      "type": "object"
+    },
+    "Condition": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/Domain"
+        }
+      ],
+      "description": "Condition d'interface (architecture.md § 5.F) : un booléen, ou un domaine sur l'enregistrement.",
+      "title": "Condition"
+    },
+    "Domain": {
+      "description": "Domaine de recherche (notation préfixée d'Odoo), évalué par utils/domain.ts et par le serveur.",
+      "items": {
+        "anyOf": [
+          {
+            "enum": [
+              "&",
+              "|",
+              "!"
+            ],
+            "type": "string"
+          },
+          {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "=",
+                  "!=",
+                  ">",
+                  "<",
+                  ">=",
+                  "<=",
+                  "in",
+                  "not in",
+                  "like",
+                  "ilike",
+                  "any"
+                ],
+                "type": "string"
+              },
+              {}
+            ],
+            "type": "array"
+          }
+        ]
+      },
+      "title": "Domain",
+      "type": "array"
+    },
+    "DynamicOptionsFilter": {
+      "additionalProperties": false,
+      "description": "Choix d'une relation filtrés par un champ frère (architecture.md § 15.R).",
+      "properties": {
+        "sourceField": {
+          "type": "string"
+        },
+        "filterQueryParam": {
+          "type": "string"
+        },
+        "recordIdQueryParam": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceField",
+        "filterQueryParam"
+      ],
+      "title": "DynamicOptionsFilter",
+      "type": "object"
+    },
+    "FieldRef": {
+      "additionalProperties": false,
+      "description": "Champ placé dans une fiche (`{\"key\": …}`, ou son nom seul) et ce que l'écran en surcharge.",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "type": {
+          "description": "`field`, ou le type du widget (champ d'assistant).",
+          "type": "string"
+        },
+        "label": {
+          "description": "Libellé à la place de celui du modèle ; `null` : aucun libellé.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "help": {
+          "type": "string"
+        },
+        "readOnly": {
+          "$ref": "#/$defs/Condition"
+        },
+        "required": {
+          "$ref": "#/$defs/Condition"
+        },
+        "invisible": {
+          "$ref": "#/$defs/Condition"
+        },
+        "readOnlyExpr": {
+          "$ref": "#/$defs/Condition"
+        },
+        "requiredExpr": {
+          "$ref": "#/$defs/Condition"
+        },
+        "invisibleExpr": {
+          "$ref": "#/$defs/Condition"
+        },
+        "widget": {
+          "type": "string"
+        },
+        "widgetParams": {
+          "$ref": "#/$defs/WidgetParams"
+        },
+        "labelInline": {
+          "type": "boolean"
+        },
+        "fullWidth": {
+          "type": "boolean"
+        },
+        "dynamicOptionsFilter": {
+          "$ref": "#/$defs/DynamicOptionsFilter"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "FieldRef",
+      "type": "object"
+    },
+    "FormConfig": {
+      "additionalProperties": false,
+      "description": "Réglages d'une fiche générique (panneau `GenericForm`).",
+      "properties": {
+        "fields": {
+          "description": "Mise en page : champs, groupes, onglets.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/FieldRef"
+              },
+              {
+                "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/PanelElement"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "editableForm": {
+          "type": "boolean"
+        },
+        "deletable": {
+          "type": "boolean"
+        },
+        "duplicable": {
+          "type": "boolean"
+        },
+        "autoOpenActionId": {
+          "type": "string"
+        },
+        "fixedFields": {
+          "additionalProperties": true,
+          "description": "Valeurs imposées à un nouvel enregistrement de l'écran.",
+          "type": "object"
+        },
+        "neutralValues": {
+          "items": {},
+          "type": "array"
+        },
+        "outline": {
+          "type": "boolean"
+        },
+        "showModifiedBadges": {
+          "type": "boolean"
+        }
+      },
+      "title": "FormConfig",
+      "type": "object"
+    },
+    "GridConfig": {
+      "additionalProperties": false,
+      "description": "Réglages d'une grille d'emploi du temps affichée dans un panneau.",
+      "properties": {
+        "hideSelectors": {
+          "type": "boolean"
+        },
+        "hideWeekSelector": {
+          "type": "boolean"
+        },
+        "hidePeriodSelector": {
+          "type": "boolean"
+        }
+      },
+      "title": "GridConfig",
+      "type": "object"
+    },
+    "LayoutNode": {
+      "additionalProperties": false,
+      "description": "Groupe, onglet, carnet d'onglets, séparateur ou saut de ligne d'une fiche (comme Odoo).",
+      "properties": {
+        "type": {
+          "enum": [
+            "group",
+            "page",
+            "notebook",
+            "separator",
+            "newline",
+            "alert"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "description": "Identifiant visé par les autres modules (`into`), retiré à la sortie.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Titre du groupe, de l'onglet ou du séparateur.",
+          "type": "string"
+        },
+        "col": {
+          "type": "integer"
+        },
+        "span": {
+          "type": "integer"
+        },
+        "highlightActive": {
+          "type": "boolean"
+        },
+        "foldable": {
+          "type": "boolean"
+        },
+        "folded": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "children": {
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/FieldRef"
+              },
+              {
+                "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/PanelElement"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "danger"
+          ],
+          "type": "string"
+        },
+        "invisible": {
+          "$ref": "#/$defs/Condition"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "LayoutNode",
+      "type": "object"
+    },
+    "ListConfig": {
+      "additionalProperties": false,
+      "description": "Réglages d'une liste générique (panneau `GenericList`, liste intégrée, fenêtre de liste).",
+      "properties": {
+        "columns": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ColumnConfig"
+          },
+          "type": "object"
+        },
+        "editableInline": {
+          "type": "boolean"
+        },
+        "allowMultiSelect": {
+          "type": "boolean"
+        },
+        "disableAdd": {
+          "type": "boolean"
+        },
+        "disableDelete": {
+          "type": "boolean"
+        },
+        "disableEditModal": {
+          "type": "boolean"
+        },
+        "disableDuplicate": {
+          "type": "boolean"
+        },
+        "addLabel": {
+          "description": "Texte du bouton d'ajout.",
+          "type": "string"
+        },
+        "defaultOrder": {
+          "description": "Ordre des lignes, comme `default_order` d'Odoo.",
+          "type": "string"
+        },
+        "decorations": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Condition"
+          },
+          "description": "Décorations de ligne (`decoration-*` d'Odoo) : classe (muted, danger…) → condition sur la ligne.",
+          "type": "object"
+        },
+        "selectAllLine": {
+          "description": "Toutes les lignes sélectionnées au premier chargement.",
+          "type": "boolean"
+        },
+        "autoSelectSingle": {
+          "description": "false : ne pas sélectionner d'office l'unique ligne d'une liste principale qui pilote un détail ou une fiche (architecture.md § 15.E).",
+          "type": "boolean"
+        },
+        "showColumnTotals": {
+          "description": "Ligne de total en pied de tableau.",
+          "type": "boolean"
+        },
+        "columnGroups": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "Sur-en-têtes : par colonne, ses libellés du plus englobant au plus précis.",
+          "type": "object"
+        },
+        "frozenColumns": {
+          "description": "Nombre de premières colonnes figées à gauche.",
+          "type": "integer"
+        },
+        "groupBy": {
+          "description": "Regroupement initial : `champ` ou `champ:granularité`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "autoExpandLevel": {
+          "description": "Profondeur de regroupement dépliée au chargement.",
+          "type": "integer"
+        },
+        "autoExpandMaxGroups": {
+          "description": "Garde-fou de `autoExpandLevel` : au-delà de ce nombre de groupes affichés ensemble (la page de groupes, ou les sous-groupes d'un groupe), aucun n'est déplié d'office (50 par défaut).",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "showGroupByWidget": {
+          "type": "boolean"
+        },
+        "showFilterWidget": {
+          "type": "boolean"
+        },
+        "predefinedFilters": {
+          "items": {
+            "$ref": "#/$defs/PredefinedFilter"
+          },
+          "type": "array"
+        },
+        "rowActions": {
+          "items": {
+            "$ref": "#/$defs/RowAction"
+          },
+          "type": "array"
+        },
+        "disablePagination": {
+          "description": "`true` : toutes les lignes, sans barre de pagination (une liste servie par le serveur lit toutes les pages).",
+          "type": "boolean"
+        },
+        "immediateInlineUpdate": {
+          "description": "Annonce chaque changement de cellule aussitôt (liste en mémoire), sans attendre la sortie de la ligne.",
+          "type": "boolean"
+        },
+        "treeBy": {
+          "description": "Champ many2one auto-référent de la vue arbre.",
+          "type": "string"
+        },
+        "filterFromMasterField": {
+          "type": "string"
+        },
+        "filterByField": {
+          "type": "string"
+        },
+        "filters": {
+          "additionalProperties": true,
+          "description": "Filtres d'égalité de la route de liste (`{champ: valeur}`).",
+          "type": "object"
+        }
+      },
+      "title": "ListConfig",
+      "type": "object"
+    },
+    "MenuAction": {
+      "additionalProperties": false,
+      "description": "Feuille « action » : un clic ouvre l'assistant `actionId` de `resourceKey`.",
+      "properties": {
+        "resourceKey": {
+          "type": "string"
+        },
+        "actionId": {
+          "type": "string"
+        },
+        "autoOpenWhenEmpty": {
+          "description": "Ressource : tant qu'elle est vide, l'action s'ouvre d'elle-même.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "resourceKey",
+        "actionId"
+      ],
+      "title": "MenuAction",
+      "type": "object"
+    },
+    "MenuNode": {
+      "additionalProperties": false,
+      "description": "Entrée du menu : une rubrique (`children`), un écran (`panels`) ou une action.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "backgroundColor": {
+          "type": "string"
+        },
+        "borderColor": {
+          "description": "Teinte du module, sur une racine du menu : un nom de la palette contrôlée (tokens.css).",
+          "enum": [
+            "teal",
+            "slate",
+            "violet",
+            "raspberry"
+          ],
+          "type": "string"
+        },
+        "sequence": {
+          "type": "integer"
+        },
+        "groups": {
+          "description": "Balise de droits : groupes qui voient l'entrée.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "guide": {
+          "description": "Page du guide en ligne (et ancre) qui traite cet écran.",
+          "type": "string"
+        },
+        "guided": {
+          "description": "Rubrique guidée : pastilles d'état et compteurs de ses étapes.",
+          "type": "boolean"
+        },
+        "step": {
+          "description": "Étape du tableau de bord que suit ce sous-groupe d'une rubrique guidée.",
+          "type": "string"
+        },
+        "wideScreenOnly": {
+          "description": "Entrée masquée sur les écrans de moins de 640 px.",
+          "type": "boolean"
+        },
+        "layout": {
+          "description": "Panneaux côte à côte, ou empilés.",
+          "enum": [
+            "VERTICAL",
+            "HORIZONTAL"
+          ],
+          "type": "string"
+        },
+        "defaultFor": {
+          "description": "Écran de référence de ces ressources (resourceKey) : celui qu'ouvrent « Ouvrir dans l'écran », le lien vers un enregistrement lié, une tuile ou l'assistant, et dont la fiche en fenêtre reprend la mise en page — l'action par défaut d'un modèle dans Odoo. Un seul écran par ressource.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "children": {
+          "items": {
+            "$ref": "#/$defs/MenuNode"
+          },
+          "type": "array"
+        },
+        "panels": {
+          "items": {
+            "$ref": "#/$defs/PanelConfig"
+          },
+          "type": "array"
+        },
+        "action": {
+          "$ref": "#/$defs/MenuAction",
+          "description": "Feuille « action » : un clic ouvre un assistant, sans changer d'écran."
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "title": "MenuNode",
+      "type": "object"
+    },
+    "PanelConfig": {
+      "additionalProperties": false,
+      "description": "Panneau d'un écran : un composant du socle (liste, fiche…) ou d'un module — ou un **conteneur**\n(architecture.md § 15, « Panneaux imbriqués ») : sans composant, il porte sa propre disposition\n(`layout`) et ses propres panneaux (`panels`), pour poser par exemple une liste et une fiche côte\nà côte au-dessus d'un tableau. Les rôles (liste principale, détail, fiche) ne dépendent pas de\nla place d'un panneau : l'écran lit ses panneaux à plat.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "component": {
+          "type": "string"
+        },
+        "layout": {
+          "enum": [
+            "VERTICAL",
+            "HORIZONTAL"
+          ],
+          "type": "string"
+        },
+        "panels": {
+          "items": {
+            "$ref": "#/$defs/PanelConfig"
+          },
+          "type": "array"
+        },
+        "resourceKey": {
+          "type": "string"
+        },
+        "width": {
+          "type": "string"
+        },
+        "height": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "role": {
+          "const": "detail",
+          "type": "string"
+        },
+        "placeholderText": {
+          "type": "string"
+        },
+        "bare": {
+          "type": "boolean"
+        },
+        "listConfig": {
+          "$ref": "#/$defs/ListConfig"
+        },
+        "formConfig": {
+          "$ref": "#/$defs/FormConfig"
+        },
+        "pivotConfig": {
+          "$ref": "#/$defs/PivotConfig"
+        },
+        "gridConfig": {
+          "$ref": "#/$defs/GridConfig"
+        },
+        "tiles": {
+          "items": {
+            "$ref": "#/$defs/TileConfig"
+          },
+          "type": "array"
+        },
+        "recordId": {
+          "type": "integer"
+        },
+        "invalidates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "PanelConfig",
+      "type": "object"
+    },
+    "PanelElement": {
+      "additionalProperties": false,
+      "description": "Panneau fourni par un module, affiché dans une fiche (`\"type\": \"panel\"`).",
+      "properties": {
+        "type": {
+          "const": "panel",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "component": {
+          "type": "string"
+        },
+        "resourceKey": {
+          "type": "string"
+        },
+        "gridConfig": {
+          "$ref": "#/$defs/GridConfig"
+        },
+        "placeholderText": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "component"
+      ],
+      "title": "PanelElement",
+      "type": "object"
+    },
+    "PivotCell": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "aggregate",
+            "list"
+          ],
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "agg": {
+          "type": "string"
+        },
+        "detail": {
+          "$ref": "#/$defs/ListConfig",
+          "description": "Cellule « liste » : fenêtre ouverte par le crayon, réglée comme une liste (colonnes, actions par ligne…). Titrée « ligne — colonne », sans ajout, suppression, barre de regroupement ni de filtre ; une case d'un seul enregistrement ouvre directement sa fiche (fenêtre large). Sans ce réglage, la fenêtre liste le champ de la cellule, modifiable."
+        }
+      },
+      "required": [
+        "type",
+        "field"
+      ],
+      "title": "PivotCell",
+      "type": "object"
+    },
+    "PivotColumn": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "agg": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "field",
+        "agg"
+      ],
+      "title": "PivotColumn",
+      "type": "object"
+    },
+    "PivotConfig": {
+      "additionalProperties": false,
+      "description": "Réglages d'un tableau croisé (panneau `GenericPivot`).",
+      "properties": {
+        "row": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PivotDimension"
+            },
+            {
+              "items": {
+                "$ref": "#/$defs/PivotDimension"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/PivotColumn"
+          },
+          "type": "array"
+        },
+        "matrix": {
+          "$ref": "#/$defs/PivotMatrix"
+        },
+        "colorField": {
+          "type": "string"
+        },
+        "allowSelection": {
+          "type": "boolean"
+        },
+        "selectionLabel": {
+          "type": "string"
+        },
+        "frozenColumns": {
+          "description": "Nombre de premières colonnes figées à gauche (en-têtes de ligne puis mesures fixes).",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "showColumnTotals": {
+          "description": "Ligne de total en pied de tableau.",
+          "type": "boolean"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain",
+          "description": "Filtre fixe, appliqué à toute lecture du tableau."
+        },
+        "predefinedFilters": {
+          "description": "Filtres prédéfinis du bouton « Filtrer » (comme `listConfig.predefinedFilters`).",
+          "items": {
+            "$ref": "#/$defs/PredefinedFilter"
+          },
+          "type": "array"
+        },
+        "showFilterWidget": {
+          "description": "false : pas de bouton « Filtrer » (ni filtres prédéfinis, ni filtres personnalisés).",
+          "type": "boolean"
+        },
+        "showColumnPicker": {
+          "description": "false : pas de bouton « Colonnes » (masquer des colonnes, colonnes et lignes vides).",
+          "type": "boolean"
+        },
+        "hideEmptyColumns": {
+          "description": "Colonnes vides masquées au chargement.",
+          "type": "boolean"
+        },
+        "hideEmptyRows": {
+          "description": "Lignes vides masquées au chargement.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "row",
+        "matrix"
+      ],
+      "title": "PivotConfig",
+      "type": "object"
+    },
+    "PivotDimension": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "explode": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field"
+      ],
+      "title": "PivotDimension",
+      "type": "object"
+    },
+    "PivotMatrix": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "cell": {
+          "$ref": "#/$defs/PivotCell"
+        },
+        "groupBy": {
+          "description": "Champ de la ressource qui range les colonnes sous un en-tête commun (ex. le niveau d'un MEF), avec un sous-total par groupe ; chaque groupe se plie et se déplie.",
+          "type": "string"
+        },
+        "groupsFolded": {
+          "description": "Groupes de colonnes pliés au chargement (sous-total seul).",
+          "type": "boolean"
+        },
+        "groupByChoices": {
+          "description": "Regroupements proposés par le bouton « Regrouper les colonnes » (champs de la ressource), en plus d'« Aucun regroupement » ; `groupBy` est celui du chargement. Sans cette clé, pas de bouton.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "orderBy": {
+          "description": "Champs de la ressource qui ordonnent les colonnes, avant leur libellé ; un lien suit l'ordre déclaré de sa cible (ex. le niveau : 6EME avant TERMINALE).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "field",
+        "cell"
+      ],
+      "title": "PivotMatrix",
+      "type": "object"
+    },
+    "PredefinedFilter": {
+      "additionalProperties": false,
+      "description": "Filtre prédéfini du widget « Filtrer » (`listConfig.predefinedFilters`).",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "group": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "domain"
+      ],
+      "title": "PredefinedFilter",
+      "type": "object"
+    },
+    "RelationColumn": {
+      "additionalProperties": false,
+      "description": "Colonne d'un widget relationnel (`widgetParams.columns`, utils/relationColumns.ts).",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "optional": {
+          "enum": [
+            "show",
+            "hide"
+          ],
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "readOnly": {
+          "$ref": "#/$defs/Condition"
+        },
+        "widget": {
+          "type": "string"
+        },
+        "aggregator": {
+          "enum": [
+            "sum",
+            "avg"
+          ],
+          "type": "string"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "context": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "invisibleExpr": {
+          "$ref": "#/$defs/Condition"
+        },
+        "type": {
+          "type": "string"
+        },
+        "resource": {
+          "type": "string"
+        },
+        "emptyText": {
+          "description": "Ce qu'une valeur vide veut dire (« Toutes »).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "RelationColumn",
+      "type": "object"
+    },
+    "RowAction": {
+      "additionalProperties": false,
+      "description": "Bouton sur chaque ligne d'une liste (`listConfig.rowActions`) : appelle la méthode `method`\ndu modèle, **ou** ouvre l'enregistrement de la ligne (`open` : `new` en fenêtre, `current` sur\nl'écran de la ressource, comme `open_form_view` et le `target` des actions d'Odoo ; architecture.md\n§ « Actions par ligne des listes ») ; `domain` : la ligne doit le satisfaire ; `confirm` :\nquestion posée avant l'appel.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "open": {
+          "enum": [
+            "new",
+            "current"
+          ],
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "confirm": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "RowAction",
+      "type": "object"
+    },
+    "TileCategory": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {},
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "title": "TileCategory",
+      "type": "object"
+    },
+    "TileCenter": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        }
+      },
+      "title": "TileCenter",
+      "type": "object"
+    },
+    "TileCompare": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "minutes",
+            "hours",
+            "count"
+          ],
+          "type": "string"
+        },
+        "resourceKey": {
+          "type": "string"
+        },
+        "allowedField": {
+          "type": "string"
+        },
+        "allowedUnit": {
+          "enum": [
+            "minutes",
+            "hours",
+            "count"
+          ],
+          "type": "string"
+        },
+        "allowedLabel": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "label",
+        "resourceKey",
+        "allowedField"
+      ],
+      "title": "TileCompare",
+      "type": "object"
+    },
+    "TileConfig": {
+      "additionalProperties": false,
+      "description": "Tuile d'un tableau de bord (panneau `GenericDashboard`, architecture.md § 28.Q).",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "description": "`step`, `counter`, `donut` ou `stats`.",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "sequence": {
+          "type": "integer"
+        },
+        "groups": {
+          "description": "Balise de droits : groupes qui voient la tuile.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "resourceKey": {
+          "type": "string"
+        },
+        "screen": {
+          "type": "string"
+        },
+        "badge": {
+          "description": "false : le point à traiter ne compte pas dans le compteur du menu de son écran (il reste au tableau de bord, avec son lien).",
+          "type": "boolean"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "deferred": {
+          "type": "boolean"
+        },
+        "step": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "blocking",
+            "error",
+            "warning"
+          ],
+          "type": "string"
+        },
+        "startedDomain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "detail": {
+          "$ref": "#/$defs/TileDetail"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/TileSegment"
+          },
+          "type": "array"
+        },
+        "outside": {
+          "$ref": "#/$defs/TileOutside"
+        },
+        "center": {
+          "$ref": "#/$defs/TileCenter"
+        },
+        "unit": {
+          "enum": [
+            "minutes",
+            "hours",
+            "count"
+          ],
+          "type": "string"
+        },
+        "compare": {
+          "$ref": "#/$defs/TileCompare"
+        },
+        "field": {
+          "type": "string"
+        },
+        "weightField": {
+          "type": "string"
+        },
+        "groupBy": {
+          "type": "string"
+        },
+        "categories": {
+          "items": {
+            "$ref": "#/$defs/TileCategory"
+          },
+          "type": "array"
+        },
+        "overDomain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "populationLabel": {
+          "type": "string"
+        },
+        "singleRecordAction": {
+          "description": "Action du modèle ouverte directement sur la ligne, au clic, quand la tuile n'en compte qu'une.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "TileConfig",
+      "type": "object"
+    },
+    "TileDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "totalDomain": {
+          "$ref": "#/$defs/Domain"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "TileDetail",
+      "type": "object"
+    },
+    "TileOutside": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "label"
+      ],
+      "title": "TileOutside",
+      "type": "object"
+    },
+    "TileSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "tone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "label"
+      ],
+      "title": "TileSegment",
+      "type": "object"
+    },
+    "UiMove": {
+      "additionalProperties": false,
+      "properties": {
+        "into": {
+          "type": "string"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "before_field": {
+          "type": "string"
+        },
+        "after_field": {
+          "type": "string"
+        }
+      },
+      "title": "UiMove",
+      "type": "object"
+    },
+    "UiOperation": {
+      "additionalProperties": false,
+      "description": "Une opération d'un `ui.json` : où agir (`menu`, `panel`, `path`) et quoi faire (une action).",
+      "properties": {
+        "menu": {
+          "type": "string"
+        },
+        "panel": {
+          "type": "string"
+        },
+        "path": {
+          "description": "JSONPath (RFC 9535).",
+          "type": "string"
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "collection": {
+          "enum": [
+            "children",
+            "panels",
+            "fields",
+            "columns",
+            "tiles"
+          ],
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "into": {
+          "type": "string"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "before_field": {
+          "type": "string"
+        },
+        "after_field": {
+          "type": "string"
+        },
+        "insert": {},
+        "attributes": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "replace": {},
+        "move": {
+          "$ref": "#/$defs/UiMove"
+        },
+        "remove": {
+          "type": "boolean"
+        }
+      },
+      "title": "UiOperation",
+      "type": "object"
+    },
+    "WidgetParams": {
+      "additionalProperties": false,
+      "description": "Options d'un widget (`widgetParams`) ; chaque widget lit celles qui le concernent.",
+      "properties": {
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/RelationColumn"
+          },
+          "type": "array"
+        },
+        "listConfig": {
+          "$ref": "#/$defs/ListConfig"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain"
+        },
+        "context": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "decorations": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Condition"
+          },
+          "type": "object"
+        },
+        "defaultOrder": {
+          "type": "string"
+        },
+        "createText": {
+          "type": "string"
+        },
+        "create": {
+          "$ref": "#/$defs/Condition"
+        },
+        "edit": {
+          "$ref": "#/$defs/Condition"
+        },
+        "delete": {
+          "$ref": "#/$defs/Condition"
+        },
+        "openScreen": {
+          "description": "Écran (id d'une feuille du menu) ouvert par le widget.",
+          "type": "string"
+        },
+        "openTarget": {
+          "type": "string"
+        },
+        "avatarField": {
+          "type": "string"
+        },
+        "photoWidth": {
+          "type": "number"
+        },
+        "photoRatio": {
+          "type": "number"
+        },
+        "minField": {
+          "type": "string"
+        },
+        "maxField": {
+          "type": "string"
+        },
+        "includeEmpty": {
+          "type": "boolean"
+        },
+        "countLabel": {
+          "type": "string"
+        },
+        "crossRowExclusiveColumn": {
+          "type": "string"
+        },
+        "crossRowMaxRowsByMode": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "emptyText": {
+          "description": "Texte affiché quand le widget n'a aucun choix à proposer (boutons radio).",
+          "type": "string"
+        },
+        "optionColumns": {
+          "description": "Nombre de colonnes des choix (boutons radio en cartes).",
+          "type": "integer"
+        }
+      },
+      "title": "WidgetParams",
+      "type": "object"
+    }
+  }
+}

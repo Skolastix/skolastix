@@ -9,7 +9,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
@@ -18,8 +18,11 @@ vi.mock('../services/api', async (importOriginal) => ({
 
 import GenericList from './GenericList.vue';
 import SearchableSelect from './SearchableSelect.vue';
+import type { FieldDef } from '../types/ui';
 
 const SUBJECTS = [{ value: 10, label: 'Mathématiques' }, { value: 11, label: 'Français' }];
+// `noCreate` n'est pas déclaré par le schéma des ui.json : la liste le passe tel quel au widget.
+const WIDGET_PARAMS = { noCreate: true } as FieldDef['widgetParams'];
 
 async function mountList() {
   setActivePinia(createPinia());
@@ -27,7 +30,7 @@ async function mountList() {
     props: {
       title: 'courses',
       columns: [{ key: 'subject_id', label: 'Matière' }],
-      fields: [{ key: 'subject_id', label: 'Matière', type: 'select', resource: 'subjects', options: SUBJECTS, widgetParams: { noCreate: true } }] as any,
+      fields: [{ key: 'subject_id', label: 'Matière', type: 'select', resource: 'subjects', options: SUBJECTS, widgetParams: WIDGET_PARAMS }],
       items: [{ id: 1, subject_id: 10 }],
     },
     attachTo: document.body,
@@ -52,7 +55,7 @@ describe('GenericList — relations dans les cellules', () => {
     // Sans commit : la valeur attend le départ du focus de la ligne.
     expect(w.emitted('update-item')).toBeUndefined();
     select.vm.$emit('commit');
-    expect(w.emitted('update-item')?.[0]).toEqual([{ id: 1, subject_id: 11 }]);
+    expect(w.emitted('update-item')?.[0]?.[0]).toEqual({ id: 1, subject_id: 11 });
     w.unmount();
   });
 });

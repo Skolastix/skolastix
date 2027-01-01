@@ -1,15 +1,23 @@
 """Attributs français ajoutés par le module base_school_french (voir specs/archive/plan_modularite.md § 6.3)."""
-from typing import Optional
+from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, Date, ForeignKey, Integer, String, true as sa_true
+from sqlalchemy import Boolean, Date, ForeignKey, Integer, String
+from sqlalchemy import true as sa_true
 from sqlalchemy.orm import mapped_column, relationship
 
+from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.teacher import Teacher
-from backend.app.core.i18n import N_
+
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _TeacherExtension = Teacher
+else:
+    _TeacherExtension = ModelExtension
 
 
-class TeacherFrench(ModelExtension):
+class TeacherFrench(_TeacherExtension):
     __extends__ = Teacher
 
     # --- Données administratives ---

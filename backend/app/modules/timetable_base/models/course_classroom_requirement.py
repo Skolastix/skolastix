@@ -1,9 +1,15 @@
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, validates
+from typing import TYPE_CHECKING
+
+from sqlalchemy import ForeignKey, Integer
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy import Integer, ForeignKey, UniqueConstraint
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship, validates
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
-from backend.app.core.i18n import _, N_
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.timetable_base.models.classroom import Classroom
+    from backend.app.modules.timetable_base.models.course import Course
 
 
 class CourseClassroomRequirement(Base):
@@ -15,27 +21,30 @@ class CourseClassroomRequirement(Base):
     ou à un cours enfant.
     """
     __tablename__ = "course_classroom_requirements"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("classroom",)
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple cours/salle (recopiée avec son cours).
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Cours")})
     # Immuable après création (voir _validate_classroom_id_immutable) : seule quantity peut
     # évoluer sur une ligne existante — "résoudre" une exigence de groupe en une salle précise se
     # fait toujours en créant une NOUVELLE ligne (voir room_solver.py::_write_back_classroom_assignment),
     # jamais en réattribuant classroom_id sur la ligne existante.
-    classroom_id: Mapped[int] = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Salle ou groupe de salles"), "readOnlyExpr": "model.id != null && !String(model.id).startsWith('new_')"})
+    classroom_id: Mapped[int] = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Salle ou groupe de salles"), "readOnlyExpr": [["id", "!=", False]]})
     # readOnlyExpr référence classroom_is_group (champ calculé ci-dessous, jamais stocké) : sur une
     # salle-feuille précise (pas un groupe), quantity vaut toujours 1 (voir _validate_leaf_quantity)
     # — le champ doit donc être en lecture seule dans ce cas, pas seulement rejeté après coup.
-    # `model.id != null && !String(model.id).startsWith('new_')` en tête (même garde que
-    # classroom_id ci-dessus) : classroom_is_group est calculé côté serveur, donc absent du
+    # `["id", "!=", False]` en tête (même garde que classroom_id ci-dessus ; l'identifiant
+    # provisoire « new_… » d'une ligne pas encore créée vaut « faux » dans une condition, voir
+    # utils/fieldExpressions.ts) : classroom_is_group est calculé côté serveur, donc absent du
     # brouillon local d'une ligne pas encore créée ('new_...') — sans cette garde, quantity
     # resterait bloqué en lecture seule tant que la ligne n'a pas fait un premier aller-retour
     # serveur, empêchant de choisir un groupe de salles ET sa quantité dans le même geste. Le
     # garde-fou métier réel reste _validate_leaf_quantity ci-dessous, qui s'applique quoi qu'il
     # arrive à la création.
-    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Nombre de salles"), "min": 1, "readOnlyExpr": "model.id != null && !String(model.id).startsWith('new_') && !model.classroom_is_group"})
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Nombre de salles"), "min": 1, "readOnlyExpr": [["id", "!=", False], ["classroom_is_group", "=", False]]})
 
     # Attribut Python transitoire, PAS une colonne (pas de Mapped[...]/mapped_column) : jamais
     # persisté, jamais présent sur une ligne rechargée depuis la base. Passé explicitement par
@@ -48,9 +57,19 @@ class CourseClassroomRequirement(Base):
     # côté ORM, par un CourseClassroomRequirement.create() identique.
     _skip_ancestor_decrement: bool = False
 
-    __table_args__ = (
-        UniqueConstraint("course_id", "classroom_id", name="uq_course_classroom_requirement"),
-    )
+    # Attribut Python transitoire, comme le précédent : ligne écrite par un CALCUL (sortie du moteur
+    # CLASSROOM_ASSIGNMENT, pipeline « Optimiser »), passée explicitement par l'appelant
+    # (classroom_assignment_common.py::write_back_classroom_assignment_requirements). Le contrôle de
+    # double réservation (_check_room_not_double_booked) ne vaut que pour la SAISIE MANUELLE : le
+    # résultat d'un calcul n'est pas revalidé à l'enregistrement (décision du 2026-12-29, audit
+    # d'architecture SEP-1, liste « Écarté »). Un champ commençant par « _ » n'est jamais accepté de
+    # l'API générique : un utilisateur ne peut pas s'en servir pour passer outre.
+    _solver_result: bool = False
+
+    _unique = [
+        ("uq_course_classroom_requirement", ("course_id", "classroom_id"),
+         N_("Cette salle est déjà demandée pour ce cours.")),
+    ]
 
     course: Mapped["Course"] = relationship("Course", back_populates="classroom_requirements")
     # viewonly : Course est le seul propriétaire au sens CRUDMixin (collection possédée sur
@@ -65,14 +84,14 @@ class CourseClassroomRequirement(Base):
         return f"{room_name} x{self.quantity}" if self.quantity > 1 else room_name
 
     # Champ calculé, jamais stocké — exposé uniquement pour que quantity.readOnlyExpr (ci-dessus)
-    # puisse le lire par ligne (`model.classroom_is_group`) côté liste : `model` n'y porte que les
+    # puisse le lire par ligne (condition `["classroom_is_group", "=", False]`) côté liste : `model` n'y porte que les
     # champs de CETTE ligne (classroom_id est un simple id, pas l'objet Classroom complet), donc le
     # fait "est-ce un groupe" doit être embarqué directement sur la ligne pour être disponible à
-    # l'évaluation de l'expression sans aller-retour serveur supplémentaire.
+    # l'évaluation de la condition sans aller-retour serveur supplémentaire.
     # info={"hidden": True} : marqueur générique (pas un nom de champ en dur côté frontend, voir
     # GenericListModal.vue) — jamais sa propre colonne visible, seulement une donnée de support
-    # pour une expression readOnlyExpr d'un AUTRE champ.
-    @exposed(info={"hidden": True})
+    # pour la condition readOnlyExpr d'un AUTRE champ.
+    @exposed(info={"hidden": True}, depends=("classroom.children_classrooms",))
     @property
     def classroom_is_group(self) -> bool:
         return bool(self.classroom.children_classrooms)
@@ -81,6 +100,55 @@ class CourseClassroomRequirement(Base):
     def _validate_leaf_quantity(self, db: Session):
         if not self.classroom.children_classrooms and self.quantity != 1:
             raise ValueError(_("Une exigence sur une salle précise (pas un groupe) ne peut porter que sur une seule salle (quantity=1)."))
+
+    @constrains('course_id', 'classroom_id')
+    def _check_room_not_double_booked(self, db: Session):
+        """
+        Double réservation d'une salle en saisie manuelle (audit d'architecture du 2026-12-29,
+        SEP-1, vérifié en vague 1) : une exigence sur une salle-FEUILLE ajoutée SEULE à un cours
+        déjà placé (`POST /api/generic/course_classroom_requirements` : liste intégrée des salles,
+        import) n'était pas contrôlée — `Course.validate_placement_conflicts` ne se déclenche que
+        quand le COURS change (créneau, durée, `classroom_requirement_ids`…). Même règle que lui
+        (`Course._conflict_query_builder` : même jour, heures qui se recouvrent, hiérarchie,
+        alternance A/B, périodes), restreinte à cette salle ; même erreur
+        (`PlacementConflictError`, cours gênants listés).
+
+        Pas de contrôle pour une exigence de GROUPE de salles (sa faisabilité relève du calcul,
+        comme dans validate_placement_conflicts), pour un cours non placé, ni pour une ligne écrite
+        par un calcul (`_solver_result`, voir sa définition).
+        """
+        if self._solver_result:
+            return
+        course = self.course
+        if course is None or course.timeslot_id is None or self.classroom is None:
+            return
+        if self.classroom.children_classrooms:
+            return
+        from backend.app.modules.timetable_base.models.course import Course, PlacementConflictError
+        from backend.app.modules.timetable_base.models.timeslot import Timeslot
+
+        timeslot = db.get(Timeslot, course.timeslot_id)
+        if timeslot is None:
+            return
+        start = timeslot.minutes_from_midnight
+        conflict_query = course._conflict_query_builder(db, timeslot, start, start + course.duration_minutes)
+        blocking = conflict_query(Course.classroom_requirements.any(CourseClassroomRequirement.classroom_id == self.classroom_id)).all()
+        if not blocking:
+            return
+        room = {"type": "classroom", "id": self.classroom_id, "name": self.classroom.display_name}
+        raise PlacementConflictError(
+            _("Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"),
+            [{
+                "course_id": other.id,
+                "name": other.display_name,
+                "pinned": bool(other.is_pinned),
+                "timeslot_id": other.timeslot_id,
+                "week_type": getattr(other.week_type, "value", other.week_type),
+                "duration_minutes": other.duration_minutes,
+                "resources": [room],
+            } for other in blocking],
+            course=course,
+        )
 
     @validates('classroom_id')
     def _validate_classroom_id_immutable(self, key, value):
@@ -135,7 +203,6 @@ class CourseClassroomRequirement(Base):
         flag est propagé tel quel à l'appel récursif de l'étape 1 : si le parent a lui-même un
         parent, la même unité ne doit pas non plus y être décomptée deux fois.
         """
-        from backend.app.modules.timetable_base.models.classroom import Classroom
         from backend.app.modules.timetable_base.models.classroom_closure import is_descendant_or_equal
 
         course = self.course

@@ -6,6 +6,7 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compressPngs } from '../../../tools/media/compress_png.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -122,6 +123,8 @@ export async function capture(page, { docFile, id, caption, subdir, locator, cli
   } else {
     await page.screenshot({ path: absPath, clip });
   }
+  // Compressée sans perte visible avant d'être versionnée (tools/media/compress_png.py, audit TRANS-2).
+  compressPngs(absPath);
 
   const relPath = `screenshots/${subdir}/${id}.png`;
   const marker = `<!-- SCREENSHOT: ${id} -->`;

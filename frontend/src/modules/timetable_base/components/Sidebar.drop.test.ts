@@ -7,15 +7,16 @@ import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import Sidebar from './Sidebar.vue';
+import type { Course } from '../types';
 
 const course = (id: number, timeslot_id: number | null, is_pinned = false) => ({
   id, timeslot_id, is_pinned, parent_id: null, duration_minutes: 60, teacher_ids: [], division_ids: [],
 });
 
-function monter(draggedCourse: any) {
+function monter(draggedCourse: ReturnType<typeof course>) {
   setActivePinia(createPinia());
   return mount(Sidebar, {
-    props: { courses: [course(1, null)] as any, teachers: [], divisions: [], draggedCourse },
+    props: { courses: [course(1, null)] as unknown as Course[], teachers: [], divisions: [], draggedCourse: draggedCourse as unknown as Course },
     global: { stubs: { CourseCard: true, BaseIcon: true } },
   });
 }

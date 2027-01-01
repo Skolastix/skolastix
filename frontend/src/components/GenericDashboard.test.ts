@@ -7,18 +7,23 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 
 const fetchAll = vi.fn();
-vi.mock('../services/api', () => ({ fetchAllGenericItems: (key: string) => fetchAll(key) }));
+const fetchList = vi.fn();
+vi.mock('../services/api', () => ({ fetchAllGenericItems: (key: string) => fetchAll(key), fetchGenericList: (...args: unknown[]) => fetchList(...args) }));
 vi.mock('../services/screens', () => ({
   loadScreens: async () => [{ id: 'courses_list_tab', path: ['timetable_root', 'courses_list_tab'], title: 'Cours', resources: ['courses'] }],
-  screenById: (screens: any[], id: string) => screens.find((screen) => screen.id === id),
-  screenUrl: (screen: any, options: any) => `/${screen.path.join('/')}?domain=${JSON.stringify(options.domain)}`,
+  screenById: (screens: Screen[], id: string) => screens.find((screen) => screen.id === id),
+  screenUrl: (screen: Screen, options: { domain?: unknown }) => `/${screen.path.join('/')}?domain=${JSON.stringify(options.domain)}`,
 }));
 const navigate = vi.fn();
-vi.mock('../modules/registry', () => ({ getAppHost: () => ({ navigate }), getModuleTile: () => null }));
+const triggerAction = vi.fn();
+vi.mock('../modules/registry', () => ({ getAppHost: () => ({ navigate, triggerAction }), getModuleTile: () => null }));
 
 import GenericDashboard from './GenericDashboard.vue';
+import { QUERY_CLIENT_CONFIG } from '../services/queryClientConfig';
+import type { Screen } from '../services/screens';
+import type { TileConfig } from '../types/ui';
 
-const DATA: Record<string, any[]> = {
+const DATA: Record<string, Array<Record<string, unknown>>> = {
   courses: [
     { id: 1, status: 'PLACED' },
     { id: 2, status: 'UNPLACED' },
@@ -27,7 +32,7 @@ const DATA: Record<string, any[]> = {
   divisions: [{ id: 1 }],
 };
 
-const TILES: any[] = [
+const TILES: TileConfig[] = [
   { id: 'school', type: 'step', sequence: 10, title: 'Établissement', resourceKey: 'divisions',
     detail: { label: '%{count} classes' } },
   { id: 'placement', type: 'step', sequence: 40, title: 'Placement', resourceKey: 'courses',
@@ -39,10 +44,10 @@ const TILES: any[] = [
   { id: 'mystery', type: 'sparkline', sequence: 90, title: 'Mystère' },
 ];
 
-async function mountDashboard(tiles = TILES) {
+async function mountDashboard(tiles = TILES, queryClient = new QueryClient()) {
   const wrapper = mount(GenericDashboard, {
     props: { tiles },
-    global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] },
+    global: { plugins: [[VueQueryPlugin, { queryClient }]] },
   });
   for (let i = 0; i < 4; i += 1) await flushPromises();
   return wrapper;
@@ -124,5 +129,34 @@ describe('GenericDashboard', () => {
     ]);
     expect(wrapper.text()).toContain('« Secret » : chargement impossible.');
     expect(wrapper.findAll('.counter-tile')).toHaveLength(1);
+  });
+
+  it('revisité : les chiffres du cache s\'affichent aussitôt, puis sont relus au serveur (décision n° 19)', async () => {
+    const client = new QueryClient({ ...QUERY_CLIENT_CONFIG });
+    (await mountDashboard(TILES, client)).unmount();
+    let release!: (value: unknown) => void;
+    fetchAll.mockClear();
+    fetchAll.mockImplementation(async (key: string) => {
+      if (key === 'courses') return new Promise((resolve) => { release = resolve; });
+      return { total: DATA[key].length, items: DATA[key] };
+    });
+    const wrapper = await mountDashboard(TILES, client);
+    expect(fetchAll.mock.calls.map(([key]) => key).sort()).toEqual(['courses', 'divisions']);
+    expect(wrapper.findAll('.counter-tile').map((tile) => tile.find('.counter-count').text())).toEqual(['2']);
+    const courses = [...DATA.courses, { id: 4, status: 'UNPLACED' }];
+    release({ total: courses.length, items: courses });
+    for (let i = 0; i < 4; i += 1) await flushPromises();
+    expect(wrapper.findAll('.counter-tile').map((tile) => tile.find('.counter-count').text())).toEqual(['3']);
+  });
+
+  it('une seule ligne et une action déclarée : l\'action s\'ouvre sur cette ligne au lieu de la liste', async () => {
+    fetchList.mockResolvedValue({ total: 1, items: [{ id: 2 }] });
+    const tiles: TileConfig[] = [{ id: 'one', type: 'counter', sequence: 40, severity: 'blocking', title: 'À décomposer',
+      resourceKey: 'courses', domain: [['id', '=', 2]], screen: 'courses_list_tab', singleRecordAction: 'compose_course' }];
+    const wrapper = await mountDashboard(tiles);
+    await wrapper.find('.counter-open').trigger('click');
+    for (let i = 0; i < 3; i += 1) await flushPromises();
+    expect(triggerAction).toHaveBeenCalledWith({ resourceKey: 'courses', actionId: 'compose_course', recordId: 2 });
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

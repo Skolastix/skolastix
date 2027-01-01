@@ -32,12 +32,14 @@
 </template>
 
 <script setup lang="ts">
+import type { StyleValue } from 'vue';
+
 defineProps<{
   modelValue: boolean;
   disabled?: boolean;
   isDivergent?: boolean;
   isModified?: boolean;
-  wrapperStyle?: any;
+  wrapperStyle?: StyleValue;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31). Hors
   // formulaire (pas de <label for>), ariaLabel nomme l'interrupteur.
   inputId?: string;
@@ -139,6 +141,17 @@ input:focus-visible + .slider {
 
 .slider.round:before {
   border-radius: 50%;
+}
+
+/* Édition groupée (BooleanField.vue) : valeurs différentes, ou valeur changée — anneau autour de
+   l'interrupteur, en plus de la piste. */
+.switch-divergent {
+  opacity: 0.6;
+}
+
+.switch-modified {
+  box-shadow: 0 0 0 3px var(--color-warning-border);
+  border-radius: var(--radius-pill);
 }
 
 .switch-divergent .slider {

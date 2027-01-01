@@ -20,8 +20,9 @@ def on_startup(app):
         start_local_executor(lock_timeout=15.0)
     else:
         # Rien à démarrer, mais un exécuteur absent doit se voir dès le démarrage du site.
-        from backend.app.modules.timetable_solver.models.executor_channel import ExecutorUnavailableError, call
         import logging
+
+        from backend.app.modules.timetable_solver.models.executor_channel import ExecutorUnavailableError, call
         try:
             call("ping")
         except ExecutorUnavailableError as error:

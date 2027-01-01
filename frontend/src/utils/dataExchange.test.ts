@@ -3,8 +3,9 @@ import {
   childLabel, childPath, isExpandable, MAX_PATH_DEPTH, pasteToImportUpload, templateColumns,
 } from './dataExchange';
 import { tsvToTable } from './clipboardTable';
+import type { ExchangeField } from '../services/api';
 
-const field = (kind: any, resource: string | null = null) => ({
+const field = (kind: ExchangeField['kind'], resource: string | null = null): ExchangeField => ({
   name: 'x', label: 'X', kind, resource, importable: true, exportable: true, required: false,
 });
 

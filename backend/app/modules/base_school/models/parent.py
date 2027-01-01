@@ -1,17 +1,28 @@
-from typing import Optional
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Enum, false as sa_false
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import Boolean, Enum, ForeignKey, Integer, String
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+
+from backend.app.core.i18n import N_
 from backend.app.core.models.base import Base
 from backend.app.core.models.user import HasUserAccount
-from backend.app.core.i18n import N_
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
+from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
+    from backend.app.modules.base_school.models.ref_city import RefCity
+    from backend.app.modules.base_school.models.ref_country import RefCountry
+    from backend.app.modules.base_school.models.ref_job import RefJob
+    from backend.app.modules.base_school.models.ref_title import RefTitle
+    from backend.app.modules.base_school.models.student import StudentParentLink
 
 
 class Parent(HasUserAccount, HasDocumentLanguage, Base):
     __tablename__ = "parents"
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom")})
     first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})
     gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())

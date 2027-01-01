@@ -104,11 +104,8 @@ export function deviceLabel(): string {
   return system ? `${browser} — ${system}` : browser;
 }
 
+// Une réponse en échec a déjà levé une `ApiError` dans `apiFetch` (message du serveur).
 async function json<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    const detail = await response.json().catch(() => null);
-    throw new Error(detail?.detail || response.statusText);
-  }
   return response.json() as Promise<T>;
 }
 

@@ -1,0 +1,68 @@
+# Configuration des analyseurs statiques Python (audit d'architecture du 2026-12-29, TRANS-2
+# point 1). Ce fichier ne décrit PAS un paquet : l'application s'installe par install.sh et les
+# fichiers verrouillés de backend/ (specs/architecture.md § 27.A). Outils installés par
+# backend/requirements-dev.txt (`./install.sh --dev`).
+#
+# La CI ne bloque que les NOUVELLES erreurs : tools/quality/ratchet.py compare le résultat aux
+# compteurs versionnés de tools/quality/baselines/ (specs/architecture.md § 9.M). Après avoir
+# corrigé des erreurs existantes, resserrer la référence :
+#
+#   backend/.venv/bin/python tools/quality/ratchet.py ruff --update
+#   backend/.venv/bin/python tools/quality/ratchet.py mypy --update
+
+[tool.ruff]
+# Versions de Python prises en charge : 3.11 et plus (fichiers verrouillés compilés pour 3.11).
+target-version = "py311"
+# Mise en forme (`ruff format`) non imposée pour l'instant : elle réécrirait tout le dépôt.
+line-length = 120
+
+[tool.ruff.lint]
+# Jeu réduit, « en commençant doux » : vraies erreurs (F : noms indéfinis, imports et variables
+# inutilisés, redéfinitions…), ordre des imports (I), et `except Exception:` trop large (BLE001),
+# en avertissement seulement (ratchet.py ne le bloque jamais, il le signale).
+select = ["F", "I", "BLE001"]
+
+[tool.ruff.lint.isort]
+# `backend` est le paquet de l'application (paquet d'espace de noms, importé depuis la racine).
+known-first-party = ["backend"]
+
+[tool.mypy]
+# Progressif : le socle (backend/app/core), puis les modules ramenés à zéro, un lot à la fois,
+# sans exiger d'annotations ; les autres modules importés sont lus pour leurs types, mais leurs
+# erreurs ne sont pas rapportées. Étendre module par module (ajouter le dossier à `files`, socle
+# d'abord, puis `ratchet.py mypy --update`) ; leurs tests (`*/tests/`) restent hors de la portée.
+# Règles de typage des modules : specs/architecture/09-tests.md § M.
+python_version = "3.12"
+files = [
+    "backend/app/core",
+    "backend/app/modules/base_school",
+    "backend/app/modules/base_school_french",
+    "backend/app/modules/llm_base",
+    "backend/app/modules/timetable_base",
+    "backend/app/modules/timetable_french",
+    "backend/app/modules/timetable_preparation",
+    "backend/app/modules/timetable_solver",
+]
+# `backend` n'a pas d'__init__.py : les noms de modules partent de la racine du dépôt.
+explicit_package_bases = true
+namespace_packages = true
+# tools/quality/stubs : stub local minimal des génériques Java des flux de contraintes de Timefold
+# (joiners, collecteurs), sans lequel mypy n'infère pas les lambdas du moteur Timefold
+# (09-tests.md § M, quatrième lot).
+mypy_path = [".", "tools/quality/stubs"]
+follow_imports = "silent"
+ignore_missing_imports = true
+# Les fonctions sans annotation ne sont pas vérifiées (défaut de mypy) : rien n'est exigé d'un
+# code qui n'a pas encore de types.
+check_untyped_defs = false
+# `@exposed(...)` s'écrit AU-DESSUS de `@property` (core/models/base.py::exposed) : il remplace la
+# propriété par une sous-classe de `property` qui porte `info`, que lit le schéma de l'API. mypy
+# refuse par principe tout décorateur posé sur `@property` (il ne connaît que les siens) ; la
+# propriété reste vue comme telle, sa valeur typée `Any`. Voir specs/architecture/09-tests.md § M.
+disable_error_code = ["prop-decorator"]
+# Une variable locale peut changer de type d'une étape à l'autre d'une fonction (`existing` désigne
+# une matière, puis un MEF, puis un enseignant dans les boucles successives d'un import) : mypy la
+# retype à chaque affectation au lieu de garder le type de la première.
+allow_redefinition = true
+warn_unused_configs = true
+exclude = ["/tests/"]

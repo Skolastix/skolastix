@@ -24,7 +24,10 @@ NUM_ENVOI (fait par le wizard, une fois le fichier réellement généré).
 """
 import pathlib
 from datetime import date as _date
+from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET
+
+from backend.app.core.i18n import _
 
 ROOT_TAG = "IMPORT_ELEVES"
 VERSION = "1.3"
@@ -66,9 +69,10 @@ def eligible_and_excluded_students(db, school) -> tuple:
     `exclus` une liste de (Student, motif).
     """
     from sqlalchemy import and_, or_
-    from backend.app.modules.base_school.models.student import Student
+
     from backend.app.modules.base_school.models.division import Division
     from backend.app.modules.base_school.models.mef import Mef
+    from backend.app.modules.base_school.models.student import Student
 
     # L'établissement d'un élève est celui de sa classe ; un élève sans classe (pré-rentrée,
     # spec.md §6ter) lui est rattaché par son MEF, et part sans groupe.
@@ -83,10 +87,10 @@ def eligible_and_excluded_students(db, school) -> tuple:
     eligibles, exclus = [], []
     for student in candidats:
         if not student.siecle_id:
-            exclus.append((student, "jamais importé depuis SIECLE (aucun identifiant SIECLE connu)"))
+            exclus.append((student, _("jamais importé depuis SIECLE (aucun identifiant SIECLE connu)")))
             continue
         if not student.birth_date:
-            exclus.append((student, "date de naissance inconnue"))
+            exclus.append((student, _("date de naissance inconnue")))
             continue
         eligibles.append((student, len(_groupes_actifs(student))))
     return eligibles, exclus
@@ -101,24 +105,28 @@ def validate_against_schema(contenu: str):
     try:
         schema.validate(contenu)
     except xmlschema.XMLSchemaValidationError as exc:
-        raise ElevesExportError(
+        raise ElevesExportError(_(
             "Le fichier produit ne respecte pas le schéma attendu — c'est une anomalie interne, "
-            f"aucun fichier n'a été transmis. Détail : {exc}"
-        ) from exc
+            "aucun fichier n'a été transmis. Détail : {detail}", detail=exc,
+        )) from exc
 
 
 def build_import_eleves(db, school, date_export: _date, num_envoi: int, validate: bool = True) -> str:
     """Sérialise l'export d'un établissement et renvoie le contenu XML."""
-    from backend.app.core.models.system_setting import SystemSetting
+    if TYPE_CHECKING:
+        # Vu avec les méthodes qu'y ajoutent les modules (core/modules/extension.py, « Typage »).
+        from backend.app.modules.base_school_french.models.settings import SystemSettingSiecle as SystemSetting
+    else:
+        from backend.app.core.models.system_setting import SystemSetting
 
     if not school.student_end_date:
-        raise ElevesExportError(
+        raise ElevesExportError(_(
             "La date de sortie des élèves n'est pas renseignée sur la fiche établissement "
             "— indispensable pour DATE_FIN_GROUPE. Complétez-la (fiche Établissement, "
             "rubrique Rentrée) avant de générer ce fichier."
-        )
+        ))
 
-    eligibles, _ = eligible_and_excluded_students(db, school)
+    eligibles, _excluded = eligible_and_excluded_students(db, school)
 
     racine = ET.Element(ROOT_TAG, {"VERSION": VERSION})
     parametres = ET.SubElement(racine, "PARAMETRES")

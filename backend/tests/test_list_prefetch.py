@@ -16,11 +16,15 @@ from sqlalchemy import event
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.database import current_db_user, get_db
-from backend.app.core.models import Division, Mef, MefDivision, RefGrade, School, Student, SystemSetting
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
 from backend.app.main import app
+from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import ClassPart, Partition
-from backend.app.modules.base_school.models.student import StudentClassPartLink
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student, StudentClassPartLink
 from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french")

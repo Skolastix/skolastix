@@ -1,5 +1,5 @@
 <template>
-  <!-- Texte long dans une cellule de liste (FormField.multiline, colonne `Text`, GenericListRow) :
+  <!-- Texte long dans une cellule de liste (FieldDef.multiline, colonne `Text`, GenericListRow) :
        au repos, la première ligne, le texte entier au survol (title) ; en saisie, la zone s'agrandit
        sur place jusqu'à son contenu, et la ligne du tableau avec elle. Entrée valide (comme les
        autres cellules), Maj+Entrée va à la ligne. En lecture seule, un texte d'une ligne terminé par

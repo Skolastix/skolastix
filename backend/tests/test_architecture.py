@@ -78,3 +78,67 @@ def test_modules_import_only_their_dependencies():
                 if module and module not in allowed:
                     offenders.append(f"{relative}:{line} importe le module {module}, absent des dépendances de {name}")
     assert not offenders, "\n".join(offenders)
+
+
+REPO = APP.parents[1]
+
+
+def _owner(dotted: str):
+    """Module Skolastix d'un chemin pointé (`base_school`…), `core` pour le socle, sinon None."""
+    parts = dotted.split(".")
+    if parts[:3] == ["backend", "app", "core"]:
+        return "core"
+    return _module_of(dotted)
+
+
+def _python_files(*roots: Path):
+    for root in roots:
+        for path in sorted(root.rglob("*.py")):
+            if not {"rust", "java_heatmap_hook", "node_modules", ".venv", "__pycache__", "build", "dist"} & set(path.parts):
+                yield path
+
+
+def test_no_business_model_imported_from_core_models():
+    """
+    `backend.app.core.models` ne donne que les modèles du socle (audit MOD-4) : un modèle métier
+    s'importe depuis son module, pour que le test ci-dessus voie la dépendance. Son `__getattr__`
+    refuse déjà ces imports à l'exécution ; ce test attrape aussi ceux qu'aucune exécution ne
+    parcourt (import dans une fonction rarement appelée, outil, test ignoré).
+    """
+    offenders = []
+    for path in _python_files(REPO / "backend", REPO / "desktop", REPO / "tools"):
+        for dotted, line, names in _imports(path):
+            if dotted == "backend.app.core.models" and set(names) - CORE_MODEL_NAMES - CORE_MODEL_FILES:
+                offenders.append(f"{path.relative_to(REPO)}:{line} importe "
+                                 f"{sorted(set(names) - CORE_MODEL_NAMES - CORE_MODEL_FILES)} depuis backend.app.core.models")
+    assert not offenders, "\n".join(offenders)
+
+
+def test_core_models_refuses_business_model_with_its_path():
+    """Le refus à l'exécution nomme le bon chemin."""
+    import pytest
+
+    with pytest.raises(ImportError, match=r"from backend\.app\.modules\.base_school\.models\.teacher import Teacher"):
+        # Par `exec` : écrit en toutes lettres, l'import serait (à raison) relevé par le test ci-dessus.
+        exec("from backend.app.core.models import Teacher")
+
+
+def test_no_private_name_imported_from_another_module():
+    """
+    Un nom en `_x` est privé à son module (audit MOD-4) : un autre module (ou un module, depuis le
+    socle) qui en a besoin le reçoit comme API publique, sans tiret bas et documentée
+    (`base_school.models.group.partition_code`…). `_` (traduction) n'est pas un nom privé.
+    """
+    offenders = []
+    for path in _python_files(APP):
+        own = _owner(".".join(path.relative_to(REPO).with_suffix("").parts))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (isinstance(node, ast.ImportFrom) and node.module):
+                continue
+            source = _owner(node.module)
+            if source is None or source == own:
+                continue
+            for alias in node.names:
+                if alias.name.startswith("_") and alias.name != "_" and not alias.name.startswith("__"):
+                    offenders.append(f"{path.relative_to(APP).as_posix()}:{node.lineno} importe {alias.name} de {node.module}")
+    assert not offenders, "\n".join(offenders)

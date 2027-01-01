@@ -2,21 +2,14 @@ import { createApp, h } from 'vue'
 import { createPinia } from 'pinia'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import { createRouter, createWebHistory, RouterView } from 'vue-router'
-import App from './App.vue'
-import SelectDatabase from './pages/SelectDatabase.vue'
-import Login from './pages/Login.vue'
-import MasterLogin from './pages/MasterLogin.vue'
-import AdminConsole from './pages/AdminConsole.vue'
-import PasswordResetRequest from './pages/PasswordResetRequest.vue'
-import PasswordResetConfirm from './pages/PasswordResetConfirm.vue'
-import PasswordChange from './pages/PasswordChange.vue'
-import NotificationSettings from './pages/NotificationSettings.vue'
+import { routes } from './routes'
 import DemoBanner from './components/DemoBanner.vue'
 import './assets/main.css'
 import { gettext, initI18n } from './i18n'
 import { applyDatabaseFromUrl, registerServiceWorker } from './services/pwa'
 import { installTouchDragBridge } from './utils/touchDragBridge'
 import { applyStoredTheme } from './composables/useTheme'
+import { QUERY_CLIENT_CONFIG } from './services/queryClientConfig'
 
 // Clic sur une notification (architecture.md § 32.E) : l'adresse peut désigner la base de l'écran.
 applyDatabaseFromUrl()
@@ -27,19 +20,14 @@ applyStoredTheme()
 // d'administration — voir architecture.md, "Architecture de routage HTTP") : App.vue garde sa
 // propre navigation interne (urlState.ts, NotebooksTree.vue), inchangée, montée derrière une route
 // générique qui capture tout le reste.
+//
+// Chaque page, App.vue comprise, est chargée à la demande (audit FRONT-6 point 3) : la page de
+// connexion ne télécharge plus toute l'application, ni l'application la console d'instance. Le
+// fichier d'entrée ne garde que Vue, le routeur, Pinia, TanStack Query, l'internationalisation et le
+// thème (routes.ts, testé).
 const router = createRouter({
   history: createWebHistory(),
-  routes: [
-    { path: '/select-database', component: SelectDatabase },
-    { path: '/login', component: Login },
-    { path: '/login/master', component: MasterLogin },
-    { path: '/password-reset/request', component: PasswordResetRequest },
-    { path: '/password-reset/confirm', component: PasswordResetConfirm },
-    { path: '/password-change', component: PasswordChange },
-    { path: '/notifications', component: NotificationSettings },
-    { path: '/admin', component: AdminConsole },
-    { path: '/:pathMatch(.*)*', component: App },
-  ],
+  routes,
 })
 
 // Racine : le bandeau d'instance de démonstration (vide ailleurs, voir DemoBanner.vue), puis
@@ -48,16 +36,9 @@ const router = createRouter({
 const app = createApp({ render: () => [h(DemoBanner), h(RouterView)] })
 app.use(router)
 app.use(createPinia())
-app.use(VueQueryPlugin, {
-  queryClientConfig: {
-    defaultOptions: {
-      queries: {
-        staleTime: 60 * 1000, // 1 minute
-        refetchOnWindowFocus: false,
-      },
-    },
-  },
-})
+// Cache TanStack Query : données périmées dès leur lecture, métadonnées gardées pour la session
+// (services/queryClientConfig.ts, décision n° 19 du suivi de l'audit).
+app.use(VueQueryPlugin, { queryClientConfig: QUERY_CLIENT_CONFIG })
 // Traductions : `$gettext` & co. dans les gabarits (vue3-gettext, voir i18n.ts).
 app.use(gettext)
 // Langue de l'interface (voir i18n.ts) : connue avant le montage, les composants rendent

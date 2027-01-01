@@ -2,19 +2,23 @@
 Volumes horaires annexes (ARA, ARE, missions, autres établissements), totaux d'heures, plafond HSA,
 incompatibilités et préférences de niveau des enseignants (module timetable_preparation).
 """
-from datetime import date, datetime, time
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, Date, JSON, ForeignKey, Table, true as sa_true, Enum, false as sa_false
-from sqlalchemy.orm import relationship, Session
-from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+from typing import TYPE_CHECKING, Optional, cast
+
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, Table
+from sqlalchemy import false as sa_false
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import Base, related_field, constrains, onchange, exposed
-from backend.app.core.models.user import HasUserAccount
-
 from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
-from backend.app.core.i18n import _, N_
 
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
+    from backend.app.modules.timetable_preparation.models.ref_ara import RefAra
+    from backend.app.modules.timetable_preparation.models.ref_are import RefAre
+    from backend.app.modules.timetable_preparation.models.ref_pacte_mission import RefPacteMission
+    from backend.app.modules.timetable_preparation.models.ref_particular_mission import RefParticularMission
 
 # Incompatibilité entre deux enseignants (portée : jamais dans la même équipe pédagogique, voir
 # backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py) — stockée dans UN SEUL sens (teacher_id ->
@@ -37,7 +41,7 @@ teacher_incompatibilities = Table(
 class TeacherAra(Base):
     __tablename__ = "teacher_aras"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_ara_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_aras.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("ARA")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
@@ -54,7 +58,7 @@ class TeacherAra(Base):
 class TeacherAre(Base):
     __tablename__ = "teacher_ares"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_are_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_ares.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("ARE")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
@@ -71,7 +75,7 @@ class TeacherAre(Base):
 class TeacherParticularMission(Base):
     __tablename__ = "teacher_particular_missions"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_particular_mission_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_particular_missions.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Mission particulière")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
@@ -88,7 +92,7 @@ class TeacherParticularMission(Base):
 class TeacherPacteMission(Base):
     __tablename__ = "teacher_pacte_missions"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_pacte_mission_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Mission Pacte")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
@@ -105,7 +109,7 @@ class TeacherPacteMission(Base):
 class TeacherOtherSchool(Base):
     __tablename__ = "teacher_other_schools"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_external_school_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_external_schools.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Autre établissement")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
@@ -119,7 +123,18 @@ class TeacherOtherSchool(Base):
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne autre établissement")
 
 
-class TeacherPlanning(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    # Vu avec ce qu'y ajoute timetable_base, dont ce module dépend (courses…).
+    from backend.app.modules.timetable_base.models.teacher import TeacherTimetable
+
+    _TeacherExtension = TeacherTimetable
+else:
+    _TeacherExtension = ModelExtension
+
+
+class TeacherPlanning(_TeacherExtension):
     __extends__ = Teacher
 
     # Plafond HSA (palier 2 de capacité, voir backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py) — distinct
@@ -162,7 +177,7 @@ class TeacherPlanning(ModelExtension):
         if any(t.id == self.id for t in self.incompatible_teachers):
             raise ValueError(_("Un enseignant ne peut pas être déclaré incompatible avec lui-même."))
 
-        from sqlalchemy import select, insert, delete
+        from sqlalchemy import delete, insert, select
         current_ids = {t.id for t in self.incompatible_teachers}
         mirrored_ids = {
             row[0] for row in db.execute(
@@ -201,68 +216,104 @@ class TeacherPlanning(ModelExtension):
     def _discipline_majeure_id(self) -> Optional[int]:
         """
         Discipline dont l'apport (discipline_lines) est le plus important pour ce professeur —
-        toujours calculée sur l'ENSEMBLE de ses lignes, jamais filtrée par le contexte ambiant.
+        toujours calculée sur l'ENSEMBLE de ses lignes, jamais filtrée par discipline.
         Sert de référence pour ventiler ARE/ARA/missions/dons de service à une discipline précise
         quand l'apport d'un enseignant est réparti sur plusieurs disciplines (voir spec.md — TODO
         d'origine : "l'ARE/ARA/mission particulière/mission PACTE/dons de service sont rattachés
         à la discipline dont l'apport est le plus important").
         """
-        lines = self.discipline_lines
+        # `Teacher.discipline_lines` est une liste de `TeacherDiscipline` (invariante : non
+        # redéclarable en `list[TeacherDisciplinePlanning]`) ; les lignes portent bien
+        # `duration_minutes` (TeacherDisciplinePlanning, plus bas).
+        lines = cast("list[TeacherDisciplinePlanning]", self.discipline_lines)
         if not lines:
             return None
         return max(lines, key=lambda l: l.duration_minutes or 0).discipline_id
 
-    def _filter_discipline_id(self) -> Optional[int]:
-        from sqlalchemy.orm import object_session
-        return getattr(object_session(self), "filter_discipline_id", None)
-
-    def _sum_lines_by_own_discipline(self, lines) -> int:
+    def _sum_lines_by_own_discipline(self, lines, discipline_id: Optional[int] = None) -> int:
         """Chaque ligne porte sa propre discipline_id (ex: discipline_lines) — filtrage ligne à
-        ligne, pas de recours à la discipline majeure."""
-        filter_discipline_id = self._filter_discipline_id()
-        if filter_discipline_id is None:
+        ligne, pas de recours à la discipline majeure. Sans discipline : toutes les lignes."""
+        if discipline_id is None:
             return sum(l.duration_minutes or 0 for l in lines)
-        return sum(l.duration_minutes or 0 for l in lines if l.discipline_id == filter_discipline_id)
+        return sum(l.duration_minutes or 0 for l in lines if l.discipline_id == discipline_id)
 
-    def _sum_lines_by_discipline_majeure(self, lines) -> int:
+    def _sum_lines_by_discipline_majeure(self, lines, discipline_id: Optional[int] = None) -> int:
         """Ces lignes (ARE/ARA/missions/dons de service) ne portent aucune discipline propre —
-        attribuées en bloc à la discipline majeure du professeur (tout ou rien)."""
-        filter_discipline_id = self._filter_discipline_id()
-        if filter_discipline_id is not None and filter_discipline_id != self._discipline_majeure_id:
+        attribuées en bloc à la discipline majeure du professeur (tout ou rien). Sans discipline :
+        toutes les lignes."""
+        if discipline_id is not None and discipline_id != self._discipline_majeure_id:
             return 0
         return sum(l.duration_minutes or 0 for l in lines)
 
-    @exposed(info={"after": "display_name", "label": N_("Heures dans sa discipline"), "type": "duration", "readOnly": True})
+    def durations_for_discipline(self, discipline_id: int) -> dict[str, int]:
+        """
+        Part de CETTE discipline dans les volumes horaires annexes du professeur — pour la synthèse
+        TRMD (trmd_synthesis.py) et la capacité de l'affectation automatique
+        (teacher_assignment_solver.py) : heures dans la discipline (ses lignes), ARE, ARA, missions et
+        heures données à un autre établissement (toutes, si c'est sa discipline majeure ; rien
+        sinon). Les champs stockés du même nom, eux, totalisent toutes les disciplines.
+        """
+        return {
+            "discipline_duration_minutes": self._sum_lines_by_own_discipline(self.discipline_lines, discipline_id),
+            "are_duration_minutes": self._sum_lines_by_discipline_majeure(self.are_lines, discipline_id),
+            "ara_duration_minutes": self._sum_lines_by_discipline_majeure(self.ara_lines, discipline_id),
+            "particular_mission_duration_minutes": self._sum_lines_by_discipline_majeure(self.particular_mission_lines, discipline_id),
+            "pacte_mission_duration_minutes": self._sum_lines_by_discipline_majeure(self.pacte_mission_lines, discipline_id),
+            "other_school_duration_minutes": self._sum_lines_by_discipline_majeure(self.other_school_lines, discipline_id),
+        }
+
+    # Volumes horaires et heures du professeur : champs calculés STOCKÉS (core/models/stored.py,
+    # architecture.md § 5.I) — des colonnes tenues à jour par l'ORM quand une ligne, un cours ou ce
+    # qu'il lit change, donc triables, filtrables et regroupables au serveur (points à traiter
+    # « enseignants en sous-service / sur-service » du tableau de bord). Totaux de TOUTES les
+    # disciplines ; la part d'une discipline se lit par `durations_for_discipline`.
+    @exposed(store=True, depends=("discipline_lines.duration_minutes",),
+             info={"after": None, "label": N_("Heures dans sa discipline"), "type": "duration", "readOnly": True})
     @property
     def discipline_duration_minutes(self) -> int:
         return self._sum_lines_by_own_discipline(self.discipline_lines)
 
-    @exposed(info={"after": "discipline_duration_minutes", "label": N_("ARE"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=("are_lines.duration_minutes",),
+             info={"after": "discipline_duration_minutes", "label": N_("ARE"), "type": "duration", "readOnly": True})
     @property
     def are_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.are_lines)
 
-    @exposed(info={"after": "are_duration_minutes", "label": N_("ARA"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=("ara_lines.duration_minutes",),
+             info={"after": "are_duration_minutes", "label": N_("ARA"), "type": "duration", "readOnly": True})
     @property
     def ara_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.ara_lines)
 
-    @exposed(info={"after": "ara_duration_minutes", "label": N_("Mission particulière"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=("particular_mission_lines.duration_minutes",),
+             info={"after": "ara_duration_minutes", "label": N_("Mission particulière"), "type": "duration", "readOnly": True})
     @property
     def particular_mission_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.particular_mission_lines)
 
-    @exposed(info={"after": "particular_mission_duration_minutes", "label": N_("Mission Pacte"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=("pacte_mission_lines.duration_minutes",),
+             info={"after": "particular_mission_duration_minutes", "label": N_("Mission Pacte"), "type": "duration", "readOnly": True})
     @property
     def pacte_mission_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.pacte_mission_lines)
 
-    @exposed(info={"after": "pacte_mission_duration_minutes", "label": N_("Heures données à un autre établissement"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=("other_school_lines.duration_minutes",),
+             info={"after": "pacte_mission_duration_minutes", "label": N_("Heures données à un autre établissement"), "type": "duration", "readOnly": True})
     @property
     def other_school_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.other_school_lines)
 
-    @exposed(info={"after": "other_school_duration_minutes", "label": N_("Heures enseignées (brutes)"), "type": "duration", "readOnly": True})
+    # Ce que lisent les heures enseignées (Course.week_fraction compris) : durée, alternance,
+    # périodes et leurs dates, cours enfants (un cours composé ne compte que par ses enfants).
+    _TAUGHT_DEPENDS = (
+        "courses.duration_minutes", "courses.week_type", "courses.children",
+        "courses.periods.start_date", "courses.periods.end_date",
+        "courses.period_type.periods.start_date", "courses.period_type.periods.end_date",
+    )
+    _WEIGHTED_DEPENDS = _TAUGHT_DEPENDS + ("courses.weighting_coefficient_ref.weighting_coefficient",)
+
+    @exposed(store=True, depends=_TAUGHT_DEPENDS,
+             info={"after": "other_school_duration_minutes", "label": N_("Heures enseignées (brutes)"), "type": "duration", "readOnly": True})
     @property
     def taught_raw_duration_minutes(self) -> int:
         """Moyenne hebdomadaire des cours réels (placés ou non) rattachés au professeur, hors cours
@@ -272,14 +323,21 @@ class TeacherPlanning(ModelExtension):
         répartition « une semaine sur deux » pour moitié. Arrondi une seule fois, sur la somme."""
         return round(sum(c.duration_minutes * c.week_fraction() for c in self.courses if not c.children))
 
-    @exposed(info={"after": "taught_raw_duration_minutes", "label": N_("Heures enseignées (pondérées)"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=_WEIGHTED_DEPENDS,
+             info={"after": "taught_raw_duration_minutes", "label": N_("Heures enseignées (pondérées)"), "type": "duration", "readOnly": True})
     @property
     def taught_weighted_duration_minutes(self) -> int:
         def coefficient(course) -> float:
             return course.weighting_coefficient_ref.weighting_coefficient if course.weighting_coefficient_ref else 1.0
         return round(sum(c.duration_minutes * c.week_fraction() * coefficient(c) for c in self.courses if not c.children))
 
-    @exposed(info={"after": "taught_weighted_duration_minutes", "label": N_("HSA (surservice, si > 0) / Sous-service (si < 0)"), "type": "duration", "readOnly": True})
+    # Déclaré APRÈS les champs qu'il additionne (stockés eux aussi, recalculés avant lui dans le
+    # même passage) ; ses dépendances sont la réunion des leurs.
+    @exposed(store=True, depends=_WEIGHTED_DEPENDS + (
+                 "discipline_lines.duration_minutes", "are_lines.duration_minutes", "ara_lines.duration_minutes",
+                 "other_school_lines.duration_minutes",
+             ),
+             info={"after": "taught_weighted_duration_minutes", "label": N_("HSA (surservice, si > 0) / Sous-service (si < 0)"), "type": "duration", "readOnly": True})
     @property
     def hsa_duration_minutes(self) -> int:
         """
@@ -300,7 +358,15 @@ class TeacherPlanning(ModelExtension):
         )
 
 
-class TeacherDisciplinePlanning(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _TeacherDisciplineExtension = TeacherDiscipline
+else:
+    _TeacherDisciplineExtension = ModelExtension
+
+
+class TeacherDisciplinePlanning(_TeacherDisciplineExtension):
     __extends__ = TeacherDiscipline
 
     duration_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "discipline_id", "label": N_("Durée"), "type": "duration"})

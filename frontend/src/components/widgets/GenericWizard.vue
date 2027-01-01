@@ -49,9 +49,9 @@
 // composant, entre les appels RPC.
 //
 // Contrat d'une étape (déclaré côté backend, sur __actions__ du modèle, voir Course.__actions__) :
-//   { id, title?, fields: FormField[], submitLabel?, rpc?: string,
+//   { id, title?, fields: FieldDef[], submitLabel?, rpc?: string,
 //     rpcParams?: Record<paramName, cheminPointDansLeBrouillon>, isLast?: boolean }
-// - fields : mêmes objets FormField que GenericForm (type, widget, widgetParams...) — les champs
+// - fields : mêmes objets FieldDef que GenericForm (type, widget, widgetParams...) — les champs
 //   complexes passent par le registre de widgets partagé (voir widgets/registry.ts), exactement
 //   comme dans un formulaire classique. Une étape accepte aussi les NŒUDS DE LAYOUT de GenericForm
 //   ({type: "group", string, children}, "separator", "newline", "notebook"/"page") mêlés à ses
@@ -73,25 +73,22 @@
 //   du résultat RPC d'une étape quelconque, accumulée dans le brouillon comme les autres) — pour
 //   un wizard dont la ressource propre (ex: un TransientModel singleton) diffère de ce qu'il mute
 //   réellement en base (ex: rpc_generate_courses mute "courses", pas "wizard_course_generations").
-import { ref, computed, reactive, inject } from 'vue';
+import { ref, computed, reactive } from 'vue';
 import GenericForm from '../GenericForm.vue';
 import BaseButton from '../BaseButton.vue';
 import * as api from '../../services/api';
+import { errorMessage as errorMessageOf } from '../../services/apiError';
 import { $gettext, $ngettext } from '../../i18n';
 import BaseIcon from '../BaseIcon.vue';
-
-// Fourni par App.vue (provide('fkOptionsCache', ...)) — GenericForm.vue, lui, ne le lit jamais
-// directement : pour un formulaire de RESSOURCE classique, c'est App.vue qui pré-résout
-// field.options depuis ce cache avant de construire le tableau `fields` (voir generateDynamicFields).
-// Un wizard n'a pas cette étape : ses champs viennent tels quels de __actions__ (déclaration
-// statique côté backend, jamais de valeurs de base en dur) — sans l'injecter ici, tout champ
-// resource d'une étape (ex: un select "Niveau" pointant ref_grades) resterait vide.
-const fkOptionsCache = inject<{ value: Record<string, { items: Array<{ value: any; label: string; rawData?: any }> }> }>('fkOptionsCache');
+import { isRecord } from '../../utils/records';
+import type { FieldDef, FormElement } from '../../types/ui';
+import type { FormRecord } from '../form/formTypes';
 
 interface WizardStep {
   id: string;
   title?: string;
-  fields: any[];
+  // Champs (FieldDef) et nœuds de disposition mêlés, tels que l'étape les déclare (voir l'en-tête).
+  fields: unknown[];
   submitLabel?: string;
   rpc?: string;
   rpcParams?: Record<string, string>;
@@ -111,7 +108,7 @@ interface WizardStep {
 
 const props = defineProps<{
   recordId: number;
-  model?: any;
+  model?: FormRecord;
   resourceKey: string;
   steps: WizardStep[];
   cancelRpc?: string;
@@ -121,7 +118,7 @@ const props = defineProps<{
   // ce qu'un step précis ferait, sans que ce composant générique (utilisé par bien d'autres
   // wizards) n'ait besoin de connaître ce cas particulier. `null`/`undefined` (ou prop absente) =
   // comportement strictement inchangé, le vrai RPC est toujours appelé.
-  rpcOverride?: (rpc: string, kwargs: Record<string, any>) => Promise<any>;
+  rpcOverride?: (rpc: string, kwargs: Record<string, unknown>) => Promise<unknown>;
 }>();
 
 const emit = defineEmits<{
@@ -137,7 +134,7 @@ const errorMessage = ref('');
 // draft ne se remplit normalement qu'à partir du résultat JSON de chaque étape, voir onStepSubmit
 // ci-dessous) — utile pour une étape d'introduction/confirmation qui reprend un champ déjà connu
 // de l'enregistrement (ex: un texte d'avertissement calculé par read()).
-const draft = reactive<Record<string, any>>({ ...(props.model || {}) });
+const draft = reactive<FormRecord>({ ...(props.model || {}) });
 
 const currentStep = computed<WizardStep | undefined>(() => props.steps[currentStepIndex.value]);
 
@@ -157,7 +154,7 @@ const scopeLabel = computed(() => (typeof draft.scope_label === 'string' ? draft
 // confondre avec le `type` d'un champ, qui désigne son widget (`boolean`, `html`…).
 const LAYOUT_NODE_TYPES = new Set(['group', 'separator', 'newline', 'notebook', 'page']);
 
-const isLayoutNode = (item: any) => !!item && LAYOUT_NODE_TYPES.has(item.type);
+const isLayoutNode = (item: unknown): item is { type: string; children?: unknown[] } => isRecord(item) && LAYOUT_NODE_TYPES.has(item.type as string);
 
 /**
  * Champs feuilles d'une étape, groupes traversés.
@@ -167,10 +164,11 @@ const isLayoutNode = (item: any) => !!item && LAYOUT_NODE_TYPES.has(item.type);
  * de disposition. Une étape de wizard, elle, n'en déclare qu'une seule — son arbre. Sans cet
  * aplatissement, les champs d'un groupe restaient introuvables et le groupe s'affichait vide.
  */
-function flattenStepFields(items: any[]): any[] {
-  return (items || []).flatMap((item: any) => {
+function flattenStepFields(items: unknown[]): FieldDef[] {
+  return (items || []).flatMap((item) => {
     if (isLayoutNode(item)) return flattenStepFields(item.children || []);
-    return item ? [item] : [];
+    // Feuille : un champ déclaré par l'étape (FieldDef).
+    return item ? [item as FieldDef] : [];
   });
 }
 
@@ -183,15 +181,16 @@ function flattenStepFields(items: any[]): any[] {
  */
 const stepLayout = computed(() => {
   const items = currentStep.value?.fields || [];
-  return items.some(isLayoutNode) ? items : undefined;
+  return items.some(isLayoutNode) ? items as FormElement[] : undefined;
 });
 
 const currentStepFields = computed(() => {
-  return flattenStepFields(currentStep.value?.fields || []).map((f: any) => ({
+  return flattenStepFields(currentStep.value?.fields || []).map((f) => ({
     ...f,
-    // f.options prime si déjà fourni explicitement par l'étape (cas rare, non observé à ce jour) —
-    // sinon résolu depuis fkOptionsCache pour tout champ resource (voir import ci-dessus).
-    options: f.options || (f.resource ? (fkOptionsCache?.value[f.resource]?.items || []) : undefined),
+    // f.options prime si l'étape en fournit ; un champ `resource` sans options a ses choix
+    // cherchés au serveur (`name_search`, audit FRONT-1, widgets/registry.ts), et le nom de sa
+    // valeur lu par identifiant (services/relatedRecords.ts).
+    options: f.options,
     widgetParams: {
       ...(f.widgetParams || {}),
       recordId: props.recordId,
@@ -201,11 +200,11 @@ const currentStepFields = computed(() => {
   }));
 });
 
-function resolvePath(obj: any, path: string): any {
-  return path.split('.').reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
+function resolvePath(obj: unknown, path: string): unknown {
+  return path.split('.').reduce<unknown>((acc, key) => (acc == null ? undefined : (acc as Record<string, unknown>)[key]), obj);
 }
 
-async function onStepSubmit(payload: Record<string, any>) {
+async function onStepSubmit(payload: FormRecord) {
   Object.assign(draft, payload);
   const step = currentStep.value;
   if (!step) return;
@@ -218,7 +217,7 @@ async function onStepSubmit(payload: Record<string, any>) {
   errorMessage.value = '';
   loading.value = true;
   try {
-    const kwargs: Record<string, any> = {};
+    const kwargs: Record<string, unknown> = {};
     for (const [paramName, path] of Object.entries(step.rpcParams || {})) {
       kwargs[paramName] = resolvePath(draft, path);
     }
@@ -226,8 +225,8 @@ async function onStepSubmit(payload: Record<string, any>) {
     const result = overridden ?? await api.callInstanceMethod(props.resourceKey, props.recordId, step.rpc, { kwargs });
     if (result && typeof result === 'object') Object.assign(draft, result);
     advanceOrFinish(step);
-  } catch (e: any) {
-    errorMessage.value = e.message || $gettext("Erreur lors de l'exécution de l'étape.");
+  } catch (e: unknown) {
+    errorMessage.value = errorMessageOf(e, $gettext("Erreur lors de l'exécution de l'étape."));
   } finally {
     loading.value = false;
   }

@@ -12,11 +12,19 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core import i18n
 from backend.app.core.i18n import (
-    LanguageMiddleware, _, from_accept_language, get_language, gettext, normalize,
-    set_request_language, translate_detail, translate_tree, use_language,
+    LanguageMiddleware,
+    _,
+    from_accept_language,
+    get_language,
+    gettext,
+    normalize,
+    set_request_language,
+    translate_detail,
+    translate_tree,
+    use_language,
 )
-from backend.app.core.models.base import Base
 from backend.app.core.models import User
+from backend.app.core.models.base import Base
 from backend.tests.db_test_utils import make_test_engine, seed_standard_timeslot_duration
 
 EN = {
@@ -43,6 +51,7 @@ def english_catalog():
 def _write_po(path, entries, language="en"):
     """entries : [(texte, traduction, drapeaux)]"""
     from babel.messages.catalog import Catalog
+
     from backend.app.core.i18n.extract import write_catalog
 
     catalog = Catalog(locale=language, header_comment="", fuzzy=False)
@@ -57,6 +66,7 @@ class TestPluralsAndContexts:
     @pytest.fixture
     def plural_catalog(self, tmp_path, monkeypatch):
         from babel.messages.catalog import Catalog
+
         from backend.app.core.i18n.extract import write_catalog
 
         catalog = Catalog(locale="en", header_comment="", fuzzy=False)
@@ -122,6 +132,7 @@ class TestFormats:
 
     def test_french_keeps_the_current_conventions(self):
         from datetime import date, datetime
+
         from backend.app.core.i18n import format_date, format_datetime, format_duration, format_number, format_time
 
         assert (format_time(510), format_time(510, pad_hour=False), format_time(None)) == ("08h30", "8h30", "")
@@ -132,6 +143,7 @@ class TestFormats:
 
     def test_english_uses_standard_formats(self, english):
         from datetime import date, datetime
+
         from backend.app.core.i18n import format_date, format_datetime, format_duration, format_number, format_time
 
         with use_language("en"):
@@ -297,8 +309,8 @@ class TestTranslation:
             raise ValueError("Enregistrer")
 
         client = TestClient(app)
-        assert client.get("/boum", headers={"Accept-Language": "en-GB,en"}).json() == {"detail": "Save"}
-        assert client.get("/boum", headers={"Accept-Language": "fr-FR"}).json() == {"detail": "Enregistrer"}
+        assert client.get("/boum", headers={"Accept-Language": "en-GB,en"}).json()["message"] == "Save"
+        assert client.get("/boum", headers={"Accept-Language": "fr-FR"}).json()["message"] == "Enregistrer"
         assert translate_detail({"code": "X", "message": "Enregistrer"}) == {"code": "X", "message": "Enregistrer"}
 
 
@@ -335,6 +347,7 @@ class TestTwoUsersTwoLanguages:
 
     def test_unknown_language_is_refused(self, db_session):
         from fastapi import HTTPException
+
         from backend.app.core.api.ui_endpoints import PreferencesPayload, set_preferences
 
         user = User.create(db_session, {"first_name": "A", "last_name": "B", "email": None})

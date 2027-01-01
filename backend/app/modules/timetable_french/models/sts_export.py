@@ -91,7 +91,7 @@ def _collecter(db, school) -> tuple:
     aussi les alternances effectivement employées : n'écrire que celles-là évite de déverser tout
     le référentiel dans un fichier qui n'en utilise que trois.
     """
-    par_structure = {}
+    par_structure: dict[tuple, dict] = {}
     alternances = {}
 
     for course in _courses_a_exporter(db, school):
@@ -117,6 +117,7 @@ def _ajouter_alternances(racine, alternances: dict):
     if not alternances:
         return
     from sqlalchemy.orm import object_session
+
     from backend.app.modules.timetable_base.models.week_calendar import WeekCalendar
 
     noeud = ET.SubElement(racine, "ALTERNANCES")
@@ -127,6 +128,7 @@ def _ajouter_alternances(racine, alternances: dict):
         _texte(element, "LIBELLE_EDITION", alternation.long_name or alternation.name)
         semaines = ET.SubElement(element, "SEMAINES")
         db = object_session(alternation)
+        assert db is not None  # lue par la requête des cours à exporter
         lignes = db.query(WeekCalendar).filter(
             WeekCalendar.id.in_(alternation.week_calendar_ids or [0])
         ).order_by(WeekCalendar.begin_date).all()

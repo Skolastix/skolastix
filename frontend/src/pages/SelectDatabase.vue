@@ -36,6 +36,7 @@ import { setSelectedDatabase } from '../services/dbSession';
 import { databaseDetail, fetchMyDatabases, NotAuthenticatedError, schoolsLabel, type DatabaseSummary } from '../services/databases';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+import { nextFromLocation } from '../utils/safeNext';
 
 // Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
 setPageScreen($gettext('Sélection de la base de données'));
@@ -45,8 +46,7 @@ const loading = ref(true);
 const error = ref('');
 
 function nextUrl(): string {
-  const params = new URLSearchParams(window.location.search);
-  return params.get('next') || '/';
+  return nextFromLocation('/');
 }
 
 function select(slug: string) {
@@ -66,11 +66,10 @@ onMounted(async () => {
     try {
       result = await fetchMyDatabases();
     } catch (e) {
-      if (!(e instanceof NotAuthenticatedError)) throw new Error($gettext('Erreur lors de la récupération de la liste des bases.'));
+      if (!(e instanceof NotAuthenticatedError)) throw new Error($gettext('Erreur lors de la récupération de la liste des bases.'), { cause: e });
       // Pas encore connecté : c'est le formulaire de connexion qui porte le champ « base », saisi
       // par l'utilisateur (voir architecture.md §17.F). On y renvoie en conservant la destination.
-      const next = new URLSearchParams(window.location.search).get('next') || '/';
-      window.location.href = `/login?next=${encodeURIComponent(next)}`;
+      window.location.href = `/login?next=${encodeURIComponent(nextUrl())}`;
       return;
     }
     databases.value = result.databases;

@@ -25,6 +25,26 @@ skolastix.exemple.fr {
         }
     }
 
+    # Taille maximale d'un corps de requête, en défense supplémentaire (audit d'architecture,
+    # SEC-4) : l'application compte déjà les octets reçus (backend/app/core/upload_limits.py),
+    # mais Caddy n'a, par défaut, aucun plafond. Réglé sur la plus grande limite de l'application,
+    # `server.max_restore_upload_mb` (500 Mo par défaut, restauration d'une sauvegarde) : à ajuster
+    # si on la change dans instance.yaml.
+    request_body {
+        max_size 500MB
+    }
+
+    # HSTS (audit d'architecture, SEC-5 point 4) : un an. Un navigateur qui a vu le site une fois
+    # en HTTPS n'y retourne plus jamais en clair, même si l'on tape l'adresse sans `https://`.
+    # L'application le pose aussi quand `server.public_base_url` est en https
+    # (backend/app/core/security_headers.py) ; `defer` remplace la valeur reçue du backend au lieu
+    # de l'ajouter en double. `includeSubDomains` et `preload` engagent tout le domaine (et ses
+    # sous-domaines) : décision de l'hébergeur, à ajouter ici en connaissance de cause.
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        defer
+    }
+
     reverse_proxy 127.0.0.1:8000
 
     # --- Variante OPTIONNELLE, seulement en cas de besoin de performance mesuré ---------------
@@ -57,6 +77,9 @@ skolastix.exemple.fr {
 #
 #   gzip on;
 #   gzip_types text/css application/javascript text/javascript application/wasm application/json image/svg+xml;
+#   client_max_body_size 500m;   # = server.max_restore_upload_mb (nginx : 1 Mo par défaut)
+#   proxy_hide_header Strict-Transport-Security;   # celui du backend, remplacé par la ligne suivante
+#   add_header Strict-Transport-Security "max-age=31536000" always;
 #   location / {
 #       proxy_pass http://127.0.0.1:8000;
 #       proxy_set_header Host $host;

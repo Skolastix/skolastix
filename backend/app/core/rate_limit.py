@@ -16,15 +16,20 @@ Ce limiteur ne remplace donc pas fail2ban (toujours préférable : plus tôt dan
 tous les services de la machine) : il garantit un plancher qui suit le code partout où il tourne.
 Les deux cohabitent sans se gêner — les journaux restent émis à l'identique.
 
-**Portée assumée** : compteur EN MÉMOIRE du process. Un redémarrage remet les compteurs à zéro, et
-plusieurs process (répartition de charge) auraient chacun le leur. C'est la même limite que
-`SolverState` (voir architecture.md §16.C) et elle est acceptable pour la même raison : l'hypothèse
-d'un process unique par déploiement. Un attaquant ne peut pas provoquer ce redémarrage.
+**Portée assumée** : compteur EN MÉMOIRE du process. Un redémarrage remet les compteurs à zéro (un
+attaquant ne peut pas le provoquer), et chaque copie du serveur (worker uvicorn) a les siens : avec
+N workers, chaque plafond est multiplié par N — 4 au plus avec les réglages du paquet Debian (un
+worker par cœur, 4 au plus). **Décision de l'utilisateur du 2026-12-30** (audit d'architecture,
+BACK-8) : le compteur n'est PAS partagé entre workers (ni table, ni fichier, ni Redis) ; la fenêtre
+passe de 15 minutes à 1 heure (`auth.rate_limit_window_minutes: 60`), ce qui laisse au pire, à 4
+workers, 40 essais par heure sur un compte depuis une adresse ; fail2ban, qui lit le journal commun
+à toutes les copies, reste la protection principale. Voir architecture.md §17.H.
 """
 import logging
+import threading
 import time
+from collections import OrderedDict, deque
 from typing import Optional
-from collections import defaultdict, deque
 
 from fastapi import HTTPException
 
@@ -33,26 +38,61 @@ from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)
 
-# {(seau, clé): deque des horodatages des tentatives retenues}
-_attempts: dict[tuple[str, str], deque] = defaultdict(deque)
+# Nombre maximal de compteurs tenus en mémoire (audit d'architecture, SEC-4 « compteur borné ») :
+# une pulvérisation sur des identifiants inventés crée un compteur par identifiant, qui faisait
+# grossir le dictionnaire sans fin. Au-delà, le compteur le moins récemment touché est oublié.
+# Aucune clé légitime n'approche ce nombre : 100 000 compteurs tiennent dans quelques dizaines de Mo.
+MAX_KEYS = 100_000
+
+# {(seau, clé): (fenêtre en secondes, deque des horodatages des tentatives retenues)}, dans l'ordre
+# de la dernière tentative enregistrée — la tête est donc toujours la plus ancienne, celle que le
+# balayage examine en premier.
+_attempts: "OrderedDict[tuple[str, str], tuple[int, deque]]" = OrderedDict()
+# Les routes `def` tournent dans un pool de threads : enregistrement et balayage sous verrou.
+_lock = threading.Lock()
 
 
 def reset_all() -> None:
     """Vide les compteurs — réservé aux tests (l'état est process-wide, il fuirait d'un test à
     l'autre)."""
-    _attempts.clear()
+    with _lock:
+        _attempts.clear()
+
+
+def counter_count() -> int:
+    """Nombre de compteurs en mémoire (tests, supervision)."""
+    return len(_attempts)
 
 
 def _window_seconds() -> int:
     return settings.auth.rate_limit_window_minutes * 60
 
 
-def _prune(key: tuple[str, str], now: float, window_seconds: Optional[int] = None) -> deque:
-    timestamps = _attempts[key]
-    horizon = now - (window_seconds if window_seconds is not None else _window_seconds())
+def _live(key: tuple[str, str], now: float) -> Optional[deque]:
+    """Tentatives encore dans la fenêtre ; le compteur vidé est RETIRÉ (jamais d'entrée vide)."""
+    entry = _attempts.get(key)
+    if entry is None:
+        return None
+    window, timestamps = entry
+    horizon = now - window
     while timestamps and timestamps[0] < horizon:
         timestamps.popleft()
+    if not timestamps:
+        del _attempts[key]
+        return None
     return timestamps
+
+
+def _sweep(now: float) -> None:
+    """Retire les compteurs expirés en tête (les moins récemment touchés), puis plafonne."""
+    while _attempts:
+        key = next(iter(_attempts))
+        window, timestamps = _attempts[key]
+        if timestamps and timestamps[-1] >= now - window:
+            break
+        del _attempts[key]
+    while len(_attempts) > MAX_KEYS:
+        _attempts.popitem(last=False)
 
 
 def enforce(bucket: str, key: str, *, ip: str = "?", limit: Optional[int] = None, window_seconds: Optional[int] = None,
@@ -62,9 +102,8 @@ def enforce(bucket: str, key: str, *, ip: str = "?", limit: Optional[int] = None
     faire le travail coûteux (vérification Argon2, envoi d'email).
 
     `bucket` sépare les compteurs par usage (une tentative de connexion ne doit pas consommer le
-    quota de réinitialisation de mot de passe) ; `key` identifie l'auteur — en pratique l'IP,
-    éventuellement combinée à l'identifiant visé, pour qu'un attaquant qui balaie mille comptes
-    depuis une IP soit arrêté aussi vite que celui qui s'acharne sur un seul.
+    quota de réinitialisation de mot de passe) ; `key` identifie l'auteur ou la cible — l'IP, le
+    compte visé, ou les deux (voir auth_endpoints.py::login_local, qui en tient trois à la fois).
 
     `limit` et `window_seconds` : bornes propres à un usage autre que l'authentification (ex. les
     requêtes de l'assistant, module llm_base) ; par défaut, celles de `auth` dans instance.yaml.
@@ -73,14 +112,16 @@ def enforce(bucket: str, key: str, *, ip: str = "?", limit: Optional[int] = None
     limit = settings.auth.rate_limit_attempts if limit is None else limit
     if limit <= 0:  # 0 = désactivé (voir instance.example.yaml)
         return
-    timestamps = _prune((bucket, key), time.monotonic(), window_seconds)
-    if len(timestamps) >= limit:
+    with _lock:
+        timestamps = _live((bucket, key), time.monotonic())
+        exhausted = timestamps is not None and len(timestamps) >= limit
+    if exhausted:
         logger.warning(
             "Limite de débit atteinte sur %s depuis %s — requête refusée (429)", bucket, ip,
         )
         raise HTTPException(
             status_code=429,
-            detail=message or _("Trop de tentatives. Réessayez dans quelques minutes."),
+            detail=message or _("Trop de tentatives. Réessayez plus tard."),
         )
 
 
@@ -92,4 +133,12 @@ def record(bucket: str, key: str, *, limit: Optional[int] = None, window_seconds
     if (settings.auth.rate_limit_attempts if limit is None else limit) <= 0:
         return
     now = time.monotonic()
-    _prune((bucket, key), now, window_seconds).append(now)
+    window = window_seconds if window_seconds is not None else _window_seconds()
+    with _lock:
+        timestamps = _live((bucket, key), now)
+        if timestamps is None:
+            timestamps = deque()
+        _attempts[(bucket, key)] = (window, timestamps)
+        _attempts.move_to_end((bucket, key))
+        timestamps.append(now)
+        _sweep(now)

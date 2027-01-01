@@ -6,9 +6,18 @@ models/system_setting.py, architecture.md § 28.I).
 Place dans la liste : après les paramètres de la grille horaire quand le module timetable_base est
 présent (ancre `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE`), en tête sinon — l'ordre d'avant les modules.
 """
-from backend.app.core.modules import ModelExtension
+from typing import TYPE_CHECKING, Any
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
-from backend.app.core.i18n import _, N_
+from backend.app.core.modules import ModelExtension
+
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _SystemSettingExtension = SystemSetting
+else:
+    _SystemSettingExtension = ModelExtension
 
 # Valeurs autorisées pour les paramètres de type "liste déroulante" (*_NUMBER_FORMAT)
 NUMBER_FORMAT_ALPHABETIC = "alphabetique"
@@ -23,8 +32,8 @@ NUMBER_FORMAT_OPTIONS = [
 SETTINGS_SECTION_SCHOOL_YEAR = declare_setting_section("school_year", N_("Année scolaire"), sequence=10)
 SETTINGS_SECTION_DIVISION_PART_NAMING = declare_setting_section("division_part_naming", N_("Nommage des parties de classe"), sequence=30)
 SETTINGS_SECTION_GROUP_NAMING = declare_setting_section("group_naming", N_("Nommage des groupes"), sequence=40)
-_PART = {"section": SETTINGS_SECTION_DIVISION_PART_NAMING}
-_GROUP = {"section": SETTINGS_SECTION_GROUP_NAMING}
+_PART: dict[str, Any] = {"section": SETTINGS_SECTION_DIVISION_PART_NAMING}
+_GROUP: dict[str, Any] = {"section": SETTINGS_SECTION_GROUP_NAMING}
 DIVISION_PART_NAME_HAS_DIV_CODE = declare_setting("DIVISION_PART_NAME_HAS_DIV_CODE", N_("Avec le code classe"), after=["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"], value_type="boolean", default="true", **_PART)
 DIVISION_PART_NAME_HAS_SUBJECT_CODE = declare_setting("DIVISION_PART_NAME_HAS_SUBJECT_CODE", N_("Avec le code matière"), after="DIVISION_PART_NAME_HAS_DIV_CODE", value_type="boolean", default="true", **_PART)
 DIVISION_PART_NAME_SEPARATOR = declare_setting("DIVISION_PART_NAME_SEPARATOR", N_("Séparateur"), after="DIVISION_PART_NAME_HAS_SUBJECT_CODE", default="P", **_PART)
@@ -51,7 +60,7 @@ NAMING_DEFAULTS = [
 ]
 
 
-class SystemSettingSchool(ModelExtension):
+class SystemSettingSchool(_SystemSettingExtension):
     __extends__ = SystemSetting
 
     @classmethod

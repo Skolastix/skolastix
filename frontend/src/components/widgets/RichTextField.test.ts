@@ -4,10 +4,11 @@
  * normalisée ou refusée), lecture seule nettoyée, texte d'avant la conversion mis en paragraphes.
  */
 import { describe, it, expect } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
+import type { Editor } from '@tiptap/vue-3';
 import RichTextField from './RichTextField.vue';
 
-async function monter(props: Record<string, any> = {}) {
+async function monter(props: Partial<InstanceType<typeof RichTextField>['$props']> = {}) {
   const wrapper = mount(RichTextField, {
     props: { modelValue: '<p>PPS validé</p>', inputId: 'champ', labelId: 'libelle', ...props },
     attachTo: document.body,
@@ -16,8 +17,8 @@ async function monter(props: Record<string, any> = {}) {
   return wrapper;
 }
 
-function editorOf(wrapper: any) {
-  return (wrapper.vm as any).editor;
+function editorOf(wrapper: VueWrapper) {
+  return (wrapper.vm as unknown as { editor: Editor }).editor;
 }
 
 describe('RichTextField', () => {

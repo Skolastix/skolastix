@@ -1,52 +1,76 @@
 // Calculs des tuiles du tableau de bord (panneau GenericDashboard, architecture.md § 28.Q).
 //
-// Fonctions pures, sans Vue, dans l'esprit de utils/domain.ts : une tuile reçoit les enregistrements
-// de sa ressource (déjà chargés par le cache partagé avec les listes, et déjà filtrés par les droits)
-// et en tire ses chiffres avec `evaluateDomain` — la fonction même qui filtre les listes. Une tuile
-// qui compte avec la même ressource et le même domaine que la liste qu'elle ouvre affiche donc
-// toujours le nombre de lignes de cette liste.
+// Fonctions pures, sans Vue. Une étape et un point à traiter ne lisent que des NOMBRES de lignes
+// (`CountOf` : la ressource et un domaine) : le tableau de bord et le menu guidé les demandent au
+// serveur (services/tileData.ts, audit SEP-5 temps 2), avec le domaine même que la liste qu'ouvre la
+// tuile — une tuile affiche donc toujours le nombre de lignes de cette liste. Un anneau ou des
+// statistiques lisent les enregistrements d'une ressource virtuelle (TRMD, lignes de qualité), que le
+// serveur ne sait pas regrouper : ils restent calculés ici, avec `evaluateDomain`.
 import { evaluateDomain, type DomainNode } from './domain';
+import type { MenuNode, PanelConfig, TileConfig as UiTileConfig } from '../types/ui';
+import { flattenPanels } from './panels';
+import { isRecord } from './records';
+import { $gettext } from '../i18n';
 
 export type TileType = 'step' | 'counter' | 'donut' | 'stats';
 export type Severity = 'blocking' | 'error' | 'warning';
 /** Unité d'une valeur numérique : minutes (affichées « 1h30 »), heures, ou simple nombre. */
 export type TileUnit = 'minutes' | 'hours' | 'count';
 
-export interface TileConfig {
-  id: string;
-  type: TileType | string;
-  title?: string;
-  sequence?: number;
-  resourceKey?: string;
-  /** Écran (id d'une feuille du menu) ouvert au clic, filtré par le domaine de la tuile. */
-  screen?: string;
-  domain?: DomainNode;
-  /** Chargée après les autres tuiles (calcul coûteux côté serveur). */
-  deferred?: boolean;
-  // counter
-  step?: string;
-  severity?: Severity;
-  // step
-  startedDomain?: DomainNode;
-  detail?: { label: string; domain?: DomainNode; totalDomain?: DomainNode };
-  // donut
-  segments?: { field: string; label: string; tone?: string }[];
-  outside?: { field: string; label: string };
-  center?: { label?: string };
-  unit?: TileUnit;
-  compare?: { field: string; label: string; unit?: TileUnit; resourceKey: string; allowedField: string; allowedUnit?: TileUnit; allowedLabel?: string };
-  // stats
-  field?: string;
-  weightField?: string;
-  groupBy?: string;
-  /** Catégories de `groupBy`, dans l'ordre, avec leur libellé (pas `groups` : c'est la balise de droits). */
-  categories?: { value: any; label: string }[];
-  overDomain?: DomainNode;
-  populationLabel?: string;
-  [key: string]: any;
-}
+/** Tuile d'un tableau de bord : celle du ui.json (une seule définition, types/ui.ts — `type` : `step`,
+ *  `counter`, `donut` ou `stats` ; `screen` : écran ouvert au clic, filtré par le domaine de la tuile ;
+ *  `deferred` : chargée après les autres ; `categories` de `groupBy`, pas `groups`, qui est la balise
+ *  de droits). */
+export type TileConfig = UiTileConfig;
 
 export type StepState = 'todo' | 'running' | 'done';
+
+/** Nombre de lignes de `resource` qui vérifient `domain` ; `undefined` : pas (encore) connu. */
+export type CountOf = (resource: string | undefined, domain?: DomainNode | null) => number | undefined;
+
+/** Un nombre de lignes à demander : la ressource et le domaine. */
+export interface CountRequest {
+  resource: string;
+  domain: DomainNode;
+}
+
+/** Clé d'un comptage (ressource et domaine), pour le retrouver. */
+export function countKey(resource: string | undefined, domain?: DomainNode | null): string {
+  return `${resource ?? ''}|${JSON.stringify(domain || [])}`;
+}
+
+/** Les comptages d'une étape (commencée, détail, total) ou d'un point à traiter ; rien pour les
+ *  autres tuiles, qui lisent des enregistrements (`tileRecordResources`). */
+export function tileCountRequests(tile: TileConfig): CountRequest[] {
+  if (!tile.resourceKey) return [];
+  const resource = tile.resourceKey;
+  if (tile.type === 'counter') return [{ resource, domain: tile.domain || [] }];
+  if (tile.type !== 'step') return [];
+  const requests: CountRequest[] = [{ resource, domain: tile.startedDomain || [] }];
+  if (tile.detail?.label) {
+    requests.push({ resource, domain: tile.detail.domain || [] }, { resource, domain: tile.detail.totalDomain || [] });
+  }
+  const seen = new Set<string>();
+  return requests.filter((request) => {
+    const key = countKey(request.resource, request.domain);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Ressources dont une tuile lit les enregistrements (anneau, statistiques, types des modules). */
+export function tileRecordResources(tile: TileConfig): string[] {
+  return tile.type === 'step' || tile.type === 'counter' ? [] : tileResources(tile);
+}
+
+/** Comptage sur des enregistrements déjà chargés (ressource → lignes). */
+export function recordsCountOf(records: Record<string, readonly unknown[] | undefined>): CountOf {
+  return (resource, domain) => {
+    const rows = resource ? records[resource] : undefined;
+    return rows ? countMatching(rows, domain) : undefined;
+  };
+}
 
 const SEVERITY_ORDER: Record<string, number> = { blocking: 0, error: 1, warning: 2 };
 
@@ -56,12 +80,12 @@ export function tileResources(tile: TileConfig): string[] {
   return [...new Set(keys)];
 }
 
-export function filterRecords(records: any[], domain?: DomainNode | null): any[] {
+export function filterRecords<T>(records: readonly T[], domain?: DomainNode | null): readonly T[] {
   if (!domain || domain.length === 0) return records;
   return records.filter((record) => evaluateDomain(record, domain));
 }
 
-export function countMatching(records: any[], domain?: DomainNode | null): number {
+export function countMatching(records: readonly unknown[], domain?: DomainNode | null): number {
   return filterRecords(records, domain).length;
 }
 
@@ -89,18 +113,18 @@ export interface CounterResult {
  * qu'aucun point à traiter bloquant ou à corriger de cette étape n'est au-dessus de zéro ; *en
  * cours* sinon. Les points « à vérifier » n'empêchent pas une étape d'être terminée.
  */
-export function stepState(step: TileConfig, records: any[], counters: CounterResult[]): StepState {
-  if (countMatching(records, step.startedDomain) === 0) return 'todo';
+export function stepState(step: TileConfig, countOf: CountOf, counters: CounterResult[]): StepState {
+  if ((countOf(step.resourceKey, step.startedDomain) ?? 0) === 0) return 'todo';
   const open = counters.some((counter) => counter.tile.step === step.id && counter.count > 0
     && (counter.tile.severity === 'blocking' || counter.tile.severity === 'error'));
   return open ? 'running' : 'done';
 }
 
 /** Ligne de détail d'une étape : « %{count} / %{total} cours placés ». */
-export function stepDetail(step: TileConfig, records: any[]): string {
+export function stepDetail(step: TileConfig, countOf: CountOf): string {
   if (!step.detail?.label) return '';
-  const count = countMatching(records, step.detail.domain);
-  const total = countMatching(records, step.detail.totalDomain);
+  const count = countOf(step.resourceKey, step.detail.domain) ?? 0;
+  const total = countOf(step.resourceKey, step.detail.totalDomain) ?? 0;
   return fillTemplate(step.detail.label, { count, total });
 }
 
@@ -127,8 +151,13 @@ export function sortCounters(counters: CounterResult[], stepOrder: string[], { k
 
 // --- Anneau -------------------------------------------------------------------------------
 
-export function sumField(records: any[], field: string): number {
-  return records.reduce((total, record) => total + (Number(record?.[field]) || 0), 0);
+/** Valeur numérique d'un champ d'une ligne (0 si elle est absente ou n'est pas un nombre). */
+function numberField(record: unknown, field: string): number {
+  return Number(isRecord(record) ? record[field] : undefined) || 0;
+}
+
+export function sumField(records: readonly unknown[], field: string): number {
+  return records.reduce<number>((total, record) => total + numberField(record, field), 0);
 }
 
 /** Convertit une valeur en minutes selon son unité (les heures saisies, par exemple, en Réel). */
@@ -143,7 +172,7 @@ export interface DonutData {
   compare: { label: string; needed: number; allowed: number; allowedLabel: string; exceeded: boolean } | null;
 }
 
-export function donutData(tile: TileConfig, records: any[], compareRecords: any[] = []): DonutData {
+export function donutData(tile: TileConfig, records: readonly unknown[], compareRecords: readonly unknown[] = []): DonutData {
   const rows = filterRecords(records, tile.domain);
   const segments = (tile.segments || []).map((segment, index) => ({
     label: segment.label,
@@ -181,21 +210,21 @@ export interface StatsRow {
  * Moyenne pondérée, maximum et nombre au-delà du seuil, par groupe. Le dénominateur de la moyenne
  * est la somme des poids de TOUTES les lignes du groupe, y compris celles à zéro.
  */
-export function statsRows(tile: TileConfig, records: any[]): StatsRow[] {
+export function statsRows(tile: TileConfig, records: readonly unknown[]): StatsRow[] {
   const field = tile.field || '';
-  const weightOf = (record: any) => (tile.weightField ? Number(record?.[tile.weightField]) || 0 : 1);
+  const weightOf = (record: unknown) => (tile.weightField ? numberField(record, tile.weightField) : 1);
   const rows = filterRecords(records, tile.domain);
   const groups = tile.groupBy
-    ? (tile.categories || [...new Set(rows.map((row) => row[tile.groupBy!]))].map((value) => ({ value, label: String(value) })))
+    ? (tile.categories || [...new Set(rows.map((row) => (isRecord(row) ? row[tile.groupBy!] : undefined)))].map((value) => ({ value, label: String(value) })))
     : [{ value: undefined, label: tile.title || '' }];
   return groups.map((group) => {
     const groupDomain: DomainNode = tile.groupBy ? [[tile.groupBy, '=', group.value]] : [];
     const members = filterRecords(rows, groupDomain);
-    const population = members.reduce((total, row) => total + weightOf(row), 0);
-    const weighted = members.reduce((total, row) => total + (Number(row?.[field]) || 0) * weightOf(row), 0);
-    const max = members.reduce((best, row) => Math.max(best, Number(row?.[field]) || 0), 0);
+    const population = members.reduce<number>((total, row) => total + weightOf(row), 0);
+    const weighted = members.reduce<number>((total, row) => total + numberField(row, field) * weightOf(row), 0);
+    const max = members.reduce<number>((best, row) => Math.max(best, numberField(row, field)), 0);
     const overDomain = andDomains(tile.domain, groupDomain, tile.overDomain);
-    const overCount = tile.overDomain ? filterRecords(members, tile.overDomain).reduce((total, row) => total + weightOf(row), 0) : 0;
+    const overCount = tile.overDomain ? filterRecords(members, tile.overDomain).reduce<number>((total, row) => total + weightOf(row), 0) : 0;
     return { key: String(group.value ?? 'all'), label: group.label, population, mean: population > 0 ? weighted / population : 0, max, overCount, overDomain };
   });
 }
@@ -278,23 +307,18 @@ export function trailLayout(states: StepState[], maxPerRow: number): TrailLayout
 // chiffres à lui. Un sous-groupe désigne une tuile `step` par sa clé `step` ; un compteur s'affiche à
 // côté de l'écran que désigne le `screen` d'une tuile `counter`.
 
-/** Nœud du menu, réduit à ce que lit le guidage. */
-export interface GuidedMenuNode {
-  id: string;
-  title?: string;
-  guided?: boolean;
-  step?: string;
+/** Nœud du menu (`MenuNode`, types/ui.ts), réduit à ce que lit le guidage. */
+export type GuidedMenuNode = Pick<MenuNode, 'id'> & Partial<Pick<MenuNode, 'title' | 'guided' | 'step' | 'action'>> & {
   children?: GuidedMenuNode[];
-  panels?: { component?: string; tiles?: TileConfig[] }[];
-  action?: unknown;
-}
+  panels?: Partial<Pick<PanelConfig, 'component' | 'tiles' | 'panels'>>[];
+};
 
 /** Tuiles de tous les panneaux `GenericDashboard` du menu (déjà filtré par les droits), par `id`. */
 export function menuTiles(menu: GuidedMenuNode[]): TileConfig[] {
   const byId = new Map<string, TileConfig>();
   const walk = (nodes: GuidedMenuNode[] | undefined) => {
     for (const node of nodes || []) {
-      for (const panel of node.panels || []) {
+      for (const panel of flattenPanels(node.panels)) {
         if (panel.component !== 'GenericDashboard') continue;
         for (const tile of panel.tiles || []) if (tile?.id && !byId.has(tile.id)) byId.set(tile.id, tile);
       }
@@ -312,8 +336,8 @@ export interface GuidedPlan {
   counters: TileConfig[];
   /** Feuille de la rubrique → tuiles `counter` dont c'est l'écran. */
   screenCounters: Record<string, TileConfig[]>;
-  /** Ressources à charger pour tout calculer. */
-  resources: string[];
+  /** Nombres de lignes à demander pour tout calculer (étapes et points à traiter). */
+  counts: CountRequest[];
 }
 
 function leafIds(node: GuidedMenuNode, into: Set<string> = new Set()): Set<string> {
@@ -345,10 +369,18 @@ export function guidedPlan(root: GuidedMenuNode, tiles: TileConfig[]): GuidedPla
   ));
   const screenCounters: Record<string, TileConfig[]> = {};
   for (const tile of counters) {
-    if (tile.screen && leaves.has(tile.screen)) (screenCounters[tile.screen] ||= []).push(tile);
+    // `badge: false` : le point reste au tableau de bord (et ouvre son écran), sans compter dans le
+    // compteur du menu de cet écran.
+    if (tile.screen && leaves.has(tile.screen) && tile.badge !== false) (screenCounters[tile.screen] ||= []).push(tile);
   }
-  const resources = [...new Set([...Object.values(steps), ...counters].flatMap(tileResources))];
-  return { steps, counters, screenCounters, resources };
+  const seen = new Set<string>();
+  const counts = [...Object.values(steps), ...counters].flatMap(tileCountRequests).filter((request) => {
+    const key = countKey(request.resource, request.domain);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return { steps, counters, screenCounters, counts };
 }
 
 /** Compteur affiché à côté d'un écran : la somme de ses points à traiter, et la plus forte gravité. */
@@ -357,6 +389,15 @@ export interface ScreenBadge {
   severity: Severity;
   /** Libellés des points comptés, pour l'infobulle (« 14 Services sans enseignant »). */
   labels: string[];
+}
+
+/** Gravité d'un point à traiter, en clair (tableau de bord, infobulle du compteur du menu). */
+export function severityLabel(severity: Severity | string | null | undefined): string {
+  switch (severity) {
+    case 'blocking': return $gettext('bloquant');
+    case 'error': return $gettext('à corriger');
+    default: return $gettext('à vérifier');
+  }
 }
 
 export function screenBadge(results: CounterResult[]): ScreenBadge | null {
@@ -368,6 +409,8 @@ export function screenBadge(results: CounterResult[]): ScreenBadge | null {
   return {
     count: open.reduce((total, result) => total + result.count, 0),
     severity,
-    labels: open.map((result) => `${result.count} ${result.tile.title || result.tile.id}`),
+    // Le point d'abord, son nombre ensuite, puis sa gravité : « Établissements dont les HSA
+    // nécessaires dépassent la DHG : 2 (à vérifier) ».
+    labels: open.map((result) => `${result.tile.title || result.tile.id} : ${result.count} (${severityLabel(result.tile.severity)})`),
   };
 }

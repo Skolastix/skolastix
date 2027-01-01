@@ -1,6 +1,7 @@
 # Configuration de CETTE instance Skolastix (paquet Debian/Ubuntu, voir le guide
 # super-administrateur, https://skolastix.app). Créée à l'installation du paquet, jamais réécrite
-# ensuite : seule la liste des modules est complétée par les mises à jour. Après une modification :
+# ensuite : les mises à jour complètent seulement la liste des modules, et ajoutent un réglage dont
+# le défaut du paquet change s'il est absent (jamais s'il est présent). Après une modification :
 #   sudo systemctl restart skolastix
 #
 # Référence complète de tous les réglages, commentés : /opt/skolastix/share/instance.example.yaml
@@ -41,6 +42,10 @@ timetable_solver:
   engine: solverforge
   # client : calcul dans le navigateur (WebAssembly, défaut) ; server : sur cette machine.
   execution_mode: client
+  # Exécuteur des calculs serveur : separate (défaut du paquet), dans son propre service
+  # (skolastix-solver), le site ayant alors autant de workers que de cœurs, 4 au plus ; in_web, dans
+  # le site, qui n'a alors qu'un worker (guide super-administrateur, § 2.8).
+  server_executor: separate
 
 identity_providers:
   - key: local

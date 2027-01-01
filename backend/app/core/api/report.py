@@ -17,10 +17,10 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from backend.app.core.database import get_db
+from backend.app.core.i18n import _
 from backend.app.core.pdf.pool import convert_pdf
 from backend.app.core.reports import available_reports, get_report
 from backend.app.core.reports.base import TEMPLATES_DIR, render_html
-from backend.app.core.i18n import _
 
 router = APIRouter(prefix="/api/report")
 
@@ -67,10 +67,13 @@ async def generate_report(
     """
     from backend.app.core.modules.activation import inactive_modules, refusal
     from backend.app.core.reports import report_owner
-    inactive = inactive_modules(db)
+    # Lecture de la base : dans un fil, comme toute la suite (route `async`, voir plus bas et
+    # tests/test_async_routes.py).
+    inactive = await run_in_threadpool(inactive_modules, db)
     report = get_report(report_name, inactive)
-    if report is None and report_owner(report_name) in inactive:
-        raise refusal(report_owner(report_name))
+    owner = report_owner(report_name)
+    if report is None and owner is not None and owner in inactive:
+        raise refusal(owner)
     if report is None:
         raise HTTPException(status_code=404, detail=_("Rapport « {report_name} » inconnu.", report_name=report_name))
 

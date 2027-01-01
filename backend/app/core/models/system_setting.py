@@ -31,11 +31,11 @@ import enum
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from sqlalchemy import select, Integer, String, Text
+from sqlalchemy import Integer, String, Text, select
 from sqlalchemy.orm import Mapped, mapped_column
 
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, TransientModel, constrains
-from backend.app.core.i18n import _, N_
 
 
 @dataclass
@@ -161,9 +161,10 @@ def _key_options():
     return [{"value": d.key, "label": d.label} for d in declared_settings()]
 
 
-def _keys_expression(attribute: str) -> str:
-    keys = ", ".join(f"'{d.key}'" for d in declared_settings() if getattr(d, attribute))
-    return f"[{keys}].includes(model.key)"
+def _keys_condition(attribute: str) -> list:
+    """Condition déclarative d'interface (domaine, voir utils/fieldExpressions.ts) : vraie pour les
+    lignes dont la clé est déclarée avec `attribute` (required, read_only)."""
+    return [["key", "in", [d.key for d in declared_settings() if getattr(d, attribute)]]]
 
 
 class SystemSetting(Base):
@@ -171,7 +172,7 @@ class SystemSetting(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : une seule ligne par clé.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Simple texte en base (la liste des clés appartient aux modules) ; même longueur qu'avant, et
     # publié comme une énumération des clés déclarées (`python_type`, voir generic.py).
     key: Mapped[str] = mapped_column(String(49), index=True, unique=True, nullable=False, info={
@@ -184,13 +185,13 @@ class SystemSetting(Base):
         "label": N_("Valeur"), "placeholder": N_("ex: 30"),
         # Requis uniquement pour les paramètres qui doivent toujours porter une valeur exploitable
         # (voir architecture.md §15.F.bis) — un seul champ `value` partagé par toutes les clés, donc
-        # une expression PAR LIGNE plutôt qu'un `required` statique qui s'appliquerait à toutes.
+        # une condition PAR LIGNE plutôt qu'un `required` statique qui s'appliquerait à toutes.
         # Calculée à partir des déclarations (declare_setting(..., required=True)).
-        "requiredExpr": lambda: _keys_expression("required"),
+        "requiredExpr": lambda: _keys_condition("required"),
         # Paramètres gérés par un assistant ou un traitement (déclarés read_only=True) : restriction
         # d'interface (readOnlyExpr, comme toute colonne — voir architecture.md §15.E) ; l'API
         # générique reste fonctionnelle pour l'admin et les scripts.
-        "readOnlyExpr": lambda: _keys_expression("read_only"),
+        "readOnlyExpr": lambda: _keys_condition("read_only"),
         # La saisie se fait dans la page de réglages (SystemSettingsForm, plus bas), où chaque
         # paramètre est un champ typé ; les secrets n'y quittent jamais le serveur.
     })
@@ -231,7 +232,7 @@ class SystemSetting(Base):
         return query
 
     @classmethod
-    def get_system_setting_value(cls, db, key: str) -> str:
+    def get_system_setting_value(cls, db, key: str) -> Optional[str]:
         from backend.app.core.system_mode import sudo
 
         # Seule la colonne `value` est lue, pas l'objet entier : cette lecture sert aussi au schéma
@@ -242,6 +243,22 @@ class SystemSetting(Base):
         # le calcul de l'application, quel que soit le droit de l'utilisateur sur cet écran.
         with sudo(db) as sdb:
             return sdb.execute(select(cls.value).where(cls.key == key).limit(1)).scalar()
+
+    @classmethod
+    def get_system_setting_values(cls, db, keys) -> dict:
+        """
+        Plusieurs paramètres en une requête (`key IN (...)`) : `{clé: valeur}`, None pour une clé
+        absente. Pour une route qui en lit plusieurs (audit d'architecture, BACK-8 point 3) — mêmes
+        règles que `get_system_setting_value` (colonnes lues, mode système).
+        """
+        from backend.app.core.system_mode import sudo
+
+        keys = [key.value if hasattr(key, "value") else key for key in keys]
+        # Mode système, comme `get_system_setting_value` : un paramètre sert le calcul de
+        # l'application, quel que soit le droit de l'utilisateur sur l'écran des paramètres.
+        with sudo(db) as sdb:
+            found: dict[str, str] = {row.key: row.value for row in sdb.execute(select(cls.key, cls.value).where(cls.key.in_(keys)))}
+        return {key: found.get(key) for key in keys}
 
     @classmethod
     def _validate_value_for_key(cls, db, key, value, bypass_grid_checks: bool = False, **kwargs):
@@ -274,17 +291,22 @@ class SystemSetting(Base):
                 json.loads(text_value)
             except ValueError:
                 raise ValueError(_("Le paramètre « {key} » attend un texte JSON.", key=key)) from None
-        if declaration.value_type == "select" and text_value not in [str(option["value"]) for option in declaration.options]:
-            allowed = ", ".join(str(option["value"]) for option in declaration.options)
-            raise ValueError(_("Valeur invalide pour le paramètre « {key} » : valeurs permises {values}.", key=key, values=allowed))
+        if declaration.value_type == "select":
+            assert declaration.options is not None  # exigées pour une liste déroulante (declare_setting)
+            allowed_values = [str(option["value"]) for option in declaration.options]
+            if text_value not in allowed_values:
+                allowed = ", ".join(allowed_values)
+                raise ValueError(_("Valeur invalide pour le paramètre « {key} » : valeurs permises {values}.", key=key, values=allowed))
 
     @classmethod
-    def create(cls, db, vals: dict, bypass_grid_checks: bool = False, **kwargs):
+    # `bypass_grid_checks` se passe par nom (jamais en position) : une surcharge de module, qui le
+    # relaie par **kwargs (règle 2 des extensions), reste ainsi compatible pour mypy.
+    def create(cls, db, vals: dict, *, bypass_grid_checks: bool = False, **kwargs):
         if vals.get("key") is not None and vals.get("value") is not None:
             cls._validate_value_for_key(db, vals["key"], vals["value"], bypass_grid_checks=bypass_grid_checks)
         return super().create(db, vals)
 
-    def update(self, db, vals: dict, bypass_grid_checks: bool = False, **kwargs):
+    def update(self, db, vals: dict, *, bypass_grid_checks: bool = False, **kwargs):
         if self.key in secret_setting_keys():
             if 'key' in vals and vals['key'] != self.key:
                 # Sous une autre clé, la valeur deviendrait lisible.
@@ -433,7 +455,7 @@ class SystemSettingsForm(TransientModel):
         # ici les seules paires clé-valeur, et les secrets sortent masqués (_api_masked_values).
         # Chaque écriture repasse par SystemSetting.update, avec les droits de system_settings.
         with sudo(db) as sdb:
-            stored = dict(sdb.execute(select(SystemSetting.key, SystemSetting.value)).all())
+            stored = {key: value for key, value in sdb.execute(select(SystemSetting.key, SystemSetting.value))}
         values = {}
         for declaration in form_settings():
             raw = stored.get(declaration.key, declaration.default)
@@ -441,7 +463,7 @@ class SystemSettingsForm(TransientModel):
         return cls(values)
 
     @classmethod
-    def read(cls, db, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         wanted = (domain or {}).get("id")
         if wanted is not None and int(wanted) != SETTINGS_FORM_ID:
             return []

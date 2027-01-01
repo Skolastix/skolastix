@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { errorMessage } from '../services/apiError';
+import { runErrorBehavior } from '../services/errorBehaviors';
 
 // Store partagé pour le système de notifications (boîte rouge/verte en bas à droite, rendue par
 // App.vue) — auparavant un état local à App.vue, donc inatteignable depuis un composant qui n'a
@@ -40,11 +42,19 @@ export const useNotificationStore = defineStore('notifications', () => {
     return id;
   }
 
+  /** Erreur d'une action (audit SEP-6 point 4) : le comportement enregistré pour son code s'il y en
+   *  a un (fenêtre de conflit, rechargement… — services/errorBehaviors.ts), sinon son message. Rend
+   *  l'identifiant de la notification, ou `null` si l'erreur a été prise en charge autrement. */
+  function showError(error: unknown, fallback: string): number | null {
+    if (runErrorBehavior(error)) return null;
+    return showNotification('error', errorMessage(error, fallback));
+  }
+
   function runAction(id: number) {
     const notification = notifications.value.find(n => n.id === id);
     removeNotification(id);
     notification?.action?.handler();
   }
 
-  return { notifications, showNotification, removeNotification, runAction };
+  return { notifications, showNotification, showError, removeNotification, runAction };
 });

@@ -79,29 +79,40 @@
 <script setup lang="ts">
 // Tableau de bord générique (architecture.md § 28.Q) : un panneau du socle, placé dans n'importe
 // quelle feuille par ui.json (`component: "GenericDashboard"`, `tiles: [...]`), que chaque module
-// remplit de ses tuiles. Ce composant ne connaît aucun métier : il charge une fois chaque ressource
-// lue par ses tuiles — par le même cache que les listes (genericCacheKey/fetchAllGenericItems, comme
-// GenericPivot) —, calcule avec utils/tiles.ts l'état des étapes et les points à traiter, et dispose
-// les tuiles : à gauche le serpentin des étapes puis les points à traiter, à droite les encarts.
+// remplit de ses tuiles. Ce composant ne connaît aucun métier : il demande au serveur les NOMBRES de
+// lignes de ses étapes et points à traiter (services/tileData.ts, audit SEP-5 temps 2 — plus de
+// ressource entière téléchargée pour la compter), lit les enregistrements des seules tuiles qui en
+// ont besoin (anneau, statistiques : ressources virtuelles), calcule avec utils/tiles.ts l'état des
+// étapes et les points à traiter, et dispose les tuiles : à gauche le serpentin des étapes puis les
+// points à traiter, à droite les encarts.
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, reactive, ref, watch, type PropType } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
 import BaseIcon from './BaseIcon.vue';
 import { $gettext, $ngettext } from '../i18n';
-import { fetchAllGenericItems } from '../services/api';
 import { loadScreens, screenById, screenUrl, type Screen } from '../services/screens';
-import { genericCacheKey } from '../composables/useGenericCache';
+import { cachedRecords, countQueryKey, countQueryOptions, loadAllRecords } from '../services/tileData';
+import { useResourceSchema, useSchemaReady } from '../services/resourceSchema';
 import { getAppHost } from '../modules/registry';
+import { fetchGenericList } from '../services/api';
+import type { DomainNode } from '../utils/domain';
 import { formatDateTime } from '../utils/format';
-import { countMatching, sortCounters, stepDetail, stepState, tileResources, type CounterResult, type StepState, type TileConfig } from '../utils/tiles';
+import {
+  countKey, sortCounters, stepDetail, stepState, tileCountRequests, tileRecordResources,
+  type CountOf, type CounterResult, type StepState, type TileConfig,
+} from '../utils/tiles';
 import { tileComponent } from './tiles/registry';
 import StepTrail from './tiles/StepTrail.vue';
 
 const props = defineProps<{ tiles: TileConfig[] }>();
 
 const queryClient = useQueryClient();
-const records = reactive<Record<string, any[]>>({});
+const resourceSchema = useResourceSchema();
+const schemaReady = useSchemaReady();
+// Enregistrements des ressources lues en entier (anneau, statistiques) et nombres de lignes (étapes,
+// points à traiter, par `countKey`) ; un chargement en échec, par la même clé.
+const records = reactive<Record<string, unknown[]>>({});
+const counts = reactive<Record<string, number>>({});
 const failed = reactive<Record<string, boolean>>({});
-const pending = reactive<Record<string, boolean>>({});
 const screens = ref<Screen[]>([]);
 const computedAt = ref<Date | null>(null);
 const loading = ref(false);
@@ -112,7 +123,7 @@ const stepFilter = ref<string | null>(null);
 const TileHost = defineComponent({
   props: {
     tile: { type: Object as PropType<TileConfig>, required: true },
-    records: { type: Array as PropType<any[]>, default: () => [] },
+    records: { type: Array as PropType<readonly unknown[]>, default: () => [] },
     context: { type: Object, default: () => ({}) },
     error: { type: String, default: '' },
   },
@@ -128,7 +139,7 @@ const TileHost = defineComponent({
         tile: hostProps.tile,
         records: hostProps.records,
         context: hostProps.context,
-        onOpen: (domain: any[]) => emit('open', domain),
+        onOpen: (domain: DomainNode) => emit('open', domain),
         onSelect: (id: string) => emit('select', id),
       });
     };
@@ -143,21 +154,35 @@ const counterTiles = computed(() => ordered.value.filter((tile) => tile.type ===
 const side = computed(() => ordered.value.filter((tile) => tile.type !== 'step' && tile.type !== 'counter'));
 const counters = counterTiles;
 
-function recordsOf(tile: TileConfig): any[] {
+function recordsOf(tile: TileConfig): unknown[] {
   return (tile.resourceKey && records[tile.resourceKey]) || [];
 }
 
-function isReady(tile: TileConfig): boolean {
-  return tileResources(tile).every((key) => key in records || failed[key]);
+// Ce qu'une tuile attend : ses comptages (clés `countKey`) et ses ressources lues en entier.
+function tileKeys(tile: TileConfig): { counts: string[]; resources: string[] } {
+  return {
+    counts: tileCountRequests(tile).map((request) => countKey(request.resource, request.domain)),
+    resources: tileRecordResources(tile),
+  };
 }
 
+function isReady(tile: TileConfig): boolean {
+  const { counts: countKeys, resources } = tileKeys(tile);
+  return countKeys.every((key) => key in counts || failed[key]) && resources.every((key) => key in records || failed[key]);
+}
+
+// En chargement tant qu'une donnée de la tuile manque : relue à l'ouverture (décision n° 19), une
+// tuile garde la valeur du cache affichée jusqu'à la réponse.
 function isLoading(tile: TileConfig): boolean {
-  return !isReady(tile) || tileResources(tile).some((key) => pending[key]);
+  return !isReady(tile);
 }
 
 function tileError(tile: TileConfig): string {
-  return tileResources(tile).some((key) => failed[key]) ? $gettext('chargement impossible.') : '';
+  const { counts: countKeys, resources } = tileKeys(tile);
+  return [...countKeys, ...resources].some((key) => failed[key]) ? $gettext('chargement impossible.') : '';
 }
+
+const countOf: CountOf = (resource, domain) => counts[countKey(resource, domain)];
 
 // Points à traiter : un point encore en calcul est rangé à sa place dès le départ (son rang ne
 // dépend que de sa gravité et de son étape, voir sortCounters), avec « … » et sans lien ; tant qu'il
@@ -166,7 +191,7 @@ function tileError(tile: TileConfig): string {
 const counterResults = computed<CounterResult[]>(() => counterTiles.value
   .filter((tile) => !tileError(tile))
   .map((tile) => (isReady(tile)
-    ? { tile, count: countMatching(recordsOf(tile), tile.domain) }
+    ? { tile, count: countOf(tile.resourceKey, tile.domain) ?? 0 }
     : { tile, count: 0, pending: true })));
 const anyCounterPending = computed(() => counterResults.value.some((item) => item.pending));
 const failedCounters = computed(() => counterTiles.value.filter((tile) => tileError(tile)));
@@ -178,10 +203,10 @@ function isOpen(item: CounterResult): boolean {
 const hiddenByFilter = computed(() => sortedCounters.value.filter(isOpen).length - visibleCounters.value.filter(isOpen).length);
 
 const stepStates = computed<Record<string, string>>(() => Object.fromEntries(steps.value.map((step) => [
-  step.id, isReady(step) ? stepState(step, recordsOf(step), counterResults.value) : 'todo',
+  step.id, isReady(step) ? stepState(step, countOf, counterResults.value) : 'todo',
 ])));
 const stepDetails = computed<Record<string, string>>(() => Object.fromEntries(steps.value.map((step) => [
-  step.id, isReady(step) ? stepDetail(step, recordsOf(step)) : '',
+  step.id, isReady(step) ? stepDetail(step, countOf) : '',
 ])));
 
 function stepTitle(id: string): string {
@@ -196,7 +221,22 @@ function isClickable(tile: TileConfig): boolean {
   return !!tile.screen && !!screenById(screens.value, tile.screen);
 }
 
-function open(tile: TileConfig, domain: any[]) {
+async function open(tile: TileConfig, domain: DomainNode) {
+  // Une seule ligne et une action déclarée (`singleRecordAction`, ex. « Décomposer le cours » sur
+  // l'anomalie des cours composés partiels) : l'action s'ouvre directement sur cette ligne, au lieu
+  // de la liste filtrée.
+  if (tile.singleRecordAction && tile.resourceKey && countOf(tile.resourceKey, tile.domain) === 1) {
+    try {
+      const res = await fetchGenericList<{ id: number }>(tile.resourceKey, 0, 1, undefined, { domain: tile.domain ?? domain });
+      const recordId = res.items?.[0]?.id;
+      if (recordId != null) {
+        await getAppHost().triggerAction({ resourceKey: tile.resourceKey, actionId: tile.singleRecordAction, recordId });
+        return;
+      }
+    } catch (e) {
+      console.error('Ouverture directe de l\'action impossible', e);
+    }
+  }
   const screen = tile.screen ? screenById(screens.value, tile.screen) : undefined;
   if (!screen) return;
   getAppHost().navigate(screenUrl(screen, { domain }));
@@ -204,36 +244,77 @@ function open(tile: TileConfig, domain: any[]) {
 
 // --- Chargement -----------------------------------------------------------------------------
 
-const allResources = computed(() => [...new Set(ordered.value.flatMap(tileResources))]);
-const deferredResources = computed(() => {
-  const eager = new Set(ordered.value.filter((tile) => !tile.deferred).flatMap(tileResources));
-  return allResources.value.filter((key) => !eager.has(key));
-});
+// Une unité de chargement : un comptage (`count`) ou une ressource lue en entière (`records`).
+// `showCached` : ce que le cache en garde, affiché aussitôt (tableau de bord revisité) ; `load` relit
+// toujours le serveur (`staleTime` 0, décision n° 19).
+interface LoadUnit { key: string; resource: string; showCached: () => void; load: (force: boolean) => Promise<void> }
 
-async function loadResource(key: string, force = false) {
-  pending[key] = true;
+function unitsOf(tiles: TileConfig[]): LoadUnit[] {
+  const units = new Map<string, LoadUnit>();
+  for (const tile of tiles) {
+    for (const request of tileCountRequests(tile)) {
+      const key = countKey(request.resource, request.domain);
+      if (units.has(key)) continue;
+      units.set(key, {
+        key, resource: request.resource,
+        showCached: () => {
+          const cached = queryClient.getQueryData<number>(countQueryKey(request.resource, request.domain));
+          if (cached !== undefined && !(key in counts)) counts[key] = cached;
+        },
+        load: async (force) => {
+          const options = countQueryOptions(queryClient, resourceSchema, request.resource, request.domain);
+          if (force) await queryClient.invalidateQueries({ queryKey: options.queryKey, exact: true });
+          counts[key] = await queryClient.fetchQuery(options);
+        },
+      });
+    }
+    for (const resource of tileRecordResources(tile)) {
+      if (units.has(resource)) continue;
+      units.set(resource, {
+        key: resource, resource,
+        showCached: () => {
+          const cached = cachedRecords(queryClient, resource);
+          if (cached && !(resource in records)) records[resource] = cached;
+        },
+        load: async (force) => { records[resource] = await loadAllRecords(queryClient, resource, force); },
+      });
+    }
+  }
+  return [...units.values()];
+}
+
+async function loadUnit(unit: LoadUnit, force = false) {
+  unit.showCached();
   try {
-    if (force) await queryClient.invalidateQueries({ queryKey: genericCacheKey(key) });
-    const result = await queryClient.fetchQuery({ queryKey: genericCacheKey(key), queryFn: () => fetchAllGenericItems(key) });
-    records[key] = result?.items || [];
-    delete failed[key];
+    await unit.load(force);
+    delete failed[unit.key];
   } catch (error) {
-    console.warn(`Tableau de bord : ressource « ${key} » illisible.`, error);
-    failed[key] = true;
-    delete records[key];
-  } finally {
-    pending[key] = false;
+    console.warn(`Tableau de bord : « ${unit.key} » illisible.`, error);
+    failed[unit.key] = true;
+    delete counts[unit.key];
+    delete records[unit.key];
   }
 }
+
+const allUnits = computed(() => unitsOf(ordered.value));
+const deferredKeys = computed(() => {
+  const eager = new Set(unitsOf(ordered.value.filter((tile) => !tile.deferred)).map((unit) => unit.key));
+  return new Set(allUnits.value.map((unit) => unit.key).filter((key) => !eager.has(key)));
+});
 
 async function loadAll(force = false) {
   loading.value = true;
   try {
-    const deferred = new Set(deferredResources.value);
-    await Promise.all(allResources.value.filter((key) => !deferred.has(key)).map((key) => loadResource(key, force)));
+    // Le schéma dit quelles ressources le serveur sait compter : sans lui, toutes seraient lues
+    // entières.
+    await schemaReady();
+    // Toutes les tuiles d'abord avec ce que le cache garde (les différées comprises), puis relues.
+    for (const unit of allUnits.value) unit.showCached();
+    const deferred = deferredKeys.value;
+    await Promise.all(allUnits.value.filter((unit) => !deferred.has(unit.key)).map((unit) => loadUnit(unit, force)));
     computedAt.value = new Date();
     // Les tuiles coûteuses (calcul côté serveur) se chargent après l'affichage des autres.
-    await Promise.all([...deferred].map((key) => loadResource(key, force)));
+    await Promise.all(allUnits.value.filter((unit) => deferred.has(unit.key)).map((unit) => loadUnit(unit, force)));
     computedAt.value = new Date();
   } finally {
     loading.value = false;
@@ -244,10 +325,11 @@ function refresh() {
   loadAll(true);
 }
 
-// Données modifiées ailleurs dans l'application : recharger la ressource concernée.
+// Données modifiées ailleurs dans l'application : recharger ce qui lit la ressource concernée.
 function onMutated(event: Event) {
   const resource = (event as CustomEvent).detail?.resource_name;
-  if (resource && allResources.value.includes(resource)) loadResource(resource, true);
+  if (!resource) return;
+  for (const unit of allUnits.value) if (unit.resource === resource) loadUnit(unit, true);
 }
 
 onMounted(() => {
@@ -256,9 +338,9 @@ onMounted(() => {
   window.addEventListener('resource:mutated', onMutated);
 });
 onBeforeUnmount(() => window.removeEventListener('resource:mutated', onMutated));
-watch(allResources, (now, before) => {
-  const added = now.filter((key) => !before.includes(key));
-  if (added.length) Promise.all(added.map((key) => loadResource(key)));
+watch(() => allUnits.value.map((unit) => unit.key), (now, before) => {
+  const added = allUnits.value.filter((unit) => !before.includes(unit.key));
+  if (added.length) Promise.all(added.map((unit) => loadUnit(unit)));
 });
 </script>
 

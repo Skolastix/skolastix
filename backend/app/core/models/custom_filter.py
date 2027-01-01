@@ -10,23 +10,30 @@ filtre entre utilisateurs, jamais à filtrer une requête SQL — `compile_domai
 qu'en validation à l'écriture (voir _validate_domain), pour rejeter un domaine structurellement
 invalide avant qu'il n'atteigne le frontend.
 """
-from typing import Optional
-from sqlalchemy import String, Text, Boolean, ForeignKey, UniqueConstraint, false as sa_false
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import Boolean, ForeignKey, String, Text
+from sqlalchemy import false as sa_false
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, mark_as_copy
-from backend.app.core.i18n import _, N_
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
 
 
 class CustomFilter(Base):
     __tablename__ = "custom_filters"
-    __table_args__ = (
-        UniqueConstraint("user_id", "resource", "name", name="uq_custom_filter_user_resource_name"),
-    )
+    _unique = [
+        ("uq_custom_filter_user_resource_name", ("user_id", "resource", "name"),
+         N_("Vous avez déjà un filtre de ce nom pour cette liste.")),
+    ]
     # Préférence utilisateur, orthogonale aux données de planning que le mode exclusif protège —
     # même raisonnement que ResGroup/IrModelAccess (voir access.py).
     __exclusive_mode_exempt__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False, info={"copy": mark_as_copy, "label": N_("Nom du filtre")})
     # Clé de ressource = tablename (même valeur que ui.json::resourceKey et generic.py::MODEL_MAP).
     resource: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": N_("Ressource")})
@@ -88,7 +95,9 @@ class CustomFilter(Base):
 
     @constrains("resource")
     def _validate_resource(self, db: Session):
-        from backend.app.core.api.generic import MODEL_MAP  # import tardif : generic.py importe les modèles, pas l'inverse
+        from backend.app.core.api.generic import (
+            MODEL_MAP,  # import tardif : generic.py importe les modèles, pas l'inverse
+        )
         if self.resource not in MODEL_MAP:
             raise ValueError(_("« {resource} » n'est pas une ressource connue.", resource=self.resource))
 
@@ -98,8 +107,8 @@ class CustomFilter(Base):
         # modèle cible) — voir docstring de module : l'évaluation réelle appartient au frontend.
         if not self.domain:
             return
-        from backend.app.core.api.generic import MODEL_MAP
         from backend.app.core.access_control import acting_user, compile_domain
+        from backend.app.core.api.generic import MODEL_MAP
         target_model = MODEL_MAP.get(self.resource)
         if target_model is None:
             return  # déjà signalé par _validate_resource
@@ -109,4 +118,4 @@ class CustomFilter(Base):
         try:
             compile_domain(target_model, self.domain, user)
         except Exception as e:
-            raise ValueError(_("Domaine de filtre invalide pour « {resource} » : {e}", resource=self.resource, e=e))
+            raise ValueError(_("Domaine de filtre invalide pour « {resource} » : {e}", resource=self.resource, e=e)) from e

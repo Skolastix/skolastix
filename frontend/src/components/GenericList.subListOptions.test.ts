@@ -4,17 +4,19 @@
  * (`decorations`) et moyenne en pied de colonne (`aggregator: 'avg'`).
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
 }));
 
 import GenericList from './GenericList.vue';
+import { clearSelectedDatabase, resetTabDatabaseForTests, setSelectedDatabase } from '../services/dbSession';
+import type { FieldDef, ListConfig } from '../types/ui';
 
 const items = [
   { id: 1, name: 'B', hours: 2, state: 'current' },
@@ -22,13 +24,13 @@ const items = [
   { id: 3, name: 'C', hours: null, state: 'current' },
 ];
 
-async function monter(listConfig: Record<string, any> = {}, fieldExtra: Record<string, any> = {}) {
+async function monter(listConfig: ListConfig = {}, fieldExtra: Partial<FieldDef> = {}) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
     props: {
       title: 'lines',
       columns: [{ key: 'name', label: 'Nom' }, { key: 'hours', label: 'Heures' }],
-      fields: [{ key: 'name', label: 'Nom', type: 'text' }, { key: 'hours', label: 'Heures', type: 'number', ...fieldExtra }] as any,
+      fields: [{ key: 'name', label: 'Nom', type: 'text' }, { key: 'hours', label: 'Heures', type: 'number', ...fieldExtra }] as FieldDef[],
       items,
       listConfig: { editableInline: false, ...listConfig },
     },
@@ -39,7 +41,7 @@ async function monter(listConfig: Record<string, any> = {}, fieldExtra: Record<s
   return wrapper;
 }
 
-const names = (w: any) => w.findAll('tr.body-tr').map((tr: any) => (tr.find('td input[type=text]').element as HTMLInputElement | undefined)?.value ?? tr.text());
+const names = (w: VueWrapper) => w.findAll('tr.body-tr').map((tr) => (tr.find('td input[type=text]').element as HTMLInputElement | undefined)?.value ?? tr.text());
 
 describe('options de sous-liste', () => {
   it("remplace le texte du bouton d'ajout", async () => {
@@ -54,8 +56,8 @@ describe('options de sous-liste', () => {
     w.unmount();
   });
 
-  it("ajoute aux lignes les classes des décorations dont l'expression est vraie", async () => {
-    const w = await monter({ decorations: { muted: "model.state === 'past'" } });
+  it("ajoute aux lignes les classes des décorations dont la condition est vraie", async () => {
+    const w = await monter({ decorations: { muted: [['state', '=', 'past']] } });
     const rows = w.findAll('tr.body-tr');
     expect(rows.map(r => r.classes().includes('decoration-muted'))).toEqual([false, true, false]);
     w.unmount();
@@ -81,15 +83,19 @@ describe('options de sous-liste', () => {
 
 describe('photo dans une cellule de liste', () => {
   it('montre la vignette de la ligne (photo, sinon initiales) au lieu du badge « Fichier »', async () => {
+    // La ligne ne porte que l'empreinte de la vignette (architecture.md § 15.AR) : l'image est
+    // demandée à sa propre adresse, base comprise.
+    resetTabDatabaseForTests();
+    setSelectedDatabase('college');
     setActivePinia(createPinia());
     const w = mount(GenericList, {
       props: {
         title: 'teachers',
         columns: [{ key: 'photo', label: 'Photo' }, { key: 'name', label: 'Nom' }],
-        fields: [{ key: 'photo', label: 'Photo', type: 'binary', widget: 'image' }, { key: 'name', label: 'Nom', type: 'text' }] as any,
+        fields: [{ key: 'photo', label: 'Photo', type: 'binary', widget: 'image' }, { key: 'name', label: 'Nom', type: 'text' }] as FieldDef[],
         items: [
-          { id: 1, display_name: 'Ada Lovelace', name: 'Ada Lovelace', photo: { mime_type: 'image/jpeg', data_base64: 'AAAA' } },
-          { id: 2, display_name: 'Bob Martin', name: 'Bob Martin', photo: null },
+          { id: 1, display_name: 'Ada Lovelace', name: 'Ada Lovelace', photo_128_version: 'abc123abc123' },
+          { id: 2, display_name: 'Bob Martin', name: 'Bob Martin', photo_128_version: null },
         ],
         listConfig: { editableInline: false },
       },
@@ -99,10 +105,13 @@ describe('photo dans une cellule de liste', () => {
     await flushPromises();
     const cells = w.findAll('.inline-photo');
     expect(cells).toHaveLength(2);
-    expect(cells[0].find('img').attributes('src')).toBe('data:image/jpeg;base64,AAAA');
+    expect(cells[0].find('img').attributes('src')).toBe('/api/avatar/college/teachers/1/photo?v=abc123abc123');
+    expect(cells[0].find('img').attributes('loading')).toBe('lazy');
     expect(cells[0].attributes('aria-label')).toBe('Photo de « Ada Lovelace »');
     expect(cells[1].text()).toBe('BM');
     expect(w.find('.inline-binary-badge').exists()).toBe(false);
     w.unmount();
+    clearSelectedDatabase();
+    resetTabDatabaseForTests();
   });
 });

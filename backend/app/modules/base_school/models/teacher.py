@@ -1,13 +1,23 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, Date, JSON, ForeignKey, Table, true as sa_true, Enum
-from sqlalchemy.orm import relationship, Session
-from backend.app.modules.base_school.models.gender import Gender, gender_field_info
-from backend.app.core.models.base import Base, related_field, constrains, onchange, exposed, mark_as_copy
+from datetime import date
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import JSON, Boolean, Column, Date, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, mark_as_copy, onchange
 from backend.app.core.models.user import HasUserAccount
-from backend.app.core.i18n import _, N_
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
+from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
+    from backend.app.modules.base_school.models.discipline import Discipline
+    from backend.app.modules.base_school.models.ref_city import RefCity
+    from backend.app.modules.base_school.models.ref_country import RefCountry
+    from backend.app.modules.base_school.models.ref_title import RefTitle
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.subject import Subject
 
 teacher_subjects = Table(
     "teacher_subjects",
@@ -22,10 +32,16 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
     # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO) :
     # pas de colonne `name`, le nom d'usage est calculé.
     _rec_names_search = ["last_name", "first_name", "code"]
+    # Même nom, prénom et date de naissance : un doublon. Sans date de naissance (ou sans prénom),
+    # rien n'est contrôlé : deux NULL sont distincts pour la base (core/models/unique.py).
+    _unique = [
+        ("uq_teachers_identity", ("last_name", "first_name", "birth_date"),
+         N_("Un enseignant avec le même nom, prénom et date de naissance existe déjà.")),
+    ]
 
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"copy": False, "label": N_("Compte utilisateur")})
     code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code Enseignant"), "placeholder": N_("ex: T1")})
     first_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Prénom"), "placeholder": N_("ex: Marc")})
@@ -92,19 +108,6 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
     # les champs scalaires classiques, donc utilisable sur n'importe quel type de champ.
     discipline_lines: Mapped[list["TeacherDiscipline"]] = relationship("TeacherDiscipline", back_populates="teacher", passive_deletes="all", info={"copy": True, "label": N_("Lignes Discipline"), "required_field": True})
 
-    @constrains("last_name", "first_name", "birth_date")
-    def _check_identity_unique(self, db: Session):
-        if not self.birth_date:
-            return
-        existing = db.query(Teacher).filter(
-            Teacher.last_name == self.last_name,
-            Teacher.first_name == self.first_name,
-            Teacher.birth_date == self.birth_date,
-            Teacher.id != (self.id or 0),
-        ).first()
-        if existing:
-            raise ValueError(_("Un enseignant avec le même nom, prénom et date de naissance existe déjà."))
-
     @onchange("address_city_id")
     def _onchange_address_city(self, db: Session):
         if not self.address_city_id:
@@ -123,22 +126,10 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
             return f"{self.first_name} {self.last_name}"
         return self.last_name
 
-    # --- Champs calculés pour le TRMD (volet D) ---
-    #
-    # Contexte ambiant : trmd_synthesis.py pose `db.filter_discipline_id = <id>` avant de lire ces
-    # propriétés (try/finally, même idiome que db._weekly_duration_sync_service_id, voir
-    # architecture.md §15.G) pour restreindre leur calcul à une discipline précise. Sans contexte
-    # actif (ex: une liste Teacher normale), filter_discipline_id est absent et ces propriétés
-    # retombent sur "aucun filtre" = somme totale du professeur.
-
-    # --- HSA/sous-service réels (voir teacher-assignment-proposal.md §6) ---
-    #
-    # Calculées à la demande, jamais stockées : elles dépendent de Course (via course_teachers)
-    # et des lignes ARA/ARE/CSD/discipline, qui vivent toutes sur d'autres tables — rien ne
-    # déclencherait leur recalcul si elles étaient stockées sur Teacher (éditer un Course ou une
-    # ligne ARA ne déclenche aucune @constrains() ici). Portée volontairement GLOBALE (pas de
-    # contexte db.filter_discipline_id positionné) : contrairement à discipline_duration_minutes
-    # et consorts ci-dessus, ces trois propriétés totalisent toutes les disciplines du professeur.
+    # Volumes horaires annexes, heures enseignées et HSA/sous-service : champs calculés STOCKÉS
+    # ajoutés par le module timetable_preparation (core/models/stored.py), recalculés quand une
+    # ligne, un cours ou ce qu'il lit change. Totaux de toutes les disciplines du professeur ; la
+    # part d'une discipline (synthèse TRMD) se lit par `Teacher.durations_for_discipline`.
 
 
 
@@ -148,7 +139,7 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
 class TeacherDiscipline(Base):
     __tablename__ = "teacher_disciplines"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Discipline")})
 

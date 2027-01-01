@@ -20,12 +20,15 @@ import types
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from klepsydrix_solver_py import score_course_placement, score_course_placement_heatmap, solve_course_placement
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
+from backend.app.modules.timetable_solver.models.course_placement_common import (
+    gather_course_placement_data,
+    write_back_course_placement_assignments,
+)
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
 from backend.app.modules.timetable_solver.models.sites_collection import site_engine_view
-from klepsydrix_solver_py import score_course_placement, score_course_placement_heatmap, solve_course_placement
 
 
 @dataclass
@@ -78,7 +81,8 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     data = gather_course_placement_data(db, school_id, course_ids, soft_freeze)
 
     timeslot_id_by_index = [t.id for t in data.timeslots]
-    index_by_timeslot_id = {t.id: i for i, t in enumerate(data.timeslots)}
+    # Clé `Optional` : un cours non placé (`timeslot_id` None) n'a pas d'index, `.get` rend None.
+    index_by_timeslot_id: dict[Optional[int], int] = {t.id: i for i, t in enumerate(data.timeslots)}
 
     timeslots = [
         types.SimpleNamespace(
@@ -426,7 +430,7 @@ def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id
 
 def _explain_timetable_score_solverforge(db: Session, school_id: Optional[int] = None) -> dict:
     """Implémentation SolverForge de `SolverEngine.explain` (engine_protocol.py) — le score détaillé
-    de l'EDT persisté, lu par `GET /api/timetable/score` (badge de score de la grille, alertes
+    de l'EDT persisté, lu par `GET /api/solver/score` (badge de score de la grille, alertes
     « 🚨 Règle enfreinte » après chaque déplacement manuel, `App.vue::refreshScoreAndNotify`).
 
     Comblait le même manquement que `compute_heatmap` ci-dessus : `explain` valait `None` et la

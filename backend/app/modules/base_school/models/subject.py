@@ -1,15 +1,21 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, false as sa_false
-from sqlalchemy.orm import relationship
-from backend.app.core.models.base import Base, mark_as_copy
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import Boolean, ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.discipline import Discipline
+    from backend.app.modules.base_school.models.family import Family
+    from backend.app.modules.base_school.models.mef import MefService
+
 
 class Subject(Base):
     __tablename__ = "subjects"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(15), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la matière"), "placeholder": N_("ex: MATHS")})
     short_name: Mapped[str] = mapped_column(String(30), nullable=False, info={"label": N_("Libellé court"), "placeholder": N_("ex: Maths")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Libellé long"), "placeholder": N_("ex: Mathématiques")})

@@ -10,11 +10,17 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.core.data_exchange import formats
 from backend.app.core.data_exchange.export import export_table
 from backend.app.core.data_exchange.fields import field_map, model_fields, resolve_path
-from backend.app.core.models import (
-    ClassPart, Division, Group, IrModelAccess, Partition, ResGroup, School, SystemSetting, Teacher, User,
-)
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
 from backend.app.core.models.base import AccessDeniedError, Base
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.tests.db_test_utils import make_test_engine
+
+# Données de départ propres au module français (`School.uai`, ajouté par base_school_french) :
+# fichier ignoré dans la passe « sans module » (architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)

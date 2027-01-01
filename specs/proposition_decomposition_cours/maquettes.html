@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes — décomposer un cours composé</title>
+<!--
+  Maquettes de specs/proposition_decomposition_cours.md (31 décembre 2026). Les « aujourd'hui » sont
+  des captures de l'écran réel (reel-*.jpg, base de démonstration, cours 848 « Barrette LV2 2nde »,
+  1280 × 800) ; « demain » est dessiné, avec les données de ce cours. Les captures d'EDT ne sont pas
+  recopiées (droits d'Index Éducation, dépôt public) : la proposition renvoie aux fiches de la base de
+  connaissance. Le texte de la proposition prime sur le dessin.
+  Capture : node specs/proposition_decomposition_cours/capture.mjs
+-->
+<style>
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', system-ui, sans-serif; color: #11201E; }
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1330px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', 'Inter', system-ui, sans-serif; margin-bottom: 4px; }
+.fig-sub { font-size: 13px; line-height: 1.45; color: #52525B; margin-bottom: 16px; }
+.cols { display: grid; grid-template-columns: 620px 620px; gap: 46px; align-items: start; }
+.col-label { font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.b { color: #9F1239; } .col-label.b .dot { background: #E11D48; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.real { display: block; width: 620px; border: 1px solid #D4D4D8; border-radius: 8px; }
+.notes { margin-top: 14px; font-size: 12.5px; line-height: 1.5; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 3px; }
+.notes b { font-weight: 600; }
+code { font: 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; background: #F4F4F5; padding: 0 3px; border-radius: 3px; }
+
+/* ---------- Application (charte actuelle) ---------- */
+.ui { --accent: #0F766E; --accent-sub: #E3F1EF; --on-sub: #115E59; --canvas: #F2F6F5; --subtle: #F6F9F8; --muted-bg: #EAF1EF;
+  --border: #E1EAE8; --strong: #CBD8D5; --control: #7A8B86; --text: #11201E; --text2: #34474A; --muted: #5B6E6B; --th: #334155;
+  --danger: #B91C1C; --danger-sub: #FEE2E2; --warn: #B45309; --warn-sub: #FEF3C7; --ok: #15803D; --ok-sub: #DCFCE7;
+  font-size: 13px; color: var(--text); }
+.modal { background: #fff; border: 1px solid #D4D4D8; border-radius: 10px; box-shadow: 0 10px 30px rgba(17,32,30,.12); overflow: hidden; }
+.mh { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); font: 600 15px 'InterLocal', sans-serif; }
+.mh .sp { flex: 1; } .mh .x { color: var(--muted); font-weight: 400; }
+.mb { padding: 12px 16px 14px; }
+.steps { display: flex; gap: 6px; margin-bottom: 10px; }
+.step { font-size: 11.5px; border: 1px solid var(--strong); border-radius: 99px; padding: 2px 9px; color: var(--muted); }
+.step.on { border-color: var(--accent); background: var(--accent-sub); color: var(--on-sub); font-weight: 600; }
+.mf { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); align-items: center; }
+.mf .sp { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--strong); border-radius: 8px; padding: 5px 11px; font-size: 12.5px; background: #fff; color: var(--text); white-space: nowrap; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.hl { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.link { color: var(--accent); font-size: 12.5px; font-weight: 600; }
+.lbl { font-size: 12px; color: var(--muted); margin: 8px 0 5px; display: flex; gap: 6px; align-items: center; }
+.lbl b { color: var(--text); font-weight: 600; font-size: 12.5px; }
+table.t { width: 100%; border-collapse: collapse; }
+table.t th { text-align: left; font-weight: 600; font-size: 11.5px; color: var(--th); padding: 6px 7px; border-bottom: 1px solid var(--border); background: var(--subtle); }
+table.t td { padding: 5px 7px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 12px; }
+.chip { display: inline-block; background: var(--muted-bg); border-radius: 99px; padding: 1px 7px; font-size: 11.5px; color: var(--text2); white-space: nowrap; margin: 1px 2px 1px 0; }
+.chip.p { background: #E0E7FF; color: #3730A3; }
+.av { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 4px; color: #fff; font-size: 9px; font-weight: 700; margin-right: 4px; vertical-align: middle; }
+.dd { position: relative; border: 1px solid var(--control); border-radius: 6px; padding: 4px 8px; background: #fff; display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.dd .sp { flex: 1; } .dd .ph { color: var(--muted); }
+.drop { border: 1px solid var(--strong); border-radius: 8px; box-shadow: 0 10px 24px rgba(17,32,30,.14); background: #fff; padding: 4px; font-size: 12.5px; width: 230px; margin-top: 4px; }
+.drop .hd { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 5px 8px 3px; }
+.drop .it { padding: 5px 8px; border-radius: 5px; } .drop .it.hi { background: var(--accent-sub); color: var(--on-sub); font-weight: 600; }
+.drop .sep { border-top: 1px solid var(--border); margin: 4px 2px; }
+.hint { border: 1px dashed var(--strong); border-radius: 8px; padding: 8px 10px; color: var(--muted); font-size: 12px; background: var(--subtle); }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.card { border: 1px solid var(--strong); border-radius: 8px; padding: 7px 8px; display: grid; grid-template-columns: 16px 46px 1fr; gap: 7px; align-items: start; }
+.card.on { border-color: var(--accent); background: var(--accent-sub); }
+.card .r { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--control); margin-top: 2px; }
+.card.on .r { border: 4px solid var(--accent); }
+.card .t1 { font-weight: 600; font-size: 12px; } .card .t2 { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.pic { width: 46px; height: 34px; border: 1px solid var(--strong); border-radius: 4px; background: #fff; position: relative; overflow: hidden; }
+.pic i { position: absolute; border-radius: 2px; }
+.cb { width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid var(--control); display: inline-block; position: relative; flex: none; }
+.cb.on { background: var(--accent); border-color: var(--accent); }
+.cb.on::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.opt { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--strong); border-radius: 8px; padding: 9px 10px; }
+.opt.on { border-color: var(--accent); background: var(--accent-sub); }
+.opt .t1 { font-weight: 600; } .opt .t2 { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.coll { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 9px; display: flex; align-items: center; gap: 6px; color: var(--text2); font-weight: 600; font-size: 12.5px; }
+
+/* Mini-grille */
+.mg { display: grid; grid-template-columns: 38px 1fr; gap: 0; border: 1px solid var(--strong); border-radius: 8px; overflow: hidden; background: #fff; }
+.mg .hours { border-right: 1px solid var(--border); font-size: 10.5px; color: var(--muted); position: relative; }
+.mg .hours span { position: absolute; right: 5px; transform: translateY(-50%); }
+.mg .body { position: relative; }
+.mg .colh { display: grid; font-size: 11px; color: var(--text2); text-align: center; border-bottom: 1px solid var(--border); background: var(--subtle); }
+.mg .colh div { padding: 4px 2px; border-left: 1px solid var(--border); white-space: nowrap; overflow: hidden; }
+.mg .lane { position: absolute; top: 0; bottom: 0; }
+.mg .card2 { position: absolute; border-radius: 6px; padding: 4px 5px; font-size: 10.5px; line-height: 1.3; color: #11201E; border-left: 4px solid; overflow: hidden; }
+.mg .card2 b { display: block; font-size: 11px; }
+.mg .card2.sel { box-shadow: 0 0 0 2px #0F766E; }
+.mg .q { position: absolute; font-size: 9.5px; color: var(--muted); }
+.pbar { display: flex; margin-top: 8px; border: 1px solid var(--strong); border-radius: 6px; overflow: hidden; font-size: 11.5px; }
+.pbar div { padding: 5px 8px; text-align: center; border-left: 1px solid var(--strong); }
+.pbar div:first-child { border-left: 0; }
+.pbar .on { background: #FCE7F3; color: #9D174D; font-weight: 600; }
+.pbar .off { background: #F4F4F5; color: #A1A1AA; text-decoration: line-through; }
+.side { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; background: var(--subtle); }
+.side h4 { font-size: 12px; margin-bottom: 6px; }
+.side .row { display: flex; justify-content: space-between; padding: 2px 0; color: var(--text2); }
+
+/* Liste et fiche */
+.panel { border: 1px solid #D4D4D8; border-radius: 10px; background: #fff; overflow: hidden; }
+.bar { display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.bar .sp { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--strong); border-radius: 99px; padding: 3px 10px; font-size: 12px; }
+.pill.on { border-color: var(--accent); background: var(--accent-sub); color: var(--on-sub); font-weight: 600; }
+.bdg { display: inline-block; border-radius: 99px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
+.bdg.r { background: var(--danger-sub); color: var(--danger); } .bdg.o { background: var(--warn-sub); color: var(--warn); } .bdg.g { background: var(--ok-sub); color: var(--ok); }
+tr.dang td { color: var(--danger); }
+tr.child td:nth-child(2) { padding-left: 26px; }
+.alert { border: 1px solid #FCA5A5; background: #FEF2F2; color: #7F1D1D; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; display: flex; gap: 8px; }
+.tabs { display: flex; gap: 14px; font-size: 12px; color: var(--text2); border-bottom: 1px solid var(--border); padding: 0 12px; }
+.tabs span { padding: 7px 0; } .tabs .on { color: var(--accent); border-bottom: 2px solid var(--accent); font-weight: 600; }
+.frow { display: grid; grid-template-columns: 120px 1fr; gap: 10px; align-items: center; padding: 4px 0; font-size: 12px; }
+.gridmini { position: relative; height: 210px; border: 1px solid var(--strong); border-radius: 8px; background: #fff; overflow: hidden; }
+.gridmini .colday { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--border); }
+.gridmini .hd { position: absolute; top: 0; left: 0; right: 0; height: 22px; background: var(--subtle); border-bottom: 1px solid var(--border); font-size: 11px; display: grid; grid-template-columns: 40px repeat(3, 1fr); text-align: center; align-items: center; color: var(--text2); }
+.cc { position: absolute; border-radius: 6px; padding: 4px 6px; font-size: 10.5px; line-height: 1.3; border-left: 4px solid; }
+.cc b { display: block; font-size: 11px; }
+.warnflag { position: absolute; top: 3px; right: 4px; background: var(--danger); color: #fff; font-size: 9.5px; font-weight: 700; border-radius: 99px; padding: 0 6px; line-height: 15px; }
+/* Figure 6 : journée du visualiseur */
+.day { position: relative; height: 300px; border: 1px solid var(--strong); border-radius: 8px; background: #fff; overflow: hidden; }
+.day .hd { position: absolute; top: 0; left: 0; right: 0; height: 24px; background: var(--subtle); border-bottom: 1px solid var(--border); font-size: 11.5px; color: var(--text2); display: flex; align-items: center; padding-left: 52px; font-weight: 600; }
+.day .h { position: absolute; left: 0; width: 46px; text-align: right; font-size: 10.5px; color: var(--muted); transform: translateY(-50%); }
+.day .ln { position: absolute; left: 50px; right: 0; border-top: 1px dashed var(--border); }
+.day .c { position: absolute; border-radius: 6px; padding: 4px 6px; font-size: 11px; line-height: 1.3; border-left: 4px solid; overflow: hidden; }
+.day .c b { display: block; font-size: 11.5px; }
+.day .frame { position: absolute; border: 2px dashed #0F766E; border-radius: 8px; }
+.day .frame span { position: absolute; top: -9px; left: 10px; background: #fff; padding: 0 5px; font-size: 10.5px; font-weight: 600; color: #0F766E; }
+.calc { color: #0F766E; font-weight: 600; }
+/* Fiche T (CoursePopin) */
+.ft { border: 1px solid #D4D4D8; border-radius: 10px; background: #fff; box-shadow: 0 8px 22px rgba(17,32,30,.13); overflow: hidden; font-size: 12px; }
+.ft .fh { display: flex; align-items: center; gap: 6px; padding: 7px 9px; border-bottom: 1px solid var(--border); background: var(--subtle); }
+.ft .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.ft .tt { font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.ft .hc { font-size: 10.5px; border: 1px solid var(--strong); border-radius: 99px; padding: 0 6px; color: var(--text2); white-space: nowrap; }
+.ft .sp { flex: 1; } .ft .x { color: var(--muted); }
+.ft .fr { display: grid; grid-template-columns: 92px 1fr; gap: 6px; padding: 4px 9px; align-items: center; }
+.ft .fr > span:first-child { color: var(--muted); font-size: 11.5px; }
+.ft .ff { display: flex; gap: 6px; padding: 7px 9px; border-top: 1px solid var(--border); }
+.ft .ff .btn { padding: 3px 8px; font-size: 11.5px; }
+.chip.uv { background: var(--warn-sub); color: var(--warn); border: 1px dashed var(--warn); cursor: grab; }
+.dragh { position: absolute; font-size: 10px; color: #0F766E; font-weight: 700; }
+.chip.new { background: #fff; border: 1.5px dashed #0F766E; color: #115E59; }
+.chip.new::after { content: ' · à créer'; color: #5B6E6B; font-size: 10.5px; }
+.bilan { border: 1px solid #99D3CC; background: #F0FAF8; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5; color: #134E4A; }
+.cut { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--control); border-radius: 6px; padding: 1px 6px; font-size: 11.5px; background: #fff; }
+.bar2 { height: 8px; border-radius: 99px; background: #E4E4E7; overflow: hidden; width: 90px; display: inline-block; vertical-align: middle; margin-right: 6px; }
+.bar2 i { display: block; height: 100%; border-radius: 99px; }
+.flag { position: absolute; top: 4px; right: 5px; background: #FEF3C7; color: #B45309; border: 1px solid #F59E0B; font-size: 10px; font-weight: 700; border-radius: 99px; padding: 0 6px; line-height: 15px; }
+.ghost { position: absolute; border: 2px dashed #B91C1C; border-radius: 6px; background: rgba(254,226,226,.5); font-size: 10.5px; color: #7F1D1D; padding: 4px 6px; }
+.tip { position: absolute; background: #1F2937; color: #fff; font-size: 10.5px; line-height: 1.35; border-radius: 6px; padding: 5px 7px; box-shadow: 0 6px 16px rgba(0,0,0,.2); }
+.ft .uvrow { background: #FFFBEB; }
+.chip.uvs { background: var(--warn-sub); color: var(--warn); }
+</style>
+</head>
+<body>
+
+<!-- ============================================================== -->
+<figure class="cmp ui" id="f1-etape-1">
+  <div class="fig-title">Figure 1 — L'étape 1 sur « Barrette LV2 2nde » : les séances reprises des enfants, des listes limitées au cours, des modes lisibles (P1)</div>
+  <div class="fig-sub">Aujourd'hui, une ligne par professeur sans public : la liste des modes reste vide, sans explication (C1). Demain, une ligne par enfant existant, le public déjà rempli ; les modes possibles s'affichent en cartes avec un pictogramme ; une aide dit ce qu'il manque quand aucun mode n'est possible.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Aujourd'hui</div>
+      <img class="real" src="reel-1-assistant-modes-vides.jpg" alt="">
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Demain</div>
+      <div class="modal">
+        <div class="mh">Décomposer « Barrette LV2 2nde »<span class="sp"></span><span class="x">✕</span></div>
+        <div class="mb">
+          <div class="steps"><span class="step on">1. Séances et organisation</span><span class="step">2. Aperçu</span></div>
+          <div class="lbl"><b>Séances</b> · reprises des 4 enfants du cours</div>
+          <table class="t">
+            <tr><th>Professeur</th><th>Matière</th><th>Public</th><th>Salle</th></tr>
+            <tr><td><span class="av" style="background:#0F766E">NM</span>N. MOREL</td><td>ESPAGNOL LV2</td><td><span class="chip">2LVBESP1</span></td><td class="ph">—</td></tr>
+            <tr><td><span class="av" style="background:#2563EB">CB</span>C. BLANC</td><td>ESPAGNOL LV2</td><td><span class="chip">2LVBESP2</span></td><td>—</td></tr>
+            <tr><td><span class="av" style="background:#15803D">SC</span>S. CLEMENT</td><td>ALLEMAND LV2</td><td><span class="chip">2LVBALL1</span></td><td>—</td></tr>
+            <tr><td><span class="av" style="background:#B45309">PG</span>P. GARCIA</td><td>ITALIEN LV2</td><td><span class="chip">2LVBITA1</span></td><td>—</td></tr>
+          </table>
+          <div class="lbl"><b>Organisation dans le temps</b> · modes possibles pour 4 séances de 1 h 30</div>
+          <div class="cards">
+            <div class="card on"><span class="r"></span><span class="pic"><i style="left:3px;top:3px;width:9px;height:27px;background:#5EEAD4"></i><i style="left:14px;top:3px;width:9px;height:27px;background:#93C5FD"></i><i style="left:25px;top:3px;width:9px;height:27px;background:#86EFAC"></i><i style="left:36px;top:3px;width:7px;height:27px;background:#FCD34D"></i></span><span><div class="t1">Côte à côte</div><div class="t2">une séance par ligne, en même temps (mode 1)</div></span></div>
+            <div class="card"><span class="r"></span><span class="pic"><i style="left:3px;top:3px;width:19px;height:27px;background:#5EEAD4"></i><i style="left:24px;top:3px;width:19px;height:27px;background:#93C5FD"></i></span><span><div class="t1">Une semaine sur deux</div><div class="t2">chaque ligne en semaine A et en semaine B (2)</div></span></div>
+            <div class="card"><span class="r"></span><span class="pic"><i style="left:3px;top:3px;width:19px;height:12px;background:#5EEAD4"></i><i style="left:24px;top:3px;width:19px;height:12px;background:#93C5FD"></i><i style="left:3px;top:18px;width:19px;height:12px;background:#93C5FD"></i><i style="left:24px;top:18px;width:19px;height:12px;background:#5EEAD4"></i></span><span><div class="t1">Échange chaque quinzaine</div><div class="t2">les professeurs changent de groupe d'une semaine à l'autre (5)</div></span></div>
+          </div>
+          <div style="margin-top:8px;font-size:12px;color:#5B6E6B;line-height:1.45">+ 1 autre mode possible (6, trois groupes pour deux classes) · <span class="link">voir les 9 modes</span> — « échange à mi-cours » demande une durée qui se coupe en deux créneaux</div>
+        </div>
+        <div class="mf"><span class="btn">Annuler</span><span class="btn pri">Voir l'aperçu</span></div>
+      </div>
+      <div class="hint" style="margin-top:10px">Sans public sur une ligne : « Choisissez, sur chaque ligne, au moins un professeur et un public (groupe, partie de classe ou classe) : les modes possibles s'affichent alors. » — à la place d'une liste vide.</div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Séances reprises des enfants</b> : <code>Course.composition_mapping</code> lit les enfants existants quand il n'y a pas de répartition enregistrée ; valider sans rien changer ne détruit plus rien.</li>
+    <li><b>Une colonne « Public »</b> réunit groupes, parties de classe et classes ; « Mapping » devient « Séances », « Mode de répartition temporelle » devient « Organisation dans le temps ».</li>
+    <li><b>Cartes</b> : widget générique <code>radio</code> (aide par option déjà là) ; à ajouter : pictogramme par option, options lues dans une ressource filtrée.</li>
+  </ul>
+</figure>
+
+<!-- ============================================================== -->
+<figure class="cmp ui" id="f2-listes-limitees">
+  <div class="fig-title">Figure 2 — Les listes de l'étape 1 limitées aux ressources du cours (P1-3, C2)</div>
+  <div class="fig-sub">Aujourd'hui, la liste des groupes d'une barrette de 2nde propose les groupes de 6e et de 5e du collège. Demain, seulement les groupes du cours ; une ressource absente s'ajoute d'abord à la fiche du cours.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Aujourd'hui</div>
+      <img class="real" src="reel-2-groupes-non-filtres.jpg" alt="">
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Demain</div>
+      <table class="t" style="width:620px">
+        <tr><th style="width:150px">Professeur</th><th style="width:120px">Matière</th><th>Public</th></tr>
+        <tr><td><span class="av" style="background:#0F766E">NM</span>N. MOREL</td><td>ESPAGNOL LV2</td><td><div class="dd" style="width:250px"><span class="ph">Choisir…</span><span class="sp"></span>▾</div>
+          <div class="drop">
+            <div class="hd">Groupes du cours</div>
+            <div class="it hi">2LVBESP1</div><div class="it">2LVBESP2</div><div class="it">2LVBALL1</div><div class="it">2LVBITA1</div>
+            <div class="hd">Parties de classe du cours</div>
+            <div class="it">2D1 - ESP1</div><div class="it">2D2 - ESP2</div><div class="it" style="color:#5B6E6B">… 10 autres</div>
+            <div class="sep"></div>
+            <div class="it" style="color:#5B6E6B;font-size:11.5px">Un groupe manque ? Ajoutez-le d'abord à la fiche du cours.</div>
+          </div>
+        </td></tr>
+      </table>
+      <ul class="notes">
+        <li><b>Générique</b> : <code>ListPreviewField</code> pose la fiche sur ses colonnes (<code>relationParent</code>), comme <code>OwnedRelationField</code> ; la colonne déclare <code>domain: [["id", "in", {"field": "parent.group_ids"}]]</code>.</li>
+        <li>Même chose pour Professeurs, Parties de classe, Classes et Salles.</li>
+        <li>Décision D1 : interdire ce qui est hors du cours (proposé), ou seulement le classer après.</li>
+      </ul>
+    </div>
+  </div>
+</figure>
+
+<!-- ============================================================== -->
+<figure class="cmp ui" id="f3-mode-simplifie">
+  <div class="fig-title">Figure 3 — Le mode simplifié : une question, deux cases combinables, la mini-grille du résultat (P2, P3)</div>
+  <div class="fig-sub">Pour 2 à 4 séances (public existant ici ; à créer : figure 3 bis). Le vocabulaire de Charlemagne (« côte à côte / les uns en dessous des autres »), accordé aux séances — les deux gestes de Skolengo (« aligner verticalement / horizontalement ») ; cochés tous les deux, une matrice 2 × 2. Les 9 modes d'EDT restent dans le groupe replié « Mode complet ». Exemple : un cours de 2 h, deux groupes de demi-classe, physique-chimie et SVT.</div>
+  <div class="modal" style="width:1286px">
+    <div class="mh">Décomposer « Sciences 1G1 (PC / SVT) »<span class="sp"></span><span class="x">✕</span></div>
+    <div class="mb" style="display:grid;grid-template-columns:690px 1fr;gap:22px">
+      <div>
+        <div class="lbl"><b>Séances</b></div>
+        <table class="t">
+          <tr><th>Professeur</th><th>Matière</th><th>Public</th></tr>
+          <tr><td><span class="av" style="background:#7C3AED">LM</span>L. MARTIN</td><td>PHYSIQUE-CHIMIE</td><td><span class="chip">1G1 - G1</span></td></tr>
+          <tr><td><span class="av" style="background:#15803D">SL</span>S. LEROY</td><td>SVT</td><td><span class="chip">1G1 - G2</span></td></tr>
+        </table>
+        <div class="lbl" style="margin-top:12px"><b>Comment ces séances se placent-elles ?</b></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="opt on"><span class="cb on"></span><span><div class="t1">Côte à côte</div><div class="t2">en même temps : chaque professeur avec son groupe, au même moment</div></span></div>
+          <div class="opt on"><span class="cb on"></span><span><div class="t1">Les unes en dessous des autres</div><div class="t2">à la suite : la durée est partagée entre les séances</div></span></div>
+        </div>
+        <div class="opt" style="margin-top:8px"><span class="cb"></span><span><div class="t1">Une semaine sur deux</div><div class="t2">chaque séance n'a lieu qu'en semaine A ou en semaine B</div></span></div>
+        <div class="hint" style="margin-top:10px">Les deux cochées : <b>les professeurs échangent leurs groupes à mi-cours</b> — 1 h de physique-chimie pour G1 pendant que G2 fait de la SVT, puis l'inverse (mode 3 d'EDT).</div>
+        <div class="coll">▸ Mode complet (les 9 modes d'EDT, dédoublements, parties à créer)</div>
+      </div>
+      <div>
+        <div class="lbl"><b>Résultat</b> · cours de 2 h, lundi 8 h (exemple)</div>
+        <div class="mg" style="height:290px">
+          <div class="hours"><span style="top:30px">8h</span><span style="top:150px">9h</span><span style="top:270px">10h</span></div>
+          <div class="body">
+            <div class="colh" style="grid-template-columns:1fr 1fr"><div>L. MARTIN</div><div>S. LEROY</div></div>
+            <div class="card2" style="left:6px;top:32px;width:calc(50% - 10px);height:114px;background:#EDE9FE;border-color:#7C3AED"><b>PHYSIQUE-CHIMIE</b>1G1 - G1<br>8h – 9h</div>
+            <div class="card2" style="left:calc(50% + 4px);top:32px;width:calc(50% - 10px);height:114px;background:#DCFCE7;border-color:#15803D"><b>SVT</b>1G1 - G2<br>8h – 9h</div>
+            <div class="card2" style="left:6px;top:152px;width:calc(50% - 10px);height:114px;background:#EDE9FE;border-color:#7C3AED"><b>PHYSIQUE-CHIMIE</b>1G1 - G2<br>9h – 10h</div>
+            <div class="card2" style="left:calc(50% + 4px);top:152px;width:calc(50% - 10px);height:114px;background:#DCFCE7;border-color:#15803D"><b>SVT</b>1G1 - G1<br>9h – 10h</div>
+          </div>
+        </div>
+        <ul class="notes" style="padding-left:14px">
+          <li>Mini-grille : composant propre à l'emploi du temps (couches du visualiseur), au glisser-déposer dès le premier lot ; un clic sur une séance ouvre sa Fiche T (figure 4).</li>
+          <li>Tout le reste est générique : cases <code>boolean</code>, liste <code>list_preview</code>, groupe repliable.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="mf"><span class="sp"></span><span class="btn">Annuler</span><span class="btn pri">Créer les 4 séances</span></div>
+  </div>
+  <ul class="notes">
+    <li><b>Correspondance</b> : côte à côte = mode 1 ; + une semaine sur deux = mode 2 ; les deux = mode 3 ; + une semaine sur deux = mode 4 ; les unes en dessous des autres seules = organisation nouvelle (« succession », décalages et durées).</li>
+    <li><b>Groupes</b> : le mode simplifié ne crée rien, il ventile les ressources du cours. Créer des parties (dédoublement, parties par matière) reste dans le mode complet.</li>
+  </ul>
+</figure>
+
+<!-- ============================================================== -->
+
+<!-- ================= FIGURE 3 bis ================= -->
+<figure class="cmp ui" id="f3b-groupes-a-creer">
+  <div class="fig-title">Figure 3 bis — Le mode simplifié crée aussi les parties et les groupes : pré-remplis, montrés « à créer », modifiables (P2)</div>
+  <div class="fig-sub">Le serveur choisit le public de chaque séance : il réutilise ce qui existe, sinon il propose de créer une partie de classe par matière, et un groupe par séance quand il y a plusieurs classes. Ce qui sera créé est en pointillé ; un bilan le résume au-dessus de « Valider » ; rien n'est créé avant. Le découpage de chaque classe se change par la liste du mode complet.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Une classe entière, deux professeurs : des parties de classe</div>
+      <div class="modal">
+        <div class="mh">Décomposer « Sciences 1G1 (PC / SVT) »<span class="sp"></span><span class="x">✕</span></div>
+        <div class="mb">
+          <div class="lbl" style="margin-top:0"><b>Séances</b> · le cours n'a que la classe 1G1</div>
+          <table class="t">
+            <tr><th>Professeur</th><th>Matière</th><th>Public</th></tr>
+            <tr><td><span class="av" style="background:#7C3AED">LM</span>L. MARTIN</td><td>PHYSIQUE-CHIMIE</td><td><span class="chip new">1G1 / PC</span></td></tr>
+            <tr><td><span class="av" style="background:#15803D">SL</span>S. LEROY</td><td>SVT</td><td><span class="chip new">1G1 / SVT</span></td></tr>
+          </table>
+          <div class="lbl"><b>Découpage de la classe</b></div>
+          <div style="display:flex;gap:10px;align-items:flex-start">
+            <span style="font-size:12px;padding-top:4px">1G1</span>
+            <div>
+              <span class="cut">Par matière ▾</span>
+              <div class="drop" style="width:300px">
+                <div class="it hi">Par matière — 2 parties : PC, SVT</div>
+                <div class="it">Moitié alphabétique — 2 parties : P1, P2</div>
+                <div class="it">Moitié F-G — 2 parties : Filles, Garçons</div>
+                <div class="sep"></div>
+                <div class="it">Classe entière — aucun partage</div>
+              </div>
+            </div>
+          </div>
+          <div class="lbl"><b>Comment ces séances se placent-elles ?</b></div>
+          <div style="display:flex;gap:8px"><div class="opt on" style="flex:1"><span class="cb on"></span><span><div class="t1">Côte à côte</div></span></div><div class="opt" style="flex:1"><span class="cb"></span><span><div class="t1">Les unes en dessous des autres</div></span></div></div>
+          <div class="bilan" style="margin-top:10px"><b>Sera créé à la validation</b> : la partition « PC / SVT » de 1G1, avec 2 parties de classe (1G1 / PC, 1G1 / SVT) ; aucun groupe. Les parties n'ont pas encore d'élèves.</div>
+        </div>
+        <div class="mf"><span class="sp"></span><span class="btn">Annuler</span><span class="btn pri">Valider</span></div>
+      </div>
+      <ul class="notes">
+        <li><b>Pré-remplissage</b> (serveur) : pas de partition « PC / SVT » existante dans 1G1 (<code>find_partition</code>) → une partie par matière (<code>CLASS_PART</code>).</li>
+        <li><b>Découpage</b> : la liste par classe du mode complet (<code>division_targets</code>, <code>itemModeOptions</code>) ; « Classe entière » ne crée rien.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Cinq classes, trois langues : des groupes</div>
+      <div class="modal">
+        <div class="mh">Décomposer « LV2 3e »<span class="sp"></span><span class="x">✕</span></div>
+        <div class="mb">
+          <div class="lbl" style="margin-top:0"><b>Séances</b> · le cours a les classes 3E1 à 3E5</div>
+          <table class="t">
+            <tr><th>Professeur</th><th>Matière</th><th>Public</th></tr>
+            <tr><td><span class="av" style="background:#B45309">NM</span>N. MOREL</td><td>ESPAGNOL LV2</td><td><span class="chip new">3e ESP</span></td></tr>
+            <tr><td><span class="av" style="background:#4338CA">SC</span>S. CLEMENT</td><td>ALLEMAND LV2</td><td><span class="chip new">3e ALL</span></td></tr>
+            <tr><td><span class="av" style="background:#15803D">PG</span>P. GARCIA</td><td>ITALIEN LV2</td><td><span class="chip new">3e ITA</span></td></tr>
+          </table>
+          <div class="lbl"><b>Découpage des classes</b></div>
+          <div style="display:grid;grid-template-columns:44px 1fr;gap:5px 10px;font-size:12px;align-items:center">
+            <span>3E1</span><span><span class="cut">Par matière ▾</span> <span class="chip">LV2 3E1 : ESP / ALL / ITA</span> <span style="color:#5B6E6B;font-size:11px">réutilisée</span></span>
+            <span>3E2</span><span><span class="cut">Par matière ▾</span> <span class="chip new">3E2 : ESP / ALL / ITA</span></span>
+            <span>3E3…3E5</span><span><span class="cut">Par matière ▾</span> <span style="color:#5B6E6B;font-size:11px">idem, à créer</span></span>
+          </div>
+          <div class="lbl"><b>Comment ces séances se placent-elles ?</b></div>
+          <div style="display:flex;gap:8px"><div class="opt on" style="flex:1"><span class="cb on"></span><span><div class="t1">Côte à côte</div></span></div><div class="opt" style="flex:1"><span class="cb"></span><span><div class="t1">Les unes en dessous des autres</div></span></div></div>
+          <div class="bilan" style="margin-top:10px"><b>Sera créé à la validation</b> : 4 partitions (3E2 à 3E5), 12 parties de classe, 3 groupes (3e ESP, 3e ALL, 3e ITA), chacun réunissant la partie de sa langue dans les cinq classes. <b>Réutilisé</b> : la partition LV2 de 3E1.</div>
+        </div>
+        <div class="mf"><span class="sp"></span><span class="btn">Annuler</span><span class="btn pri">Valider</span></div>
+      </div>
+      <ul class="notes">
+        <li><b>Plusieurs classes</b> : un groupe par séance, qui réunit les parties de sa matière (« Groupe à créer », <code>_resolve_dynamic_groups</code>) — le cas des cours issus des alignements.</li>
+        <li><b>Rien avant « Valider »</b> : jetons « à créer » dans l'aperçu, création à l'enregistrement (<code>materialize_pending_resources</code>), comme le mode complet. Deux séances de même langue sur plusieurs classes : mode complet.</li>
+      </ul>
+    </div>
+  </div>
+</figure>
+
+<figure class="cmp ui" id="f4-apercu-periodes">
+  <div class="fig-title">Figure 4 — L'aperçu (étape 2) : la mini-grille à la place du tableau, la barre des périodes (P3, P4)</div>
+  <div class="fig-sub">Exemple : deux groupes de LV2 en quinzaine (Q1 / Q2), et une séance d'italien seulement au premier semestre. Les séances se glissent dans le cadre du cours dès le premier lot (place, durée, semaine). Un clic sur une séance ouvre sa Fiche T ; un clic sur le cadre ouvre celle du cours, où la ressource portée par aucune séance se glisse sur une séance. La barre des périodes allume ou éteint les périodes de la séance.</div>
+  <div class="modal" style="width:1286px">
+    <div class="mh">Décomposer « Barrette LV2 2nde »<span class="sp"></span><span class="x">✕</span></div>
+    <div class="mb">
+      <div class="steps"><span class="step">1. Séances et organisation</span><span class="step on">2. Aperçu</span></div>
+      <div style="display:grid;grid-template-columns:1fr 340px;gap:18px">
+        <div>
+          <div class="mg" style="height:250px">
+            <div class="hours"><span style="top:26px">0h</span><span style="top:128px">0h45</span><span style="top:230px">1h30</span></div>
+            <div class="body">
+              <div class="colh" style="grid-template-columns:repeat(4,1fr)"><div>N. MOREL</div><div>C. BLANC</div><div>S. CLEMENT</div><div>P. GARCIA</div></div>
+              <div class="card2" style="left:4px;top:28px;width:calc(25% - 8px);height:200px;background:#FEF3C7;border-color:#B45309"><b>ESPAGNOL LV2</b>2LVBESP1<br>Hebdomadaire</div>
+              <div class="card2" style="left:calc(25% + 4px);top:28px;width:calc(12.5% - 6px);height:200px;background:#FEF3C7;border-color:#B45309"><b>ESP.</b>2LVBESP2<br>Q1</div>
+              <div class="card2" style="left:calc(37.5% + 2px);top:28px;width:calc(12.5% - 6px);height:200px;background:#FEF3C7;border-color:#B45309;opacity:.55"><b>—</b>Q2<br>libre</div>
+              <div class="card2" style="left:calc(50% + 4px);top:28px;width:calc(25% - 8px);height:200px;background:#E0E7FF;border-color:#4338CA"><b>ALLEMAND LV2</b>2LVBALL1<br>Hebdomadaire</div>
+              <div class="card2 sel" style="left:calc(75% + 4px);top:28px;width:calc(25% - 8px);height:200px;background:#DCFCE7;border-color:#15803D"><b>ITALIEN LV2</b>2LVBITA1<br>Semestre 1</div>
+              <span class="dragh" style="left:calc(87.5% - 6px);top:214px">⇕</span>
+            </div>
+          </div>
+          <div class="lbl" style="margin-top:10px"><b>Périodes de la séance sélectionnée</b> (italien) · cliquer pour allumer ou éteindre</div>
+          <div class="pbar"><div class="on" style="flex:20">Semestre 1 · 1er sept. → 31 janv.</div><div class="off" style="flex:22">Semestre 2 · 1er févr. → 4 juil.</div></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="ft">
+            <div class="fh"><span class="sw" style="background:#15803D"></span><span class="tt">ITALIEN LV2</span><span class="hc">1 h 30</span><span class="hc">Hebdo</span><span class="hc">S1</span><span class="sp"></span><span class="x">✕</span></div>
+            <div class="fr"><span>Enseignant</span><span><span class="chip">P. GARCIA</span></span></div>
+            <div class="fr"><span>Public</span><span><span class="chip">2LVBITA1</span></span></div>
+            <div class="fr"><span>Salle</span><span><span class="chip">B12</span></span></div>
+            <div class="fr"><span>Commence après</span><span>0 créneau</span></div>
+            <div class="ff"><span class="btn">Dupliquer</span><span class="btn">Supprimer la séance</span></div>
+          </div>
+          <div class="ft">
+            <div class="fh"><span class="sw" style="background:#0F766E"></span><span class="tt">Barrette LV2 2nde · le cours</span><span class="hc">1 h 30</span><span class="sp"></span><span class="x">✕</span></div>
+            <div class="fr"><span>Enseignants</span><span><span class="chip">N. MOREL</span><span class="chip">C. BLANC</span><span class="chip">S. CLEMENT</span><span class="chip">P. GARCIA</span></span></div>
+            <div class="fr"><span>Groupes</span><span><span class="chip">2LVBESP1</span><span class="chip">2LVBESP2</span><span class="chip">2LVBALL1</span><span class="chip">2LVBITA1</span></span></div>
+            <div class="fr"><span>Salles</span><span><span class="chip">B12</span><span class="chip">B14</span><span class="chip uv">⠿ B15 · aucune séance</span></span></div>
+            <div style="padding:2px 9px 8px;font-size:11px;color:#B45309">Glisser B15 sur une séance pour la lui donner.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mf"><span class="btn">Précédent</span><span class="sp"></span><span class="btn">Annuler</span><span class="btn pri">Valider</span></div>
+  </div>
+  <ul class="notes">
+    <li><b>Mini-grille</b> (<code>course_composition_grid</code>) : une colonne par séance, coupée en Q1 / Q2 pour une quinzaine ; <b>glisser-déposer dès le premier lot</b>, comme sur le visualiseur : déplacer (« Commence après »), tirer un bord (durée), poser sur une moitié de colonne (semaine A ou B), poser sur une autre séance (échange). Tout reste dans le brouillon de l'assistant.</li>
+    <li><b>Fiche T</b> (<code>CoursePopin.vue</code>, la même que sur la grille) en <b>mode brouillon</b> : elle émet ses changements au lieu d'écrire en base. Clic sur une séance : sa fiche ; clic sur le cadre : celle du cours, ressources non portées surlignées et à glisser sur une séance (comme la fiche de gauche d'EDT).</li>
+    <li><b>Barre des périodes</b> (<code>period_bar</code>) : widget d'un champ many2many vers les périodes, un segment par période (largeur selon les dates) ; dans l'assistant seulement (D4). Comme l'option « Afficher la barre des périodes » d'EDT (fiche 4965).</li>
+  </ul>
+</figure>
+
+<!-- ============================================================== -->
+<figure class="cmp ui" id="f5-mise-en-evidence">
+  <div class="fig-title">Figure 5 — Mettre en évidence les cours à décomposer : liste, fiche, grille (P5)</div>
+  <div class="fig-sub">Deux cas à faire voir (C5) : le cours composé <b>partiel</b> (une ressource portée par aucune séance ne voit pas le cours ; STS bloque) et, si D7, le cours simple à plusieurs professeurs <b>pas encore décomposé</b> (tous ses professeurs sur une même case ; STS bloque).</div>
+  <div class="cols">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Liste des cours : colonne « Décomposition » et ligne en rouge</div>
+      <div class="panel">
+        <div class="bar"><span class="pill">Filtrer</span><span class="pill on">Vue arbre</span><span class="sp"></span><span class="pill">Actions</span></div>
+        <table class="t">
+          <tr><th style="width:24px"></th><th>Nom / Libellé</th><th>Enseignants</th><th>Décomposition</th></tr>
+          <tr class="dang"><td></td><td>LV2 3e (cours généré)</td><td>4 enseignants</td><td><span class="bdg r">Non décomposé</span></td></tr>
+          <tr class="dang"><td>▾</td><td>Sciences 1G1 (PC / SVT)</td><td>2 enseignants</td><td><span class="bdg o">Partiel</span></td></tr>
+          <tr class="child"><td></td><td>PHYSIQUE-CHIMIE - 1G1 - G1</td><td>L. MARTIN</td><td></td></tr>
+          <tr><td>▸</td><td>Barrette LV2 2nde</td><td>4 enseignants</td><td><span class="bdg g">Décomposé</span></td></tr>
+          <tr><td></td><td>FRANCAIS - 2D1 - FOURNIER</td><td>P. FOURNIER</td><td></td></tr>
+        </table>
+      </div>
+      <ul class="notes">
+        <li><b>Colonne</b> : <code>decomposition_status</code> visible par défaut, en pastille — widget générique <code>badge</code> à ajouter (une couleur par valeur, <code>widget="badge"</code> d'Odoo). « Non décomposé » : cours simple à plusieurs professeurs non déclaré en co-enseignement (D7, champ calculé à ajouter).</li>
+        <li><b>Ligne</b> : <code>listConfig.decorations</code> (existe) : <code>danger</code> si partiel ou, avec D7, non décomposé.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Fiche : bouton mis en avant et bandeau — grille : signal sur la carte</div>
+      <div class="panel">
+        <div class="bar"><b style="font-size:14px">LV2 3e (cours généré)</b><span class="sp"></span><span class="btn hl">Décomposer</span><span class="btn">Actions</span></div>
+        <div style="padding:10px 12px">
+          <div class="alert"><span>⚠</span><span>Ce cours a 4 enseignants et n'est pas décomposé : il s'affiche avec tous ses enseignants sur une même case, et il bloque la remontée STS (co-enseignement non déclaré).</span></div>
+        </div>
+        <div class="tabs"><span class="on">Ressources</span><span>Placement</span><span>Décomposition</span><span>Élèves</span></div>
+        <div style="padding:8px 12px">
+          <div class="frow"><span>Enseignants</span><span><span class="chip">S. CLEMENT</span><span class="chip">C. BLANC</span><span class="chip">N. MOREL</span><span class="chip">P. GARCIA</span></span></div>
+          <div class="frow"><span>Classes</span><span><span class="chip">3E1</span><span class="chip">3E2</span><span class="chip">3E3</span><span class="chip">3E4</span><span class="chip">3E5</span></span></div>
+        </div>
+      </div>
+      <div class="gridmini" style="margin-top:12px">
+        <div class="hd"><span></span><span>Lundi</span><span>Mardi</span><span>Mercredi</span></div>
+        <div class="colday" style="left:40px"></div><div class="colday" style="left:calc(40px + (100% - 40px)/3)"></div><div class="colday" style="left:calc(40px + 2*(100% - 40px)/3)"></div>
+        <div class="cc" style="left:calc(44px + (100% - 40px)/3);top:40px;width:calc((100% - 40px)/3 - 10px);height:84px;background:#FEE2E2;border-color:#B91C1C"><b>LV2 3e</b>4 enseignants · 3E1 à 3E5<span class="warnflag">à décomposer</span></div>
+        <div class="cc" style="left:44px;top:40px;width:calc((100% - 40px)/3 - 10px);height:60px;background:#FEF3C7;border-color:#B45309"><b>FRANCAIS</b>3E1 · FOURNIER</div>
+        <div class="cc" style="left:calc(44px + 2*(100% - 40px)/3);top:110px;width:calc((100% - 40px)/3 - 10px);height:60px;background:#DBEAFE;border-color:#2563EB"><b>MATHEMATIQUES</b>3E2 · MATHIEU</div>
+      </div>
+      <ul class="notes">
+        <li><b>Bouton</b> : option générique d'action <code>highlight</code> (une condition ; vraie, l'action sort du menu en bouton principal — <code>oe_highlight</code> d'Odoo).</li>
+        <li><b>Bandeau</b> : élément de formulaire conditionnel <code>alert</code> (générique, à ajouter).</li>
+        <li><b>Carte</b> : signal « à décomposer » sur la carte du visualiseur (<code>CourseCard.vue</code>, propre à la grille).</li>
+      </ul>
+    </div>
+  </div>
+</figure>
+
+
+
+<!-- ================= FIGURE 5 bis ================= -->
+<figure class="cmp ui" id="f5b-vue-detaillee">
+  <div class="fig-title">Figure 5 bis — Vue détaillée du visualiseur : un cours composé partiel reste en un bloc, avec le signal « à décomposer » (P5, D9)</div>
+  <div class="fig-sub">« Sciences 1G1 » (mardi 10 h – 12 h) a trois professeurs ; ses deux séances portent L. MARTIN et A. DUPONT, aucune ne porte S. LEROY : il est « Partiel ». Le calcul réserve pourtant S. LEROY sur tout le bloc (C5). Réglage « Cours composés : Détaillé ».</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Aujourd'hui : ses séances seulement, S. LEROY paraît libre</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><div class="lbl" style="margin-top:0"><b>Grille de 1G1</b></div><div class="day" style="height:250px"><div class="hd">Mardi</div><span class="h" style="top:74px">9 h</span><div class="ln" style="top:74px"></div><span class="h" style="top:124px">10 h</span><div class="ln" style="top:124px"></div><span class="h" style="top:174px">11 h</span><div class="ln" style="top:174px"></div><span class="h" style="top:224px">12 h</span><div class="ln" style="top:224px"></div><div class="c" style="left:58px;width:calc(50% - 34px);top:126px;height:96px;background:#E0E7FF;border-color:#4338CA"><b>PHYS.-CHIMIE</b>L. MARTIN<br>1G1-G1</div><div class="c" style="left:calc(50% + 26px);right:8px;top:126px;height:96px;background:#DCFCE7;border-color:#15803D"><b>SVT</b>A. DUPONT<br>1G1-G2</div></div></div>
+        <div><div class="lbl" style="margin-top:0"><b>Grille de S. LEROY</b></div><div class="day" style="height:250px"><div class="hd">Mardi</div><span class="h" style="top:74px">9 h</span><div class="ln" style="top:74px"></div><span class="h" style="top:124px">10 h</span><div class="ln" style="top:124px"></div><span class="h" style="top:174px">11 h</span><div class="ln" style="top:174px"></div><span class="h" style="top:224px">12 h</span><div class="ln" style="top:224px"></div><div class="ghost" style="left:62px;right:12px;top:130px;height:40px">MATHS 1G2 déposé ici…</div><div class="tip" style="left:70px;right:20px;top:178px">Refusé : « L’enseignant est déjà occupé sur ce créneau ». Rien sur la grille ne dit par quoi.</div></div></div>
+      </div>
+      <ul class="notes">
+        <li><b>Règle actuelle</b> (<code>TimetableGrid.vue::displayedCourses</code>) : en vue détaillée, tout cours qui a des enfants est remplacé par ses enfants, quel que soit son statut.</li>
+        <li>La ressource qu'aucune séance ne porte n'a rien sur sa grille : le créneau paraît libre, un dépôt y est refusé sans explication visible.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Proposé : le cours en un bloc, partout où il réserve</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><div class="lbl" style="margin-top:0"><b>Grille de 1G1</b></div><div class="day" style="height:250px"><div class="hd">Mardi</div><span class="h" style="top:74px">9 h</span><div class="ln" style="top:74px"></div><span class="h" style="top:124px">10 h</span><div class="ln" style="top:124px"></div><span class="h" style="top:174px">11 h</span><div class="ln" style="top:174px"></div><span class="h" style="top:224px">12 h</span><div class="ln" style="top:224px"></div><div class="c" style="left:58px;right:8px;top:126px;height:96px;background:#E0F2F1;border-color:#0F766E"><b>Sciences 1G1</b>L. MARTIN, A. DUPONT, S. LEROY<br>1G1-G1, 1G1-G2 · 10 h – 12 h<span class="flag">à décomposer</span></div></div></div>
+        <div><div class="lbl" style="margin-top:0"><b>Grille de S. LEROY</b></div><div class="day" style="height:250px"><div class="hd">Mardi</div><span class="h" style="top:74px">9 h</span><div class="ln" style="top:74px"></div><span class="h" style="top:124px">10 h</span><div class="ln" style="top:124px"></div><span class="h" style="top:174px">11 h</span><div class="ln" style="top:174px"></div><span class="h" style="top:224px">12 h</span><div class="ln" style="top:224px"></div><div class="c" style="left:58px;right:8px;top:126px;height:96px;background:#E0F2F1;border-color:#0F766E"><b>Sciences 1G1</b>L. MARTIN, A. DUPONT, S. LEROY<br>1G1-G1, 1G1-G2 · 10 h – 12 h<span class="flag">à décomposer</span></div></div></div>
+      </div>
+      <div class="lbl" style="margin-top:12px"><b>Clic sur la carte</b> · sa Fiche T</div>
+      <div class="ft" style="width:440px">
+        <div class="fh"><span class="sw" style="background:#0F766E"></span><span class="tt">Sciences 1G1</span><span class="hc">2 h</span><span class="hc">Hebdo</span><span class="sp"></span><span class="x">✕</span></div>
+        <div class="fr"><span>Décomposition</span><span><span class="bdg o">Partiel</span> 2 séances</span></div>
+        <div class="fr uvrow"><span>Enseignants</span><span><span class="chip">L. MARTIN</span><span class="chip">A. DUPONT</span><span class="chip uvs">S. LEROY · aucune séance</span></span></div>
+        <div class="fr"><span>Groupes</span><span><span class="chip">1G1-G1</span><span class="chip">1G1-G2</span></span></div>
+        <div class="ff"><span class="btn hl">Décomposer…</span><span class="btn">Ouvrir la fiche</span><span class="sp"></span></div>
+      </div>
+      <ul class="notes">
+        <li><b>Le signal « à décomposer »</b> est une <b>pastille</b> sur la carte, pas un bouton : orange pour un cours partiel (rouge pour un cours simple à plusieurs professeurs, si D7), en vue compacte comme détaillée. Infobulle : « S. LEROY n'est porté par aucune séance ». Pour agir, un clic sur la carte ouvre la Fiche T.</li>
+        <li><b>Fiche T</b> : la ressource non portée y est déjà surlignée (<code>underventilated_resource_ids</code>) ; <b>à ajouter</b> : le bouton « Décomposer… » dans son pied, qui ouvre l'assistant (sur un cours placé : P6).</li>
+        <li>Un cours <b>entièrement décomposé</b> garde l'affichage d'aujourd'hui : ses séances en vue détaillée.</li>
+      </ul>
+    </div>
+  </div>
+</figure>
+
+<!-- ================= FIGURE 6 ================= -->
+<figure class="cmp ui" id="f6-decomposer-place">
+  <div class="fig-title">Figure 6 — Décomposer un cours déjà placé : chaque séance prend le créneau du cours, plus son décalage (P6)</div>
+  <div class="fig-sub">« Sciences 1G1 » est placé le mardi de 10 h à 12 h. Il n'a pas d'enfant : c'est un cours simple à deux professeurs et deux groupes. On le décompose en « Échange à mi-cours » sans le retirer de la grille. Il devient un cours composé, à la même place ; ce qu'on voit ensuite dépend du réglage « Cours composés » du visualiseur (Compact / Détaillé), qui existe déjà.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant : un cours simple, une carte (compact comme détaillé)</div>
+      <div class="day">
+        <div class="hd">Mardi</div><span class="h" style="top:79px">9 h</span><div class="ln" style="top:79px"></div><span class="h" style="top:134px">10 h</span><div class="ln" style="top:134px"></div><span class="h" style="top:189px">11 h</span><div class="ln" style="top:189px"></div><span class="h" style="top:244px">12 h</span><div class="ln" style="top:244px"></div>
+        <div class="c" style="left:60px;right:12px;top:136px;height:106px;background:#E0F2F1;border-color:#0F766E"><b>Sciences 1G1 (PC / SVT)</b>L. MARTIN, A. DUPONT<br>1G1-G1, 1G1-G2<br>10 h – 12 h</div>
+      </div>
+      <div class="lbl" style="margin-top:12px"><b>L'assistant, étape 2</b> · nouvelle colonne « Créneau », calculée</div>
+      <div class="panel">
+        <table class="t">
+          <tr><th>Séance</th><th>Professeur</th><th>Public</th><th>Commence après</th><th>Durée</th><th>Créneau</th></tr>
+          <tr><td>PHYSIQUE-CHIMIE</td><td>L. MARTIN</td><td>1G1-G1</td><td>0 créneau</td><td>1 h</td><td class="calc">mar. 10 h – 11 h</td></tr>
+          <tr><td>SVT</td><td>A. DUPONT</td><td>1G1-G2</td><td>0 créneau</td><td>1 h</td><td class="calc">mar. 10 h – 11 h</td></tr>
+          <tr><td>PHYSIQUE-CHIMIE</td><td>L. MARTIN</td><td>1G1-G2</td><td>2 créneaux</td><td>1 h</td><td class="calc">mar. 11 h – 12 h</td></tr>
+          <tr><td>SVT</td><td>A. DUPONT</td><td>1G1-G1</td><td>2 créneaux</td><td>1 h</td><td class="calc">mar. 11 h – 12 h</td></tr>
+        </table>
+      </div>
+      <ul class="notes">
+        <li><b>Créneau d'une séance</b> = créneau du cours, avancé de « Commence après » créneaux du même jour (ici des créneaux de 30 min : 2 créneaux = 1 h). C'est ce que fait déjà le modèle à l'enregistrement (<code>_sync_vals_from_parent</code>, <code>Timeslot.get_offset_timeslot</code>) et l'écriture du résultat du calcul.</li>
+        <li><b>Semaine</b> : celle de la séance (A, B ou hebdomadaire) ; le cours prend la synthèse de ses séances (<code>_sync_parent_week_type</code>) et il est revérifié.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après : un cours composé, à la même place</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div>
+          <div class="lbl" style="margin-top:0"><b>Vue compacte</b> · inchangée</div>
+          <div class="day"><div class="hd">Mardi</div><span class="h" style="top:79px">9 h</span><div class="ln" style="top:79px"></div><span class="h" style="top:134px">10 h</span><div class="ln" style="top:134px"></div><span class="h" style="top:189px">11 h</span><div class="ln" style="top:189px"></div><span class="h" style="top:244px">12 h</span><div class="ln" style="top:244px"></div><div class="c" style="left:60px;right:12px;top:136px;height:106px;background:#E0F2F1;border-color:#0F766E"><b>Sciences 1G1 (PC / SVT)</b>L. MARTIN, A. DUPONT<br>1G1-G1, 1G1-G2<br>10 h – 12 h</div></div>
+        </div>
+        <div>
+          <div class="lbl" style="margin-top:0"><b>Vue détaillée</b> · ses quatre séances</div>
+          <div class="day"><div class="hd">Mardi</div><span class="h" style="top:79px">9 h</span><div class="ln" style="top:79px"></div><span class="h" style="top:134px">10 h</span><div class="ln" style="top:134px"></div><span class="h" style="top:189px">11 h</span><div class="ln" style="top:189px"></div><span class="h" style="top:244px">12 h</span><div class="ln" style="top:244px"></div><div class="c" style="left:58px;width:calc(50% - 36px);top:137px;height:49px;background:#E0E7FF;border-color:#4338CA"><b>PHYS.-CHIMIE</b>L. MARTIN · 1G1-G1</div><div class="c" style="left:calc(50% + 26px);right:6px;top:137px;height:49px;background:#DCFCE7;border-color:#15803D"><b>SVT</b>A. DUPONT · 1G1-G2</div><div class="c" style="left:58px;width:calc(50% - 36px);top:192px;height:49px;background:#E0E7FF;border-color:#4338CA"><b>PHYS.-CHIMIE</b>L. MARTIN · 1G1-G2</div><div class="c" style="left:calc(50% + 26px);right:6px;top:192px;height:49px;background:#DCFCE7;border-color:#15803D"><b>SVT</b>A. DUPONT · 1G1-G1</div></div>
+        </div>
+      </div>
+      <div class="lbl" style="margin-top:12px"><b>Refusé</b> · le modèle refuse déjà, l'assistant affiche son message</div>
+      <div class="alert" style="margin-bottom:8px"><span>⚠</span><span><b>Une séance sort du cours</b> (« Commence après 4 créneaux », 1 h, dans un cours de 2 h) : « La fin d'un cours enfant ne peut pas être ultérieure à la fin du cours parent. »</span></div>
+      <div class="alert"><span>⚠</span><span><b>Le cours s'élargit sur une semaine occupée</b> (placé en semaine A, décomposé en « une semaine sur deux » : il devient hebdomadaire, et L. MARTIN a déjà cours le mardi à 10 h en semaine B) : « Conflit : l'enseignant est déjà occupé sur ce créneau (chevauchement) ». Rien n'est enregistré.</span></div>
+      <ul class="notes">
+        <li><b>Ce qui change</b> : seulement la condition de l'action « Décomposer » (<code>status != PLACED</code> levée) ; le reste existe et a été vérifié par un essai le 31 décembre.</li>
+        <li><b>Vue détaillée</b> : aujourd'hui, tout cours qui a des enfants y est remplacé par ses enfants. Décomposition partielle : la proposition l'y affiche en un bloc, avec le signal « à décomposer » (P5, D9).</li>
+        <li><b>À ajouter</b> : la colonne « Créneau » de l'étape 2 et, en cas de conflit, la liste des cours en conflit (<code>PlacementConflictError.conflicts</code>), comme la fenêtre de conflit du visualiseur.</li>
+      </ul>
+    </div>
+  </div>
+</figure>
+
+<!-- ================= FIGURE 7 ================= -->
+<figure class="cmp ui" id="f7-idees-charlemagne">
+  <div class="fig-title">Figure 7 — Idées reprises de Charlemagne : proposer des barrettes, placer d'abord les cours composés, taux d'occupation prévisionnel (P7)</div>
+  <div class="fig-sub">Trois écrans génériques : un assistant d'action groupée qui propose des regroupements à cocher, une option de l'assistant de placement, une liste calculée. Données d'exemple.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label a"><span class="dot"></span>1. « Proposer des barrettes » (action groupée sur la liste des cours)</div>
+      <div class="modal">
+        <div class="mh">Proposer des barrettes · 214 cours non placés<span class="sp"></span><span class="x">✕</span></div>
+        <div class="mb">
+          <div class="lbl" style="margin-top:0"><b>Regroupements proposés</b> · cochez ceux à créer</div>
+          <table class="t">
+            <tr><th style="width:22px"></th><th>Barrette proposée</th><th>Cours réunis</th><th>Pourquoi</th></tr>
+            <tr><td><span class="cb on"></span></td><td><b>LV2 3e</b></td><td>ESPAGNOL (N. MOREL), ALLEMAND (S. CLEMENT), ITALIEN (P. GARCIA) · 3E1 à 3E5</td><td>groupes de langue des mêmes classes</td></tr>
+            <tr><td><span class="cb on"></span></td><td><b>Spécialités 1re · bloc 1</b></td><td>SES, HGGSP, NSI · 1G1 à 1G3</td><td>groupes de spécialité sans élève commun</td></tr>
+            <tr><td><span class="cb"></span></td><td><b>Sciences 2D1</b></td><td>PHYSIQUE-CHIMIE 2D1-P1, SVT 2D1-P2</td><td>parties d'une même partition</td></tr>
+            <tr><td><span class="cb"></span></td><td><b>LV1 6e</b></td><td>ANGLAIS 6A-G1, ANGLAIS 6A-G2</td><td>dédoublement, même durée, mêmes semaines</td></tr>
+          </table>
+          <div class="hint" style="margin-top:10px">Critères (Charlemagne en a quatre : langues, parties de classe, périodes, alternances) : publics disjoints d'une même famille (langues, spécialités, parties d'une partition), même durée, mêmes semaines, mêmes périodes.</div>
+        </div>
+        <div class="mf"><span class="sp"></span><span class="btn">Annuler</span><span class="btn pri">Créer les 2 barrettes cochées</span></div>
+      </div>
+      <ul class="notes">
+        <li>Action <code>bulk_wizard</code> sur la liste des cours (sélection, ou tous les cours non placés) ; propositions en <code>list_preview</code>, une case par ligne ; chaque proposition cochée appelle <code>group_into_complex_course</code> (« Regrouper », 30 décembre). Le nom suit la règle du nom calculé.</li>
+        <li>La recherche des familles généralise <code>emp_sts_courses.py::_group_barrettes</code> de la démonstration.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>2. Placement automatique : les cours composés d'abord</div>
+      <div class="modal" style="width:560px">
+        <div class="mh">Placement automatique<span class="sp"></span><span class="x">✕</span></div>
+        <div class="mb">
+          <div style="font-size:12.5px;line-height:1.45;margin-bottom:8px">214 cours à placer, dont 20 cours composés.</div>
+          <div class="lbl" style="margin-top:0"><b>Ordre de placement</b></div>
+          <div class="opt" style="margin-bottom:6px"><span style="width:13px;height:13px;border-radius:50%;border:1.5px solid #7A8B86;margin-top:2px;flex:none"></span><span><div class="t1">Tous les cours ensemble</div><div class="t2">comme aujourd'hui</div></span></div>
+          <div class="opt on"><span style="width:13px;height:13px;border-radius:50%;border:4px solid #0F766E;margin-top:2px;flex:none"></span><span><div class="t1">D'abord les cours composés, puis les autres</div><div class="t2">les plus difficiles à placer prennent leur place en premier ; les autres se placent dans ce qui reste</div></span></div>
+          <div class="coll">▸ Paramètres avancés</div>
+        </div>
+        <div class="mf"><span class="sp"></span><span class="btn">Annuler</span><span class="btn pri">Lancer le placement</span></div>
+      </div>
+      <ul class="notes">
+        <li>Option en boutons radio (<code>widget: "radio"</code>, comme « Les autres cours ») : deux passes de calcul enchaînées.</li>
+        <li>Déjà possible à la main : filtre « Cours composés (parents) », tout sélectionner, « Placer automatiquement la sélection », puis le reste.</li>
+      </ul>
+      <div class="col-label a" style="margin-top:16px"><span class="dot"></span>3. Taux d'occupation prévisionnel (avant le calcul)</div>
+      <div class="panel">
+        <div class="bar"><span class="pill on">Classes</span><span class="pill">Enseignants</span><span class="pill">Salles</span><span class="sp"></span><span class="pill">Trier : taux ▾</span></div>
+        <table class="t">
+          <tr><th>Ressource</th><th>À placer</th><th>Disponible</th><th>Taux</th><th>Avec les barrettes cochées</th></tr>
+          <tr><td>3E2</td><td>29 h</td><td>30 h</td><td><span class="bar2"><i style="width:97%;background:#B91C1C"></i></span>97 %</td><td><span class="bar2"><i style="width:87%;background:#B45309"></i></span>87 %</td></tr>
+          <tr><td>1G1</td><td>27 h 30</td><td>32 h</td><td><span class="bar2"><i style="width:86%;background:#B45309"></i></span>86 %</td><td><span class="bar2"><i style="width:80%;background:#15803D"></i></span>80 %</td></tr>
+          <tr><td>3E4</td><td>25 h</td><td>30 h</td><td><span class="bar2"><i style="width:83%;background:#B45309"></i></span>83 %</td><td><span class="bar2"><i style="width:73%;background:#15803D"></i></span>73 %</td></tr>
+          <tr><td>6A</td><td>24 h</td><td>32 h</td><td><span class="bar2"><i style="width:75%;background:#15803D"></i></span>75 %</td><td>—</td></tr>
+        </table>
+      </div>
+      <ul class="notes">
+        <li>Une ressource calculée (comme les statistiques de qualité, <code>timetable_quality.py</code>) en liste générique : heures à placer (durée hebdomadaire moyenne) rapportées aux créneaux où la ressource est disponible. Colonne en barre : widget <code>progressbar</code> à ajouter (celui d'Odoo).</li>
+        <li>Une classe a moins d'heures à placer quand ses groupes passent en barrette : leurs cours ne comptent plus qu'une fois.</li>
+      </ul>
+    </div>
+  </div>
+</figure>
+
+<!-- ================= FIGURE 8 ================= -->
+<style>
+#f8-etapes-calcul-par-seance .leg { display: flex; gap: 18px; font-size: 12px; color: #52525B; margin-bottom: 12px; align-items: center; }
+#f8-etapes-calcul-par-seance .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+#f8-etapes-calcul-par-seance .pn { border: 1px solid #E1EAE8; border-radius: 10px; padding: 12px 13px; }
+#f8-etapes-calcul-par-seance .pt { font: 600 14px/1.3 'InterLocal', sans-serif; margin-bottom: 3px; }
+#f8-etapes-calcul-par-seance .ps { font-size: 11.5px; line-height: 1.4; color: #52525B; margin-bottom: 10px; min-height: 32px; }
+#f8-etapes-calcul-par-seance .g { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 4px; font-size: 11.5px; }
+#f8-etapes-calcul-par-seance .h { color: #5B6E6B; font-size: 11.5px; display: flex; align-items: center; }
+#f8-etapes-calcul-par-seance .c { border-radius: 6px; padding: 5px 6px; min-height: 34px; line-height: 1.25; }
+#f8-etapes-calcul-par-seance .o { background: #EAF1EF; color: #34474A; }
+#f8-etapes-calcul-par-seance .s { background: #E3F1EF; color: #115E59; font-weight: 600; border: 1px solid #0F766E; }
+#f8-etapes-calcul-par-seance .r { background: #FEF3C7; color: #92400E; border: 1px dashed #B45309; }
+#f8-etapes-calcul-par-seance .f { border: 1px dashed #CBD8D5; color: #7A8B86; }
+#f8-etapes-calcul-par-seance .t { outline: 2px solid #B91C1C; outline-offset: -2px; }
+#f8-etapes-calcul-par-seance .m { margin-top: 10px; font-size: 11.5px; line-height: 1.55; color: #3F3F46; }
+#f8-etapes-calcul-par-seance .ok { color: #15803D; } #f8-etapes-calcul-par-seance .ko { color: #B91C1C; }
+#f8-etapes-calcul-par-seance .sw { display: inline-block; width: 38px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; }
+</style>
+<figure class="cmp ui" id="f8-etapes-calcul-par-seance">
+  <div class="fig-title">Figure 8 — Trois étapes vers le calcul par séance : ce qui est réservé, ce qui compte comme trou, ce qui reste possible</div>
+  <div class="fig-sub">Mardi matin, un cours composé de deux séances « les unes en dessous des autres » occupe le bloc 9 h – 11 h : séance A, Mme Martin avec le groupe 1 ; séance B, M. Durand avec le groupe 2. Hors du bloc, Mme Martin a cours à 8 h, M. Durand à 11 h.</div>
+  <div class="leg">
+    <span><span class="sw s"></span>séance : enseigne</span>
+    <span><span class="sw r"></span>réservé mais inoccupé</span>
+    <span><span class="sw o"></span>autre cours</span>
+    <span><span class="sw f t"></span>heure comptée comme trou</span>
+  </div>
+  <div class="grid4">
+    <div class="pn">
+      <div class="pt">Aujourd'hui</div><div class="ps">Tout le bloc réservé, et compté comme occupé. Ordre saisi : B puis A.</div>
+      <div class="g"><span></span><span class="h">Mme Martin</span><span class="h">M. Durand</span><span class="h">8 h</span><div class="c o">6E2</div><div class="c f"></div><span class="h">9 h</span><div class="c r">réservé</div><div class="c s">Séance B · G2</div><span class="h">10 h</span><div class="c s">Séance A · G1</div><div class="c r">réservé</div><span class="h">11 h</span><div class="c f"></div><div class="c o">5E3</div></div>
+      <div class="m">Trous comptés : <b>0 h</b> · trous réels : <b class="ko">2 h</b><br>Le calcul ne voit pas le problème.<br>Réorganiser après placement : <b class="ok">toujours possible</b></div>
+    </div>
+    <div class="pn">
+      <div class="pt">Étape 1 · trous justes</div><div class="ps">Réservation inchangée. L'heure réservée sans séance compte comme un trou.</div>
+      <div class="g"><span></span><span class="h">Mme Martin</span><span class="h">M. Durand</span><span class="h">8 h</span><div class="c o">6E2</div><div class="c f"></div><span class="h">9 h</span><div class="c r t">réservé · trou</div><div class="c s">Séance B · G2</div><span class="h">10 h</span><div class="c s">Séance A · G1</div><div class="c r t">réservé · trou</div><span class="h">11 h</span><div class="c f"></div><div class="c o">5E3</div></div>
+      <div class="m">Trous comptés : <b class="ko">2 h</b> = trous réels<br>Le calcul cherche un meilleur créneau pour le bloc ; l'utilisateur peut inverser A et B.<br>Réorganiser après placement : <b class="ok">toujours possible</b></div>
+    </div>
+    <div class="pn">
+      <div class="pt">Étape 2 · le calcul choisit l'ordre</div><div class="ps">Séances non verrouillées : le calcul essaie A puis B, B puis A, et garde le meilleur.</div>
+      <div class="g"><span></span><span class="h">Mme Martin</span><span class="h">M. Durand</span><span class="h">8 h</span><div class="c o">6E2</div><div class="c f"></div><span class="h">9 h</span><div class="c s">Séance A · G1</div><div class="c r">réservé</div><span class="h">10 h</span><div class="c r">réservé</div><div class="c s">Séance B · G2</div><span class="h">11 h</span><div class="c f"></div><div class="c o">5E3</div></div>
+      <div class="m">Trous comptés : <b class="ok">0 h</b> = trous réels<br>Les heures réservées sont en bout de matinée : ce ne sont plus des trous.<br>Réorganiser après placement : <b class="ok">toujours possible</b></div>
+    </div>
+    <div class="pn">
+      <div class="pt">Étape 3 · calcul par séance complet</div><div class="ps">Plus de réservation : l'heure libre d'un enseignant peut recevoir un autre cours.</div>
+      <div class="g"><span></span><span class="h">Mme Martin</span><span class="h">M. Durand</span><span class="h">8 h</span><div class="c o">6E2</div><div class="c f"></div><span class="h">9 h</span><div class="c s">Séance A · G1</div><div class="c f">libre</div><span class="h">10 h</span><div class="c o">4E3 (placé ici)</div><div class="c s">Séance B · G2</div><span class="h">11 h</span><div class="c f"></div><div class="c o">5E3</div></div>
+      <div class="m">Trous : <b class="ok">0 h</b> · une heure de Mme Martin rendue utilisable<br>Inverser A et B : <b class="ko">refusé</b>, Mme Martin aurait 4E3 et la séance A à 10 h<br>Réorganiser après placement : <b class="ko">plus toujours possible</b></div>
+    </div>
+  </div>
+</figure>
+
+<!-- ================= FIGURE 9 ================= -->
+<figure class="cmp ui" id="f9-compteur-heures">
+  <div class="fig-title">Figure 9 — Le compteur d'heures de l'assistant : la moyenne hebdomadaire de chaque groupe et de chaque professeur, comparée au besoin prévu (P8)</div>
+  <div class="fig-sub">Exemple : TP de physique-chimie en 2GT1, dédoublé, 1 h par semaine prévue pour chaque groupe (service de la Pré-rentrée), organisé une semaine sur deux. La durée d'un cours est celle d'une séance : Skolastix ne la change jamais d'office ; le compteur montre l'effet de la périodicité choisie.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Cours de 1 h, une semaine sur deux : moitié des heures</div>
+      <div class="modal">
+        <div class="mh">Décomposer « Physique-chimie 2GT1 (TP) »<span class="sp"></span><span class="x">✕</span></div>
+        <div class="mb">
+          <div class="lbl" style="margin-top:0"><b>Séances</b> · cours de 1 h</div>
+          <table class="t">
+            <tr><th>Professeur</th><th>Matière</th><th>Public</th></tr>
+            <tr><td><span class="av" style="background:#7C3AED">LM</span>L. MARTIN</td><td>PHYSIQUE-CHIMIE</td><td><span class="chip">2GT1 - G1</span></td></tr>
+            <tr><td><span class="av" style="background:#0369A1">PD</span>P. DUBOIS</td><td>PHYSIQUE-CHIMIE</td><td><span class="chip">2GT1 - G2</span></td></tr>
+          </table>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+            <div class="opt on"><span class="cb on"></span><span><div class="t1">Côte à côte</div></span></div>
+            <div class="opt"><span class="cb"></span><span><div class="t1">Les unes en dessous des autres</div></span></div>
+          </div>
+          <div class="opt on" style="margin-top:8px"><span class="cb on"></span><span><div class="t1">Une semaine sur deux</div><div class="t2">chaque séance n'a lieu qu'en semaine A ou en semaine B</div></span></div>
+          <div class="lbl" style="margin-top:12px"><b>Heures par semaine</b> · moyenne sur l'année, comparée au besoin prévu</div>
+          <table class="t">
+            <tr><th>Public ou professeur</th><th>Prévu</th><th>Obtenu</th><th></th></tr>
+            <tr><td><span class='chip'>2GT1 - G1</span></td><td>1 h (dédoublé)</td><td>30 min</td><td><span class="bdg r">−30 min</span></td></tr><tr><td><span class='chip'>2GT1 - G2</span></td><td>1 h (dédoublé)</td><td>30 min</td><td><span class="bdg r">−30 min</span></td></tr><tr><td>L. MARTIN</td><td>—</td><td>30 min</td><td><span style='color:#5B6E6B'>service</span></td></tr><tr><td>P. DUBOIS</td><td>—</td><td>30 min</td><td><span style='color:#5B6E6B'>service</span></td></tr>
+          </table>
+          <div class="alert" style="margin-top:10px">Les groupes auront la moitié des heures prévues. <span class="link" style="margin-left:auto;white-space:nowrap">Passer le cours à 2 h</span></div>
+          <div class="hint" style="margin-top:10px">1 h une semaine sur deux = <b>30 min par semaine en moyenne</b> pour chaque groupe. Le besoin de la classe (service de la Pré-rentrée) prévoit 1 h dédoublée.</div>
+        </div>
+        <div class="mf"><span class="sp"></span><span class="btn">Annuler</span><span class="btn pri">Créer les 2 séances</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Cours de 2 h, une semaine sur deux : besoin respecté</div>
+      <div class="modal">
+        <div class="mh">Décomposer « Physique-chimie 2GT1 (TP) »<span class="sp"></span><span class="x">✕</span></div>
+        <div class="mb">
+          <div class="lbl" style="margin-top:0"><b>Séances</b> · cours de 2 h</div>
+          <table class="t">
+            <tr><th>Professeur</th><th>Matière</th><th>Public</th></tr>
+            <tr><td><span class="av" style="background:#7C3AED">LM</span>L. MARTIN</td><td>PHYSIQUE-CHIMIE</td><td><span class="chip">2GT1 - G1</span></td></tr>
+            <tr><td><span class="av" style="background:#0369A1">PD</span>P. DUBOIS</td><td>PHYSIQUE-CHIMIE</td><td><span class="chip">2GT1 - G2</span></td></tr>
+          </table>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+            <div class="opt on"><span class="cb on"></span><span><div class="t1">Côte à côte</div></span></div>
+            <div class="opt"><span class="cb"></span><span><div class="t1">Les unes en dessous des autres</div></span></div>
+          </div>
+          <div class="opt on" style="margin-top:8px"><span class="cb on"></span><span><div class="t1">Une semaine sur deux</div><div class="t2">chaque séance n'a lieu qu'en semaine A ou en semaine B</div></span></div>
+          <div class="lbl" style="margin-top:12px"><b>Heures par semaine</b> · moyenne sur l'année, comparée au besoin prévu</div>
+          <table class="t">
+            <tr><th>Public ou professeur</th><th>Prévu</th><th>Obtenu</th><th></th></tr>
+            <tr><td><span class='chip'>2GT1 - G1</span></td><td>1 h (dédoublé)</td><td>1 h</td><td><span class="bdg g">respecté</span></td></tr><tr><td><span class='chip'>2GT1 - G2</span></td><td>1 h (dédoublé)</td><td>1 h</td><td><span class="bdg g">respecté</span></td></tr><tr><td>L. MARTIN</td><td>—</td><td>1 h</td><td><span style='color:#5B6E6B'>service</span></td></tr><tr><td>P. DUBOIS</td><td>—</td><td>1 h</td><td><span style='color:#5B6E6B'>service</span></td></tr>
+          </table>
+          
+          <div class="hint" style="margin-top:10px">2 h une semaine sur deux = 1 h par semaine en moyenne : c'est le « cours en quinzaine de 2 h » d'EDT. Même calcul pour un semestre (½) ou un trimestre (⅓).</div>
+        </div>
+        <div class="mf"><span class="sp"></span><span class="btn">Annuler</span><span class="btn pri">Créer les 2 séances</span></div>
+      </div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Obtenu</b> : pour chaque public et chaque professeur, la somme sur ses séances de durée × part des semaines (½ en semaine A, B ou quinzaine, × part de l'année de ses périodes) — le calcul existant de la « Durée hebdomadaire moyenne » (<code>Course.week_fraction</code>), appliqué aux séances de l'aperçu.</li>
+    <li><b>Prévu</b> : le service de la classe et de la matière (Pré-rentrée) — durée hebdomadaire classe entière, dédoublée ou en effectif réduit, selon le public de la séance. Sans service, seule la colonne « Obtenu » s'affiche. Pour un professeur, la durée compte dans son service : pas de comparaison ici.</li>
+    <li>Générique : une liste d'aperçu (<code>list_preview</code>) calculée par l'aperçu de l'assistant, avec une pastille (<code>badge</code>) ; le bandeau et le lien « Passer le cours à 2 h » sont facultatifs.</li>
+  </ul>
+</figure>
+
+</body>
+</html>

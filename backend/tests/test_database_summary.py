@@ -11,11 +11,19 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.core import database_summary as summary_module
 from backend.app.core.api import instance_endpoints
 from backend.app.core.database_summary import (
-    DATABASE_LABEL, DATABASE_LABEL_MAX_LENGTH, read_database_label, set_database_label, summarize_database,
+    DATABASE_LABEL,
+    DATABASE_LABEL_MAX_LENGTH,
+    read_database_label,
+    set_database_label,
+    summarize_database,
 )
 from backend.app.core.instance_session import InstanceSession
 from backend.app.core.models.base import Base
 from backend.tests.db_test_utils import make_test_engine
+
+# Données de départ propres au module français (`School.uai`, ajouté par base_school_french) :
+# fichier ignoré dans la passe « sans module » (architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -146,6 +154,7 @@ class TestConsoleLabelRoute:
     def test_only_a_super_admin_may_rename(self):
         """Même droit que la création d'une base (create_database)."""
         from fastapi.routing import APIRoute
+
         from backend.app.core.instance_admin import require_super_admin
 
         route = next(r for r in instance_endpoints.router.routes if isinstance(r, APIRoute) and r.path.endswith("/admin/databases/{slug}/label"))

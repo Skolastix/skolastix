@@ -6,6 +6,7 @@ Mécanismes distincts, réunis ici parce qu'ils protègent la même chose : une 
 gardé une configuration incohérente ou de développement ne doit pas démarrer en silence.
 """
 import logging
+
 import pytest
 from pydantic import ValidationError
 
@@ -31,23 +32,40 @@ def _serve_on(url: str):
 
 
 class TestDemoSecretKey:
-    def test_refuses_to_start_when_exposed(self):
-        """La valeur de démonstration est publique (elle est dans le dépôt) : la connaître suffit à
-        forger une session pour n'importe quelle identité, mot de passe maître compris."""
+    """Plus de clé de démonstration (audit d'architecture du 2026-12-29, SEC-5 point 3) : l'ancienne
+    valeur, publique, n'est plus refusée mais IGNORÉE — une clé générée signe les sessions, que
+    l'instance soit locale ou exposée. Voir aussi tests/test_secret_key.py."""
+
+    @pytest.mark.parametrize("url", ["https://skolastix.exemple.fr", "http://localhost:3000", "http://0.0.0.0:8000"])
+    def test_the_demo_value_starts_but_never_signs(self, url, caplog):
+        from backend.app.core import secret_key
+
         settings.secret_key = DEMO_SECRET_KEY
-        _serve_on("https://skolastix.exemple.fr")
+        _serve_on(url)
+        secret_key.reset_cache()
+        try:
+            with caplog.at_level(logging.WARNING, logger="backend.app.core.startup_checks"):
+                assert_safe_configuration()  # ne lève pas
+            assert secret_key.instance_secret_key() != DEMO_SECRET_KEY
+        finally:
+            secret_key.reset_cache()
+        assert any("démonstration" in r.message for r in caplog.records)
 
-        with pytest.raises(ConfigurationError, match="secret_key"):
-            assert_safe_configuration()
+    def test_an_unwritable_runtime_directory_stops_the_start(self, monkeypatch):
+        from backend.app.core import secret_key
 
-    def test_is_tolerated_but_warned_about_on_a_local_host(self, caplog):
-        settings.secret_key = DEMO_SECRET_KEY
-        _serve_on("http://localhost:3000")
+        settings.secret_key = None
+        secret_key.reset_cache()
 
-        with caplog.at_level(logging.WARNING, logger="backend.app.core.startup_checks"):
-            assert_safe_configuration()  # ne lève pas : le poste de développement doit démarrer
+        def refuse(path):
+            raise PermissionError("Permission non accordée")
 
-        assert any("secret_key" in r.message for r in caplog.records)
+        monkeypatch.setattr(secret_key, "_read_or_create", refuse)
+        try:
+            with pytest.raises(ConfigurationError, match="secret_key"):
+                assert_safe_configuration()
+        finally:
+            secret_key.reset_cache()
 
     def test_a_real_secret_key_passes_anywhere(self):
         settings.secret_key = "une-vraie-cle-de-signature-tres-longue"

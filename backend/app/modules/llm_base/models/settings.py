@@ -2,11 +2,19 @@
 Paramètres système du module llm_base : adresse du fournisseur, clé d'accès (secrète) et modèle, réglés
 base par base (voir specs/archive/reflexion_integration_llm.md §5, models/system_setting.py).
 """
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
-from backend.app.core.i18n import _, N_
-from backend.app.core.modules import ModelExtension
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
+from backend.app.core.modules import ModelExtension
+
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _SystemSettingExtension = SystemSetting
+else:
+    _SystemSettingExtension = ModelExtension
 
 # En fin de liste de l'écran des paramètres : après le dernier paramètre des modules présents (ancres
 # de repli, même mécanisme que les autres modules, voir core/modules/extension.py::ordered_names).
@@ -33,7 +41,7 @@ DEFAULTS = [(LLM_ENDPOINT, ALBERT_ENDPOINT), (LLM_API_KEY, ""), (LLM_MODEL, ALBE
             (LLM_DAILY_TOKEN_QUOTA, DEFAULT_DAILY_TOKEN_QUOTA)]
 
 
-class SystemSettingLlm(ModelExtension):
+class SystemSettingLlm(_SystemSettingExtension):
     __extends__ = SystemSetting
 
     @classmethod
@@ -44,6 +52,14 @@ class SystemSettingLlm(ModelExtension):
             parsed = urlparse(str(value))
             if parsed.scheme not in ("https", "http") or not parsed.netloc:
                 raise ValueError(_("L'adresse du fournisseur doit être une URL complète (ex : {example}).", example=ALBERT_ENDPOINT))
+            # Liste blanche de l'instance (llm_base.allowed_hosts) : l'établissement choisit parmi
+            # les fournisseurs que le super-administrateur a retenus (SEC-4 « SSRF », config.py).
+            from backend.app.modules.llm_base.provider import allowed_hosts_label, endpoint_allowed
+            if not endpoint_allowed(str(value)):
+                raise ValueError(_(
+                    "Ce fournisseur n'est pas autorisé sur cette instance. Fournisseurs possibles : {hosts}. Pour en ajouter un, adressez-vous au super-administrateur (llm_base.allowed_hosts).",
+                    hosts=allowed_hosts_label(),
+                ))
         if key == LLM_DAILY_TOKEN_QUOTA and str(value or "").strip() not in ("",):
             if not str(value).strip().isdigit():
                 raise ValueError(_("Le quota de l'assistant est un nombre entier de jetons (0 : sans plafond)."))

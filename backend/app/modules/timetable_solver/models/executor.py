@@ -19,27 +19,39 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import Callable, Iterable, Optional
+from typing import TYPE_CHECKING, Callable, Iterable, Optional
 
-from backend.app.core import db_registry
+from backend.app.core import db_registry, notifications
 from backend.app.core.database import DEFAULT_DB_NAME
 from backend.app.core.exclusive_mode import (
-    JOB_QUEUED, cancel_queued_job, claim_job, clear_exclusive_mode, read_job, recover_job, request_job,
+    JOB_QUEUED,
+    cancel_queued_job,
+    claim_job,
+    clear_exclusive_mode,
+    read_job,
+    recover_job,
+    request_job,
+    user_display_name,
 )
-from backend.app.core.runtime_files import FileLock, runtime_directory
 from backend.app.core.i18n import N_, _
-from backend.app.core import notifications
+from backend.app.core.runtime_files import FileLock, runtime_directory
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.modules.timetable_solver.models.job_kinds import build_phases, total_steps
 from backend.app.modules.timetable_solver.models.solver_orchestration import (
-    SolverConfigurationError, SolverState, _run_job_phases,
+    SolverConfigurationError,
+    SolverState,
+    _run_job_phases,
 )
+
+if TYPE_CHECKING:
+    from backend.app.modules.timetable_solver.models.executor_processes import CalculationSlots
 
 logger = logging.getLogger(__name__)
 
 # Notifications de fin de calcul (architecture.md § 32.E) : à celui qui l'a demandé, sur ses appareils
-# abonnés. Le calcul dans le navigateur (mode client) n'en passe pas par ici : l'onglet qui calcule
-# prévient lui-même (frontend, services/pwa.ts).
+# abonnés, avec le nom de celui qui l'a arrêté s'il s'agit d'un autre (un administrateur de la base).
+# Le calcul dans le navigateur (mode client) n'en passe pas par ici : l'onglet qui calcule prévient
+# lui-même (frontend, services/pwa.ts).
 notifications.register_event("solver_done", N_("Calcul terminé"))
 notifications.register_event("solver_failed", N_("Calcul en échec"))
 notifications.register_event("solver_stopped", N_("Calcul arrêté"))
@@ -66,12 +78,26 @@ def _notify_job_end(session_for: Callable, slug: str) -> None:
             job = read_job(db)
         finally:
             db.close()
-        requested_by = str((job or {}).get("requested_by") or "")
+        if not job:
+            return
+        requested_by = str(job.get("requested_by") or "")
         if not requested_by.isdigit() or job.get("outcome") not in _OUTCOME_EVENTS:
             return
         event, message = _OUTCOME_EVENTS[job["outcome"]]
         kind = _(_KIND_LABELS.get(job["kind"], N_("Calcul automatique")))
-        notifications.notify(slug, int(requested_by), event, "Skolastix", _(message, kind=kind),
+        text = _(message, kind=kind)
+        # Arrêté par quelqu'un d'autre que l'auteur (un administrateur de la base, en recours) :
+        # l'auteur apprend qui (audit d'architecture SEP-1 point 8).
+        stopped_by = str(job.get("stop_requested_by") or "")
+        if job["outcome"] == "stopped" and stopped_by and stopped_by != requested_by:
+            db = session_for(slug)
+            try:
+                name = user_display_name(db, stopped_by)
+            finally:
+                db.close()
+            if name:
+                text = _("{kind} : calcul arrêté par {name}.", kind=kind, name=name)
+        notifications.notify(slug, int(requested_by), event, "Skolastix", text,
                              "/timetable_root/timetable_viewer")
     except Exception:
         logger.exception("Notification de fin de calcul de « %s » impossible.", slug)
@@ -104,8 +130,8 @@ class SolveExecutor:
     sur leur propre base.
     """
 
-    def __init__(self, session_for: Callable = None, list_slugs: Callable[[], Iterable[str]] = None,
-                 max_concurrent: int = None, calculations: str = None, lock_path=None):
+    def __init__(self, session_for: Optional[Callable] = None, list_slugs: Optional[Callable[[], Iterable[str]]] = None,
+                 max_concurrent: Optional[int] = None, calculations: Optional[str] = None, lock_path=None):
         self._session_for = session_for or _default_session
         self._list_slugs = list_slugs or db_registry.known_slugs
         self.max_concurrent = max_concurrent or solver_config.max_concurrent_solves
@@ -115,7 +141,7 @@ class SolveExecutor:
         self._queued: dict[str, dict] = {}     # demandes connues, en attente d'une place
         self._running: dict[str, object] = {}  # calculs en cours : slug -> thread ou place de calcul
         self._file_lock: Optional[FileLock] = None
-        self._slots = None                     # processus de calcul (server_calculations: process)
+        self._slots: Optional[CalculationSlots] = None  # processus de calcul (server_calculations: process)
         self.started = False
 
     # -- cycle de vie -------------------------------------------------------------------------
@@ -179,7 +205,7 @@ class SolveExecutor:
             elif job is not None:
                 found.append((job["requested_at"], slug, job))
         with self._lock:
-            for _, slug, job in sorted(found, key=lambda item: (item[0] is None, item[0] or 0, item[1])):
+            for _order, slug, job in sorted(found, key=lambda item: (item[0] is None, item[0] or 0, item[1])):
                 self._enqueue(slug, job)
         if found:
             logger.warning("Reprise de %d demande(s) de calcul restée(s) en file : %s.",
@@ -198,6 +224,7 @@ class SolveExecutor:
         with self._lock:
             queued_in_base = job is not None and job["status"] == JOB_QUEUED
             if queued_in_base and slug not in self._queued and slug not in self._running:
+                assert job is not None  # queued_in_base le suppose
                 self._enqueue(slug, job)
             elif not queued_in_base and slug in self._queued:
                 self._forget_queued(slug)

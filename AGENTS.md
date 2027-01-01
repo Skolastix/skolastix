@@ -1,7 +1,7 @@
 Contexte du projet, à lire avant d'intervenir :
 
 - [specs/architecture.md](specs/architecture.md) — architecture technique : 3 tiers, moteurs de résolution,
-  frontend, sécurité, déploiement.
+  frontend, sécurité, déploiement ; un sommaire, chaque section dans `specs/architecture/` (numéros inchangés).
 - [specs/](specs/) — corpus fonctionnel UNIQUE, mis à jour au fil des évolutions (pas un dossier
   par fonctionnalité) :
   - [spec.md](specs/spec.md) — spécification fonctionnelle de référence ;
@@ -11,8 +11,20 @@ Contexte du projet, à lire avant d'intervenir :
     conservée, cellules, catalogue d'instance, connexions bornées, stockage à froid des années
     archivées, lots 0 à 9 ;
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
-    — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
-    l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
+    — réflexion (non décidée) sur une base par gestionnaire et par année, les essais d'emploi du
+    temps par copie de base, l'application datée du modèle annuel à l'emploi du temps quotidien en
+    séances datées, les modules à venir, et le menu « Gestion quotidienne » (visualiseur daté,
+    séances, absences ; maquettes dans
+    [reflexion_annees_versions_edt_quotidien/](specs/reflexion_annees_versions_edt_quotidien/)) ;
+  - [proposition_decomposition_cours.md](specs/proposition_decomposition_cours.md) — assistant
+    « Décomposer le cours » : constats, comparaison avec EDT, Skolengo et Charlemagne, impact d'un
+    cours non décomposé, propositions P1 à P8, décisions D1 à D11 (D3 revue le 2027-01-01, D11 à
+    décider), lots 1 à 5 réalisés le 2026-12-31, lot 3 bis (calcul par séance) découpé en trois
+    étapes et pas commencé, lot 7 (compteur d'heures, P8) à décider ; maquettes dans
+    [proposition_decomposition_cours/](specs/proposition_decomposition_cours/) ;
+  - [forum_lancement.md](specs/forum_lancement.md) — lancement du forum Discourse pour la
+    première version : réglages avec leurs adresses d'administration, catégories, étiquettes et
+    textes des sujets de départ à copier-coller ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
@@ -37,11 +49,20 @@ Contexte du projet, à lire avant d'intervenir :
     branché sur un LLM : droits, RGPD, fournisseurs dont Albert, architecture, lots 0 à 7 livrés ;
     restes dans `roadmap.md`),
     [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
-    l'affectation automatique des enseignants) et
+    l'affectation automatique des enseignants),
+    [proposition_pre_rentree.md](specs/archive/proposition_pre_rentree.md) (rubrique Pré-rentrée,
+    décisions 1 à 15, six lots réalisés les 2026-12-30 et 31 : menu par phase, recopie du MEF champ
+    par champ, groupes de spécialité en deux temps, liens entre parties de classe, TRMD par
+    établissement et dotation, contrôle des parties de classe au placement ; comparaison avec le
+    module Prérentrée d'EDT ; maquettes dans
+    [proposition_pre_rentree/](specs/archive/proposition_pre_rentree/) ; restes dans `roadmap.md`) et
     [proposition_widgets_relationnels.md](specs/archive/proposition_widgets_relationnels.md)
     (widgets many2one / many2many / one2many choisis par une seule règle, comme Odoo : registre
     typé, one2many en liste intégrée, colonnes unifiées, poignée ; maquettes dans
     [widgets_relationnels/](specs/archive/widgets_relationnels/) ; restes dans `roadmap.md`),
+    [proposition_pivot_filtres/](specs/archive/proposition_pivot_filtres/) (maquettes du tableau
+    croisé, réalisées le 2026-12-31 : filtrer, masquer, ordonner et regrouper les colonnes, ce qui
+    se cumule ; décrit dans `architecture.md` § 15.L),
     et quatre propositions livrées fin décembre 2026, chacune avec ses maquettes dans le dossier
     du même nom (restes dans `roadmap.md`) :
     [proposition_visualiseur_evolutions.md](specs/archive/proposition_visualiseur_evolutions.md)
@@ -54,7 +75,12 @@ Contexte du projet, à lire avant d'intervenir :
     [proposition_parametres_systeme.md](specs/archive/proposition_parametres_systeme.md) (page
     **Paramètres › Réglages** façon `res.config.settings` d'Odoo) et
     [proposition_texte_mis_en_forme.md](specs/archive/proposition_texte_mis_en_forme.md) (éditeur
-    de texte mis en forme : HTML nettoyé, barre fixe, TipTap, `type: "richtext"`).
+    de texte mis en forme : HTML nettoyé, barre fixe, TipTap, `type: "richtext"`),
+    ainsi que l'audit d'architecture du 2026-12-29 et sa mise en œuvre, terminés le 2026-12-31 :
+    [audit_architecture.md](specs/archive/audit_architecture.md) (constats, décisions, plan par
+    vagues ; maquettes dans [audit_architecture/](specs/archive/audit_architecture/)) et
+    [suivi_audit_architecture.md](specs/archive/suivi_audit_architecture.md) (journal des 43
+    étapes, tableau des décisions ; restes dans `roadmap.md` §§ 11 et 14).
 - Principes de développement : section ci-dessous.
 - Installation et démarrage : `install.sh` (installation et mise à jour), `start_services.sh`
   (développement), `deploy/` (production) — voir [user_doc/superadmin_doc.md](user_doc/superadmin_doc.md).

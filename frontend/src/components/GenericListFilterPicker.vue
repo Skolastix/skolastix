@@ -14,7 +14,12 @@
       <div v-if="showPopover" class="filter-popover glass-morphism" :style="dropdownStyle" ref="popoverRef">
         <div v-if="predefinedFilters.length" class="filter-section">
           <div class="filter-section-header">{{ $gettext('Filtres prédéfinis') }}</div>
-          <label v-for="f in predefinedFilters" :key="f.name" class="filter-row">
+          <label
+            v-for="(f, index) in predefinedFilters"
+            :key="f.name"
+            class="filter-row"
+            :class="{ 'filter-row-new-group': index > 0 && (f.group || '') !== (predefinedFilters[index - 1].group || '') }"
+          >
             <input type="checkbox" :checked="activePredefinedNames.has(f.name)" @change="$emit('toggle-predefined', f.name)" />
             <span class="filter-row-label">{{ f.name }}</span>
           </label>
@@ -45,7 +50,7 @@
           <span class="filter-row-label">{{ $gettext('Filtre personnalisé actif (non enregistré)') }}</span>
           <div class="filter-adhoc-actions">
             <!-- Rouvre la popin avec l'arbre du domaine actif déjà chargé (voir
-                 GenericList.vue::adhocCustomDomain passé en initial-domain à la popin — même
+                 list/useListFilters.ts::adhocCustomDomain passé en initial-domain à la popin — même
                  événement que "Filtre personnalisé…", la popin se pré-remplit d'elle-même). -->
             <button type="button" class="filter-clear-btn" @click="onOpenCustomBuilder">{{ $gettext('Modifier') }}</button>
             <button type="button" class="filter-clear-btn" @click="$emit('clear-custom-domain')">{{ $gettext('Effacer') }}</button>
@@ -75,6 +80,8 @@ import { $gettext } from '../i18n';
 interface PredefinedFilterDef {
   name: string;
   domain: DomainNode;
+  // Groupe (séparateurs d'Odoo) : OU dans un groupe, ET entre groupes — voir useListFilters.ts.
+  group?: string | null;
 }
 
 interface CustomFilterRecord {
@@ -193,6 +200,14 @@ function onOpenCustomBuilder() {
   border-bottom: none;
   margin-bottom: 0;
   padding-bottom: 0;
+}
+
+/* Premier filtre d'un autre groupe (`predefinedFilters[].group`) : séparateur, comme dans Odoo —
+   les groupes se combinent en ET, les filtres d'un même groupe en OU. */
+.filter-row-new-group {
+  border-top: 1px solid var(--color-border);
+  margin-top: 4px;
+  padding-top: 6px;
 }
 
 .filter-section-header {

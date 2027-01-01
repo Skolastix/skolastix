@@ -7,27 +7,32 @@ Droits (core/security.json) : le groupe « Export de données » lit ses modèle
 crée, modifie ou supprime que les siens ; Consultation lit les siens et ceux partagés.
 """
 import json
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import Boolean, ForeignKey, String, Text, UniqueConstraint, false as sa_false
+from sqlalchemy import Boolean, ForeignKey, String, Text
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, mark_as_copy
 
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
+
 
 class ExportTemplate(Base):
     __tablename__ = "export_templates"
-    __table_args__ = (
-        UniqueConstraint("user_id", "resource", "name", name="uq_export_template_user_resource_name"),
-    )
+    _unique = [
+        ("uq_export_template_user_resource_name", ("user_id", "resource", "name"),
+         N_("Vous avez déjà un modèle d'export de ce nom pour cette liste.")),
+    ]
     # Préférence d'affichage, orthogonale aux données que le mode exclusif protège (même
     # raisonnement que CustomFilter).
     __exclusive_mode_exempt__ = True
     # Un modèle d'export n'a pas de sens à importer d'un tableur.
     __importable__ = False
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False, info={"copy": mark_as_copy, "label": N_("Nom du modèle d'export")})
     resource: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": N_("Ressource")})
     # Liste JSON des chemins exportés, dans l'ordre des colonnes (ex. ["last_name", "school_id/name"]).

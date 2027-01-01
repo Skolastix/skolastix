@@ -143,8 +143,11 @@ panneau **maître** (la liste des enregistrements, à gauche ou en haut) et un p
 (la fiche complète de l'élément sélectionné, à droite) — sélectionner une ligne dans la liste
 remplit le formulaire de détail en face. Certains écrans combinent trois panneaux (ex. « Vœux et
 contraintes » : liste des ressources, grille de préférences, et formulaire de contraintes
-numériques). D'autres écrans (visualiseur, tableaux croisés de la pré-rentrée) sont autonomes et
-ne suivent pas ce schéma.
+numériques), parfois imbriqués (« TRMD et dotation » : la liste des établissements et la fiche de
+dotation côte à côte en haut, le TRMD en bas). Quand la liste du haut ou de gauche n'a qu'une ligne
+(un seul établissement, une liste filtrée), cette ligne est sélectionnée d'office et la fiche se
+remplit. D'autres écrans (visualiseur, tableaux croisés de la pré-rentrée) sont autonomes et ne
+suivent pas ce schéma.
 
 **Barre d'actions d'une liste** : au-dessus de chaque liste, la barre regroupe à gauche la
 sélection en cours, « Regrouper par », « Filtrer » et la bascule vue arbre / vue liste, et à droite
@@ -235,16 +238,17 @@ recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
   ne bouge donc pas pendant que vous visez un bouton.
 - **La dotation horaire globale**, à droite (avec la pré-rentrée) : un anneau qui répartit les
   besoins totaux entre heures postes employées et heures supplémentaires nécessaires, les heures
-  postes non employées à part, et la comparaison des HSA nécessaires à celles allouées (en rouge si
-  elles les dépassent). **Détail** ouvre le TRMD.
+  postes non employées à part, et la comparaison des HSA nécessaires aux HSA de la dotation (DHG)
+  saisie pour chaque établissement (en rouge si elles les dépassent). **Détail** ouvre l'écran
+  « TRMD et dotation » (§6.3).
 - **La qualité de l'emploi du temps** : les heures de trou hebdomadaires moyennes **par élève** et
   **par enseignant**, calculées par le moteur de résolution avec sa propre définition du trou. La
   moyenne compte tout le monde, y compris ceux qui n'ont aucun trou (« sur 812 »). Le lien « N
   au-delà de la tolérance » ouvre l'écran **Emploi du temps › Qualité**, qui liste chaque enseignant
   et chaque groupe d'élèves de même emploi du temps, du plus grand trou au plus petit.
 
-Quatre écrans en lecture seule servent de destination aux points à traiter : **Pré-rentrée › 2. Services
-› Liste des services**, **Import / exports › Flux STS-Web › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
+Quatre écrans en lecture seule servent de destination aux points à traiter : **Pré-rentrée › 1. Besoins
+› Tous les services (alignements)**, **Import / exports › Flux STS-Web › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
 lancer l'assistant), **Emploi du temps › Qualité** et **Emploi du temps › Règles strictes
 enfreintes** (chaque cours placé qui enfreint une règle stricte, avec les règles en cause).
 
@@ -259,7 +263,18 @@ votre **compte** (pastille à vos initiales).
 - **Compte** : votre nom et votre adresse ; **Apparence** (Clair, Sombre, Contrasté — mémorisée sur
   cet appareil) ; **Langue** (§ 2) ; Notifications, Installer l'application, « Changer mon mot de
   passe » ; **Console d'administration** (visible seulement si votre compte est administrateur —
-  voir [superadmin_doc.md §7](superadmin_doc.md#7-console-dadministration)) ; « Se déconnecter ».
+  voir [superadmin_doc.md §7](superadmin_doc.md#7-console-dadministration)) ; « Se déconnecter » ;
+  « Me déconnecter de tous mes appareils ».
+
+**Se déconnecter, ou se déconnecter partout.** « Se déconnecter » ferme votre session sur cet
+appareil, pour de bon : même si quelqu'un avait recopié votre connexion (sur un poste partagé, par
+exemple), elle ne sert plus. Vos autres appareils restent connectés. « Me déconnecter de tous mes
+appareils », juste en dessous, ferme après confirmation **toutes** vos sessions : cet ordinateur,
+votre téléphone, la tablette, le poste de la salle des professeurs où vous auriez oublié de vous
+déconnecter. Il faudra vous reconnecter partout. Utilisez-le si vous avez un doute (appareil perdu,
+poste partagé) ; si vous pensez que quelqu'un connaît votre mot de passe, changez-le : cela ferme
+aussi vos autres sessions. Dans tous les cas, une session se ferme d'elle-même au bout de 12 heures,
+même si vous travaillez sans interruption : reconnectez-vous simplement.
 
 ## 4. Paramétrer l'établissement (Étape 1)
 
@@ -519,16 +534,32 @@ manuellement en pré-rentrée.
 
 Une **classe** (Division) regroupe un ensemble d'élèves suivant le même parcours. La liste
 affiche le nom de la classe (les autres colonnes s'ajoutent par le sélecteur de colonnes). La
-fiche compte six onglets : **Général** (identification, professeur principal, salle préférée),
+fiche compte huit onglets : **Général** (identification, professeur principal, salle préférée),
 **Effectifs** (nombre d'élèves, effectifs par MEF, MEF et services liés), **Élèves** (partitions
-et élèves de la classe), **Contraintes mobiles** et **Contraintes fixes** (voir §7.1), et
-**Cours** (la liste, en consultation, des cours de la classe).
+et élèves de la classe), **Contraintes mobiles** et **Contraintes fixes** (voir §7.1), **Cours**
+(la liste, en consultation, des cours de la classe), **Emploi du temps** et **Liens entre
+parties** (ci-dessous).
 
 Une classe peut être découpée en **parties de classe** — un découpage (Partition) de la classe
 en parts (ex. dédoublement en deux, LV2, spécialités), chaque part étant elle-même une
 « ClassPart ». Ce découpage sert ensuite de brique pour constituer des **Groupes** (§5.3) qui
 peuvent mélanger des parties de classes différentes (ex. un groupe de LV2 allemand rassemblant
 des élèves de plusieurs classes).
+
+**Liens entre parties.** Deux parties de partitions différentes d'une même classe (un hispaniste
+peut aussi être latiniste) sont **liées** : leurs cours ne peuvent pas avoir lieu en même temps.
+L'application pose ces liens d'office, par précaution, à la création des parties. L'onglet
+**Liens entre parties** de la fiche les montre, avec pour chacun le nombre d'**élèves en commun**
+et s'il a été **créé automatiquement**. La corbeille ôte un lien (refusé s'il a des élèves en
+commun) ; **Ajouter un lien** en pose un entre deux parties de la classe (refusé si des cours de
+ces parties sont déjà placés en même temps) ; enregistrez la fiche pour appliquer. Un lien ôté
+revient tout seul dès qu'un élève est inscrit dans les deux parties.
+
+Une fois les élèves dans leurs groupes, **Actions › Supprimer les liens facultatifs**, sur les
+classes sélectionnées, ôte d'un coup les liens créés automatiquement qu'aucun élève commun ne
+justifie, après un aperçu par classe ; un lien saisi à la main est gardé. « Répartir les élèves
+dans les groupes » (§6.5) le propose aussi en option. Ôter ces liens laisse plus de liberté au
+placement : les cours de ces parties peuvent alors avoir lieu en même temps.
 
 ### 5.3 Groupes
 
@@ -538,9 +569,9 @@ entre plusieurs classes (LV2, spécialités, options). Champs principaux : Nom d
 aussi le code utilisé pour la remontée STS-web, 8 caractères maximum), Libellé long, Nombre
 d'élèves, Couleur, Taille variable.
 
-Un groupe peut être créé manuellement ou généré automatiquement par l'application (par exemple
-lors de la génération des groupes de spécialité, §6.6) — un groupe auto-généré qui ne contient
-plus aucune partie de classe est automatiquement supprimé.
+Un groupe peut être créé manuellement ou par un assistant (par exemple « Créer les groupes » des
+groupes de spécialité, §6.5) — un groupe généré par l'application qui ne contient plus aucune
+partie de classe est automatiquement supprimé.
 
 La fiche d'un groupe compte deux onglets : **Général** (les champs ci-dessus et les parties de
 classe qui le composent) et **Cours** (la liste, en consultation, des cours auxquels il
@@ -624,30 +655,37 @@ par matériel est disponible.
 Une fois les ressources de base en place, la pré-rentrée détermine les besoins en heures
 d'enseignement et génère automatiquement l'essentiel des cours et des groupes à placer.
 
-**Le menu « Pré-rentrée » suit l'ordre du travail**, en cinq sous-groupes numérotés :
+**Le menu « Pré-rentrée » suit le calendrier de la campagne**, en quatre phases numérotées ; chaque
+tableau de contrôle est rangé dans la phase qu'il vérifie :
 
-| Sous-groupe | Contenu, dans l'ordre |
+| Phase | Contenu, dans l'ordre |
 |---|---|
-| 1. Structure | MEF (§6.1) |
-| 2. Services | Services par classe, Liste des services (§6.2), ▶ Affecter les professeurs (§6.6) |
-| 3. Contrôler | TRMD (§6.3), puis les quatre tableaux croisés (§6.2) |
-| 4. Élèves | Élèves (§6.4), Élèves à regrouper / séparer, ▶ Affecter les élèves aux classes, Seuils de spécialité (§6.5), ▶ Générer les groupes de spécialité (§6.6) |
-| 5. Générer | ▶ Générer les cours (§6.6) |
+| 1. Besoins (novembre – mars) | MEF (§6.1), Services par classe, Tous les services (alignements), Heures par discipline / MEF, Répartitions par discipline / division (§6.2), Groupes de spécialité (§6.5), TRMD et dotation (§6.3) |
+| 2. Élèves (juin) | Élèves à regrouper / séparer, ▶ Affecter les élèves aux classes, ▶ Répartir les élèves dans les groupes (§6.5) |
+| 3. Équipes (juillet) | ▶ Affecter les professeurs (§6.6), Heures par professeur / division, Professeurs par discipline / division (§6.2) |
+| 4. Cours (juillet) | ▶ Générer les cours (§6.6) |
+
+La **liste des élèves** (§6.4) n'est pas dans la pré-rentrée : elle est dans **Ressources ›
+Élèves › Liste**, à côté des **Projets d'accompagnement** et des **Aménagements**.
 
 Le menu vous dit aussi où vous en êtes :
 - une **pastille** devant chaque sous-groupe donne l'état de l'étape correspondante du tableau de
-  bord : cercle vide *à faire*, point orange *en cours*, coche verte *terminée* (« 3. Contrôler »
-  n'en a pas : on y consulte seulement) ;
+  bord : cercle vide *à faire*, point orange *en cours*, coche verte *terminée* ;
 - un **compteur** à droite d'un écran signale des points à traiter qu'il permet de régler (ex. le
-  nombre de services sans enseignant à côté de « Liste des services ») ; rouge s'il faut corriger,
+  nombre de services sans enseignant à côté de « Tous les services (alignements) ») ; rouge s'il faut corriger,
   orange s'il faut vérifier ; survolez-le pour lire le détail ;
 - l'icône **▶** repère les **assistants**, qui modifient vos données (génération, affectation),
   par opposition aux écrans de saisie et de consultation.
 
 Deux règles d'ordre à retenir : **affectez les professeurs avant de générer les cours** (la
 génération recopie dans chaque cours les enseignants de son service ; une affectation faite après
-coup n'atteint pas les cours déjà générés) ; et **générer les groupes de spécialité crée des
-services** : repassez par « 3. Contrôler » avant de générer les cours.
+coup n'atteint pas les cours déjà générés) ; et **les groupes de spécialité se créent avant les
+classes** (« 1. Besoins »), les élèves n'y entrent qu'ensuite (« 2. Élèves »).
+
+**Un enseignement qui n'ouvre pas cette année dans une classe** : mettez ses heures à 0 dans le
+service de la classe (Services par classe). Sa ligne apparaît grisée ; il ne compte plus ni dans
+les besoins, ni dans l'affectation des professeurs, ni dans la génération des cours, ni dans le
+point à traiter « Services sans enseignant ». Votre retouche est gardée si le MEF change ensuite.
 
 ### 6.1 MEF
 
@@ -661,20 +699,33 @@ Capacité maximale par classe.
 
 ⚠️ **Effet en cascade à connaître** : ajouter une ligne d'heures (MefService) au gabarit MEF crée
 automatiquement un Service pour chaque classe déjà rattachée à ce MEF ; rattacher une nouvelle
-classe au MEF crée automatiquement un Service pour chaque ligne déjà définie. Et si vous modifiez
-ensuite une ligne du gabarit MEF, ce changement **se répercute sur tous les Services déjà
-générés — y compris ceux que vous auriez déjà ajustés manuellement**. Pensez donc à finaliser le
-gabarit MEF avant d'affiner les Services classe par classe (§6.2).
+classe au MEF crée automatiquement un Service pour chaque ligne déjà définie.
+
+**Modifier ensuite une ligne du gabarit ne défait pas vos retouches** : seul le champ que vous
+changez est recopié, et seulement dans les classes où il n'a pas été retouché. Si la 3e D a pris
+« Lettres modernes » comme discipline de français et que vous passez le français du MEF de 4h à
+4h30, la 3e D passe à 4h30 et garde « Lettres modernes ». Modifier l'effectif attendu ne touche
+aucun service. Deux aides :
+- la colonne **Services retouchés** de la ligne de MEF dit combien de classes s'en écartent, et la
+  colonne **Conforme au MEF** de Services par classe dit lesquelles ;
+- l'action **Réinitialiser depuis le MEF** (menu Actions de **Services par classe** ou de **Tous les services (alignements)**,
+  après avoir coché les services) redonne
+  aux services sélectionnés toutes les valeurs du MEF.
+
+Pour les services alignés (§6.2), une durée n'est recopiée que sur tout l'alignement à la fois ; si
+l'alignement réunit des services de plusieurs lignes de MEF, elle ne l'est sur aucun : ajustez-la
+alors directement dans les services.
 
 ### 6.2 Services
 
 Un **Service** est l'affectation opérationnelle réelle (matière + classe ou groupe +
 professeur(s)), toujours dérivée d'un MefService (§6.1) — jamais créé ou supprimé directement.
-Les deux premiers écrans sont dans « 2. Services », les quatre tableaux croisés dans
-« 3. Contrôler » :
+Les écrans de saisie et les deux premiers tableaux croisés sont dans « 1. Besoins », les deux
+tableaux croisés des enseignants dans « 3. Équipes » :
 
-1. **Services par classe** (écran principal de saisie ; la **Liste des services**, juste en
-   dessous dans le menu, les montre tous à plat) — panneau maître/détail : la liste des
+1. **Services par classe** (écran principal de saisie ; **Tous les services (alignements)**, juste
+   en dessous dans le menu, les montre tous à plat et propose « Aligner » et « Désaligner » dans son
+   menu Actions) — panneau maître/détail : la liste des
    classes à gauche (avec Nom, MEF, Effectif prévisionnel, Effectif calculé), et à droite tous
    les Services de la classe sélectionnée, éditables en ligne (matière, discipline, effectif, les
    3 durées hebdomadaires — classe entière / effectif réduit / dédoublé —, pondération,
@@ -692,13 +743,33 @@ Une action groupée « Aligner »/« Désaligner » (depuis une sélection multi
 de regrouper plusieurs Services qui doivent partager le même modèle de répartition horaire (ex.
 une « barrette » LV2 commune à plusieurs classes).
 
-### 6.3 TRMD
+### 6.3 TRMD et dotation
 
-Le TRMD (Tableau de Répartition des Moyens par Discipline) est un écran de **synthèse calculée**
-(rien n'y est saisi directement) : une ligne par discipline, comparant les **besoins** (agrégés
-depuis les Services saisis en §6.2) aux **moyens définitifs et provisoires** (agrégés depuis les
-enseignants rattachés à chaque discipline, §5.4), avec un bilan d'écart (excédent de ressource,
-ou HSA si les moyens sont inférieurs aux besoins).
+L'écran compte trois panneaux. **En haut à gauche**, les établissements de la base ; choisissez-en
+un (avec un seul établissement, il est choisi d'office). **En haut à droite**, sa **dotation horaire
+globale** (DHG), comme la « Gestion de la dotation » d'EDT : trois lignes, Dotation, Besoins et
+Écart (la première valeur de chaque ligne est le global), et quatre colonnes, Global, Heures postes,
+HSA et IMP, en heures. Vous ne saisissez que les
+trois valeurs notifiées à l'établissement — la dotation globale, dont HSA, et les IMP — puis
+enregistrez ; les heures postes (global − HSA), les besoins (tirés du TRMD) et les écarts se
+calculent. Les HSA ne peuvent pas dépasser la dotation globale.
+
+**En bas**, le TRMD (Tableau de Répartition des Moyens par Discipline) de cet établissement, en
+**consultation** : une ligne par discipline qui a, dans l'établissement, un besoin, un enseignant ou
+une ventilation, comparant les **besoins** (agrégés depuis les Services de ses MEF, §6.2) aux
+**moyens définitifs et provisoires** (agrégés depuis les enseignants qui y sont rattachés, §5.4),
+avec un bilan d'écart (excédent de ressource, ou HSA si les moyens sont inférieurs aux besoins). On
+ne modifie rien dans le TRMD : on va là où l'on saisit.
+- **Les loupes « N 🔍 »** (besoins, moyens définitifs, moyens provisoires) listent les
+  services ou les enseignants de la ligne ; **Ouvrir la fiche** sur une ligne ouvre l'écran
+  Enseignants (ou Services) sur elle, et **Ouvrir dans l'écran « … »**, en pied de la fenêtre, sur
+  tous ceux de la fenêtre.
+- Un **moyen provisoire** se crée dans Ressources › Enseignants : un enseignant marqué
+  « provisoire », avec ses heures par discipline.
+
+Le retour sur l'écran le recalcule. Le tableau de bord signale les établissements dont les HSA
+nécessaires dépassent la DHG, et les disciplines dont les HSA nécessaires dépassent leur
+ventilation (fiche Discipline, « Budgets TRMD »).
 
 <!-- SCREENSHOT: trmd -->
 ![Synthèse TRMD](screenshots/chef_etablissement/trmd.png)
@@ -716,8 +787,10 @@ l'élève a une classe, ce MEF doit faire partie des MEF liés à sa classe.
 **Élève sans classe.** La classe est facultative : à la pré-rentrée, les nouveaux inscrits sont
 connus avant d'être affectés. L'import SIECLE (Import / exports › Flux SIECLE BEE) crée sans classe
 un élève que le fichier ne rattache à aucune classe, et son bilan indique combien. L'assistant
-**▶ Affecter les élèves aux classes** leur donne ensuite une classe, en même temps qu'il peut
-redistribuer les autres ; on peut aussi la choisir à la main sur la fiche. Le filtre « Sans
+**▶ Affecter les élèves aux classes** leur donne ensuite une classe ; il ne place que les élèves
+sans classe, les autres restent dans la leur (pour redistribuer un niveau, retirez d'abord la classe
+de ses élèves par une modification groupée de la liste des élèves, puis relancez l'assistant ; son aperçu liste par leur nom les élèves non placés, ou placés malgré une
+règle — effectif prévu dépassé, élève à séparer, regroupement impossible —, avec la raison) ; on peut aussi la choisir à la main sur la fiche. Le filtre « Sans
 classe » de la liste des élèves les retrouve, et le tableau de bord les compte (« Élèves sans
 classe »). Tant qu'il n'a pas de classe, un élève n'a pas d'emploi du temps (sauf les cours où il
 est détaché, §8.4), n'est réparti dans aucun groupe de spécialité, et n'entre pas dans les
@@ -734,33 +807,54 @@ rang** — chaque vœu doit porter sur une matière marquée « Matière de Spé
 rang ne peut pas dépasser le plafond de vœux configuré pour son niveau (référentiel « Niveaux »,
 [§10.2](#102-référentiels)).
 
-### 6.5 Seuils de spécialité
+### 6.5 Groupes de spécialité
 
-Configure, pour chaque couple **(matière de spécialité, niveau)**, le seuil de constitution des
-groupes utilisé par la génération automatique (§6.6) : effectif maximum par groupe, et
-optionnellement un nombre maximum de groupes. C'est volontairement paramétré par niveau (et non
-par MEF) : un établissement propose en général une seule offre de spécialités par niveau, tous
-MEF confondus. Une configuration doit exister pour chaque matière de spécialité/niveau que vous
-souhaitez traiter — sinon la génération automatique ignore cette matière (avec avertissement).
+Les groupes de spécialité du lycée se font **en deux temps**, comme dans EDT.
+
+**1. En février – mars, avant les classes : « 1. Besoins › Groupes de spécialité ».** Une ligne
+par couple **(matière de spécialité, niveau)**, avec son seuil : effectif maximum par groupe, et
+éventuellement un nombre maximum de groupes. C'est volontairement par niveau (et non par MEF) : un
+établissement propose en général une seule offre de spécialités par niveau, tous MEF confondus.
+L'action « Ajouter les spécialités demandées » crée les lignes qui manquent, d'après les vœux des
+élèves (§6.4). Les lignes sont triées par niveau. Chaque ligne affiche les vœux, le nombre de
+groupes nécessaires, les vœux non servis (ligne en rouge) et le besoin en heures, puis, une fois
+les groupes créés, leur nombre et leurs effectifs prévus (« 30 · 30 · 30 »). Un clic sur le nombre
+de groupes (loupe) ouvre leur liste, d'où l'on ouvre la fiche d'un groupe. Une ligne en orange a
+des groupes, mais pas autant que de groupes nécessaires : le seuil a changé depuis leur création,
+relancez « Créer les groupes ». La spécialité et le niveau d'une ligne ne se modifient plus une
+fois la ligne enregistrée. Sélectionnez des
+lignes puis lancez **Actions › Créer les groupes** : l'assistant crée les groupes, **vides**,
+chacun avec son effectif prévu et un service (le besoin en heures entre ainsi dans le TRMD). La
+ligne du MEF de la spécialité passe à « Service par classe » décoché, et ses services par classe à
+0 h. Relancer remplace les groupes de la spécialité ; l'aperçu annonce ce qui disparaît (élèves
+répartis, cours générés, dont placés).
+
+**2. En juin, une fois les élèves affectés à leurs classes : « 2. Élèves › ▶ Répartir les élèves
+dans les groupes ».** Choisissez le niveau : l'aperçu signale les élèves sans classe, les
+spécialités sans groupe et les élèves sans place, puis l'assistant met chaque élève dans un groupe
+de chacune de ses spécialités, **sans dépasser l'effectif prévu**, en gardant autant que possible
+ensemble les élèves d'une même classe. Il crée à ce moment les parties de classe (une par classe et
+par groupe) qui composent les groupes ; l'option « Supprimer les parties de classe restées vides »
+(cochée) fait le ménage, et l'option « Supprimer ensuite les liens facultatifs des classes du
+niveau » (décochée) ôte les liens sans élève commun (§5.2). Relancer remplace la répartition
+précédente. Nécessite qu'un plafond de
+vœux soit défini pour le niveau (référentiel « Niveaux »).
 
 ### 6.6 Génération automatique des cours et des groupes
 
-Trois assistants (icône ▶ dans le menu), dans l'ordre où les lancer :
+Deux assistants (icône ▶ dans le menu), dans l'ordre où les lancer — au lycée, après les groupes
+de spécialité (§6.5) :
 
-- **Générer les groupes de spécialité** (à lancer *avant* « Générer les cours » si vous avez des
-  spécialités lycée) — 3 étapes : sélection du niveau, aperçu des groupes qui seraient créés à
-  partir des vœux des élèves (§6.4), puis génération. Nécessite qu'un plafond de vœux soit défini
-  pour le niveau (référentiel « Niveaux ») et qu'une configuration de seuil existe (§6.5). La
-  répartition se fait au fil de l'eau (« glouton »), sans corréler les différents vœux de
-  spécialité d'un même élève entre eux — relancer l'assistant après un changement d'effectif peut
-  faire migrer un élève d'un groupe à un autre.
-- **Affecter les professeurs** (sous-groupe « 2. Services ») — 3 étapes : simulation (aucune
+- **Affecter les professeurs** (phase « 3. Équipes ») — 3 étapes : simulation (aucune
   écriture), résultat de la simulation sous forme de propositions que vous pouvez cocher/décocher
   individuellement, puis application. Ne porte que sur les Services non verrouillés. À lancer
   *avant* « Générer les cours ».
 - **Générer les cours** — **supprime tous les cours existants** puis régénère l'intégralité des
   cours à partir des Services (§6.2) saisis. L'assistant affiche explicitement le nombre de cours
-  qui seraient supprimés avant de confirmer. À ne lancer qu'une fois les Services stabilisés.
+  qui seraient supprimés avant de confirmer ; s'il y a des **cours déjà placés** dans la grille, il
+  les compte et les nomme, et il faut cocher « Je confirme : les cours placés quitteront la grille »
+  pour lancer la génération (leur placement est perdu). À ne lancer qu'une fois les Services
+  stabilisés.
 
 ### 6.7 Cours — consulter et ajuster la liste générée
 
@@ -778,16 +872,77 @@ voir §7.6), les **contraintes** (en consultation : les contraintes entre cours 
 §7.6 — cliquer sur une ligne l'ouvre dans l'écran Cours › Contraintes), la décomposition, les
 données administratives et les élèves.
 
-**Décomposer un cours** (bouton disponible tant que le cours n'est pas encore placé) : un cours
-peut être « composé », c'est-à-dire regroupé plusieurs sous-enseignements sous un même cours
-parent (ex. un pôle de plusieurs matières positionnées ensemble) — seul le cours parent est
-positionné par le solveur, jamais les enfants séparément. L'assistant de décomposition se déroule
-en 2 étapes : répartition des enseignants/classes/groupes/salles vers des cours enfants (modes
-disponibles : partie de classe, classe entière, dédoublement F/G, dédoublement alpha, avec
-plusieurs modes de répartition temporelle), puis validation d'un aperçu des cours enfants
-générés. Un indicateur (« ventilé » / « partiellement ventilé » / « non ventilé ») signale si
-toutes les ressources du cours parent ont bien été réparties sur au moins un enfant. Un cours
-composé ne peut avoir qu'un seul niveau d'enfants (pas de sous-décomposition d'un enfant).
+**Décomposer un cours** (menu **Actions** de la fiche, que le cours soit placé ou non) : un cours
+peut être « composé », c'est-à-dire découpé en plusieurs séances qui ont lieu ensemble (une barrette
+de langues, un pôle de plusieurs matières) — seul le cours composé est placé par le calcul, ses
+séances suivent. L'assistant se déroule en 2 étapes :
+
+1. **Séances et organisation** : une ligne par séance — professeurs, matière, public (groupes,
+   parties de classe ou classes ; un seul type par ligne) et salles. Les listes ne proposent que les
+   professeurs, groupes, parties et classes **du cours** : pour en ajouter un, complétez d'abord la
+   fiche du cours. Si le cours a déjà des séances (par exemple après « Regrouper »), l'assistant les
+   reprend ; pour une barrette de groupes, chaque professeur reçoit le groupe de sa matière. Dessous,
+   **« Comment ces séances se placent-elles ? »** : cochez « Côte à côte » (toutes en même temps),
+   ajoutez « Les unes en dessous des autres » pour que les professeurs échangent leurs groupes à la
+   moitié du cours, et « Une semaine sur deux » pour une quinzaine. La mini-grille montre aussitôt le
+   résultat, et un bilan dit ce qui sera créé : s'il faut partager une classe, l'assistant propose
+   une partie de classe par matière (ou deux moitiés de classe pour deux professeurs de la même
+   matière), et un groupe par séance sur plusieurs classes, en réutilisant ce qui existe déjà. Rien
+   n'est créé avant **Valider**. Pour les cas rares (trois groupes pour deux classes, organisations
+   par période), dépliez **Mode complet** : les organisations y sont en cartes illustrées.
+2. **Aperçu des séances** : la mini-grille se modifie à la souris — glissez une séance pour la
+   décaler, tirez son bord bas pour sa durée, posez-la sur la moitié gauche ou droite de sa colonne
+   pour la semaine A ou B, ou sur une autre séance pour les échanger (au clavier : flèches, Maj pour
+   la durée, A, B ou H pour la semaine). Un clic sur une séance ouvre sa Fiche T ; la Fiche T du
+   cours, à côté, surligne ce qu'aucune séance ne porte : glissez-le sur une séance. Sous la
+   grille, la **barre des périodes** de la séance choisie : un clic allume ou éteint une période
+   (aucune allumée : toute l'année). Puis **Valider**.
+
+Sur un cours **déjà placé**, les séances prennent son créneau, décalées de « Commence après » ; la
+colonne **Créneau** de l'aperçu dit où chacune se posera. Si une séance sortait du cours, ou si le
+cours passait d'une semaine sur deux à toutes les semaines alors que l'autre semaine est occupée,
+l'assistant refuse et rien n'est enregistré.
+
+La colonne **Décomposition** de la liste des cours signale, en pastille, si toutes les ressources
+du cours composé sont réparties sur au moins une séance : « Décomposé » (vert), « Partiel » (orange,
+la ligne est alors en rouge). Un cours à finir de décomposer se repère aussi :
+
+- dans sa **fiche**, par un bandeau qui en dit les conséquences et un bouton **Décomposer le cours**
+  en tête de la fiche ;
+- sur la **grille**, par une pastille « à décomposer » sur sa carte (survolez-la pour voir les
+  ressources portées par aucune séance) ; un clic sur la carte ouvre la Fiche T, dont le bouton
+  **Décomposer…** lance l'assistant. En vue détaillée, un cours partiel reste affiché d'un bloc ;
+- au **tableau de bord**, par le point à traiter « Cours composés non entièrement ventilés » ; s'il
+  ne concerne qu'un cours, un clic ouvre directement l'assistant.
+
+Un **cours simple à plusieurs professeurs**, non déclaré en co-enseignement, est lui aussi « Non
+décomposé » (pastille rouge) : il s'affiche avec tous ses professeurs sur une même case et bloque la
+remontée STS. Décomposez-le, ou cochez **Co-enseignement** si les professeurs enseignent ensemble.
+Le tableau de bord le signale (« Cours à plusieurs professeurs à décomposer »).
+
+Un cours composé ne peut avoir qu'un seul niveau de séances (pas de sous-décomposition d'une
+séance).
+
+**Regrouper ou dissocier des cours depuis la liste** : cochez des cours puis ouvrez le menu
+**Actions** de la liste.
+
+- **Regrouper en un cours composé** (au moins 2 cours cochés) : les cours deviennent les enfants
+  d'un nouveau cours composé, placé ensuite d'un bloc. Ils doivent être non placés, du même
+  établissement, avoir chacun une matière, et n'être ni déjà composés ni déjà enfants d'un autre
+  cours. Le cours composé reprend toutes leurs ressources, la durée du plus long, et leur matière
+  s'ils ont la même (sinon il reste sans matière, comme un pôle).
+- **Dissocier les cours composés** : chaque cours composé coché disparaît et ses enfants
+  redeviennent des cours simples, avec leurs ressources ; sur un cours placé, chacun garde son
+  créneau.
+
+En vue arbre, les enfants s'affichent sous leur cours composé.
+
+**Nom d'un cours** (champ « Nom / Libellé », en tête de l'onglet Ressources de la fiche) : il est
+calculé d'après la matière, les classes, les groupes et les professeurs, et suit leurs
+modifications. Un cours composé sans matière propre (un pôle) est nommé d'après les matières de ses
+cours enfants, par exemple « Composé : Français / Histoire-géographie - 2D1 ». Vous pouvez saisir
+votre propre nom (« Pôle Sciences ») : il n'est alors plus recalculé. Effacez-le pour revenir au nom
+calculé.
 
 ## 7. Définir les vœux et contraintes (Étape 4)
 
@@ -924,10 +1079,27 @@ l'inverse). Une fenêtre de suivi s'affiche au centre de l'écran, sur un voile 
 - **le temps** : temps écoulé, durée maximale, dernière amélioration et ce qui arrêtera le calcul ;
   l'affichage est actualisé toutes les 5 secondes (toutes les 3 secondes pour un calcul sur le
   serveur) ;
-- **gardez l'onglet ouvert** jusqu'à la fin : le fermer interrompt le calcul ;
+- **gardez l'onglet ouvert** jusqu'à la fin : le fermer interrompt le calcul (le navigateur
+  demande d'abord confirmation). Si cela arrive quand même, rouvrez Skolastix **dans le même
+  navigateur** : un bandeau « Votre calcul a été interrompu à … (onglet fermé) » propose
+  **Reprendre le calcul**, qui repart de là où il en était (au plus 30 secondes perdues), ou
+  **Abandonner**. La reprise n'est possible que si personne n'a modifié la grille entre-temps ;
+  sinon le bandeau le dit, avec un bouton **Relancer** ;
 - le bouton **« Arrêter et garder le résultat »** interrompt la recherche et **enregistre la
   meilleure solution trouvée jusque-là** ;
 - la durée dépend de la puissance de votre ordinateur.
+
+Pendant le calcul, **la base est en lecture seule pour tout le monde** : personne ne peut modifier
+les données sur lesquelles il travaille. Vos collègues — et vos autres onglets — ne voient pas la
+fenêtre de suivi, mais un bandeau en haut de l'écran (« Calcul en cours, lancé par … à 14 h 02 : la
+grille est en lecture seule jusqu'à la fin ») ; ils peuvent consulter, imprimer et exporter. Seul
+l'auteur d'un calcul peut l'arrêter ; un administrateur de la base peut aussi arrêter un calcul fait
+sur le serveur (bouton « Arrêter le calcul de … » du bandeau), son auteur en est prévenu. Si l'onglet
+qui calcule ne donne plus de nouvelles depuis plus de 3 minutes (réseau coupé, onglet fermé, poste
+en veille), le bandeau le signale, et la première modification demande une confirmation : elle
+annule ce calcul, dont rien n'est enregistré (son auteur voit « Calcul interrompu »). Après une mise
+à jour de Skolastix, un bandeau « Une nouvelle version est disponible » invite à recharger la page
+avant de lancer un calcul.
 
 À la fin, la même fenêtre fait le **bilan** : durée, cours placés sur le total, trous, et un lien
 **« Voir les cours non placés »** s'il en reste. Le résultat est déjà enregistré : il n'y a rien à
@@ -1066,11 +1238,11 @@ détachés (le regroupement ULIS, par exemple).
   premier jour de l'année scolaire) ; un élève retiré voit son détachement s'arrêter la veille ;
 - dans la fiche de l'élève, rubrique **« Emploi du temps aménagé »** : toutes ses lignes, avec leurs
   dates et leur dispositif ; c'est là qu'on saisit un cours *non suivi* ;
-- dans **Ressources › Aménagements**, juste sous les projets d'accompagnement : toutes les lignes de tous les élèves, avec leur état
+- dans **Ressources › Élèves › Aménagements**, juste sous les projets d'accompagnement : toutes les lignes de tous les élèves, avec leur état
   (en cours, à venir, passé).
 
 **Le dispositif et les dates.** Une ligne peut être rattachée à un projet d'accompagnement de
-l'élève (ULIS, UPE2A, PPS : **Ressources › Projets d'accompagnement**). Laissez alors ses dates vides :
+l'élève (ULIS, UPE2A, PPS : **Ressources › Élèves › Projets d'accompagnement**). Laissez alors ses dates vides :
 elle suit celles du projet. Si vous changez les dates du projet alors que certaines lignes ont
 leurs propres dates, une fenêtre vous propose, ligne par ligne, de les raccourcir, de les décaler,
 de les détacher du projet ou de les supprimer.
@@ -1153,9 +1325,14 @@ bas du panneau, remet tout à zéro.
   éteinte apparaît grisée et barrée. Les cours hebdomadaires restent toujours affichés, et une
   semaine au moins reste allumée.
 - **Période** : choisissez un découpage (trimestres, semestres…), puis cochez les périodes voulues.
+- **Jours** : une case par jour où l'établissement a des créneaux, toutes cochées au départ.
+  Décochez un jour pour retirer sa colonne de la grille (le mercredi après-midi vide, le samedi…) :
+  ses cours ne s'affichent plus mais restent placés. Un jour au moins reste coché. Les onglets
+  « Emploi du temps » des fiches montrent toujours tous les jours.
 
-Quand la semaine ou la période ne sont plus à leur valeur par défaut, une **puce** le rappelle dans
-la barre de filtres (« Semaine B seule × », « T1, T2 × ») : sa croix rétablit l'affichage complet.
+Quand la semaine, la période ou les jours ne sont plus à leur valeur par défaut, une **puce** le
+rappelle dans la barre de filtres (« Semaine B seule × », « T1, T2 × », « Lun., mar., jeu., ven. × ») :
+sa croix rétablit l'affichage complet.
 
 *Présentation*
 - **Mise en page**, en trois vignettes (le survol en donne l'explication) : *Assemblé sur la
@@ -1400,7 +1577,7 @@ Points d'attention :
    établissement).
 3. Si la classe doit être partagée en parties (dédoublement, LV2, spécialités) : configurez son
    découpage, puis créez les **Groupes** (§5.3) qui rassemblent les parties concernées.
-4. **Pré-rentrée > 1. Structure > MEF** (§6.1) : rattachez la classe à son MEF — un Service à volume nul est créé
+4. **Pré-rentrée > 1. Besoins > MEF** (§6.1) : rattachez la classe à son MEF — un Service à volume nul est créé
    automatiquement pour chaque ligne d'heures déjà définie sur ce MEF.
 5. **Services par classe** (§6.2) : ajustez les volumes horaires réels de la classe et affectez
    les professeurs.
@@ -1414,9 +1591,9 @@ Points d'attention :
    enseignants, salles, matières.
 3. **Pré-rentrée** (§6), en suivant ses sous-groupes numérotés : MEF → Services et
    **Affecter les professeurs** → contrôle (TRMD, tableaux croisés) → élèves (import SIECLE, qui
-   peut créer des élèves sans classe, puis **Affecter les élèves aux classes**), seuils de spécialité
-   et **Générer les groupes de spécialité** si lycée (puis nouveau contrôle) → **Générer les
-   cours**.
+   peut créer des élèves sans classe, puis **Affecter les élèves aux classes**) ; au lycée, groupes
+   de spécialité créés en « 1. Besoins » et **Répartir les élèves dans les groupes** → **Générer
+   les cours**.
 4. **Vœux et contraintes** (§7) sur les classes, enseignants, salles, matières et cours.
 5. **Placement automatique** (§8.1), puis **Attribuer les salles** (§8.2).
 6. Consultez le score et la liste des cours non placés dans le **Visualiseur** (§9.1) ; ajustez à
@@ -1437,7 +1614,7 @@ niveau.
 
 **Des élèves importés de SIECLE n'apparaissent dans aucune classe.** Ce sont des nouveaux inscrits
 que le fichier ne rattache à aucune classe : ils sont créés sans classe (§6.4). Lancez **Affecter
-les élèves aux classes** (Pré-rentrée › 4. Élèves), ou choisissez leur classe sur leur fiche ; le
+les élèves aux classes** (Pré-rentrée › 2. Élèves), ou choisissez leur classe sur leur fiche ; le
 filtre « Sans classe » de la liste des élèves les retrouve.
 
 **Le calcul refuse de démarrer : « services de demi-pension non conformes ».** La grille horaire a
@@ -1520,6 +1697,16 @@ de mots échangés), jamais le contenu. Les questions et les données nécessair
 revanche envoyées au fournisseur du modèle de langage : c'est pourquoi celui-ci doit être hébergé
 sur une infrastructure qualifiée SecNumCloud et convenir au traitement de données personnelles
 d'élèves (voir ci-dessous, et [Choisir un fournisseur conforme](choisir_un_fournisseur_llm.md)).
+Le panneau le rappelle avant la première question, et dans sa dernière ligne.
+
+Pour limiter ce qui part chez le fournisseur, l'assistant ne lit **par défaut aucune donnée
+personnelle** : ni date ou lieu de naissance, ni coordonnées, ni photo, ni responsables légaux, ni
+projets d'accompagnement (PAP, PPS, PAI), ni scolarité antérieure. Il ne les consulte que si la
+question l'exige vraiment (« quelle est la date de naissance de… »), et seulement celles-là. Évitez
+d'écrire vous-même dans une question des informations personnelles inutiles à la réponse. Ce
+traitement est à inscrire au **registre des traitements** de l'établissement : l'administrateur de
+l'instance en trouve les éléments dans le [guide du super-administrateur](superadmin_doc.md)
+(« Registre RGPD »).
 
 **Mettre en service l'assistant (administrateur de la base).**
 

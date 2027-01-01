@@ -1,10 +1,12 @@
 from datetime import date, timedelta
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column, Session, object_session
-from sqlalchemy import Integer, Date, Enum
+from typing import Any, Optional
+
+from sqlalchemy import Date, Enum, Integer
+from sqlalchemy.orm import Mapped, Session, mapped_column, object_session
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.modules.timetable_base.models.preference import WeekType
-from backend.app.core.i18n import _, N_
 
 
 class WeekCalendar(Base):
@@ -27,7 +29,7 @@ class WeekCalendar(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : une semaine par date de début.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     begin_date: Mapped[date] = mapped_column(Date, unique=True, index=True, nullable=False, info={"label": N_("Lundi de la semaine")})
     week_type: Mapped[Any] = mapped_column(Enum(WeekType, name="week_type_enum"), nullable=False, info={
         "label": N_("Type de semaine"), "type": "select",

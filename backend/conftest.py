@@ -1,9 +1,9 @@
 import importlib.util
 
 import pytest
+
 from backend.app.core.config import settings
 from backend.tests.db_test_utils import is_postgres_backend, make_test_engine
-
 
 # --- Timefold optionnel ---------------------------------------------------------------------------
 # Le moteur Timefold n'est installé qu'à la demande (backend/requirements-with-timefold.txt,
@@ -66,6 +66,7 @@ settings.printing.workers = 0
 # de calcul factices des tests de l'exécuteur (executor_test_kinds.py) ne sont reconnus qu'ici.
 import os as _os
 import tempfile as _tempfile
+
 _os.environ["SKOLASTIX_RUNTIME_DIR"] = _tempfile.mkdtemp(prefix="skolastix-run-")
 _os.environ["SKOLASTIX_TEST_JOB_KINDS"] = "1"
 

@@ -27,7 +27,7 @@ describe('filterRelationOptions', () => {
 });
 
 describe('quickCreateFieldOf', () => {
-  const spec = (schema: any) => ({ components: { schemas: { things_CreatePayload: schema } } });
+  const spec = (schema: Record<string, unknown>) => ({ components: { schemas: { things_CreatePayload: schema } } });
 
   it('rend le seul champ obligatoire de type texte', () => {
     expect(quickCreateFieldOf(spec({ required: ['name'], properties: { name: { type: 'string' }, code: { type: 'string' } } }), 'things')).toBe('name');

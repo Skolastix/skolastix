@@ -1,0 +1,263 @@
+# Intégration continue : à chaque poussée et à chaque demande de fusion, tous les tests et les
+# analyseurs statiques (audit d'architecture du 2026-12-29, TRANS-1 et TRANS-2 point 1 ;
+# specs/architecture.md § 27.K). Avant ce workflow, les tests ne tournaient qu'au moment de publier
+# une version (release.yml, lancé à la main).
+#
+# Travaux :
+#   engine      moteur SolverForge (module Python du serveur et binaire WASM du navigateur), compilé
+#               une fois par build_solverforge.sh, et gardé en cache tant que le code Rust ne change
+#               pas (clé : empreinte du dossier rust/) ; transmis aux autres travaux en artefact ;
+#   backend     pytest, deux passes : « complet » (tous les modules d'instance.example.yaml) et
+#               « socle » (base_school et timetable_base seulement : la passe « sans module » du
+#               § 28.D, qui prouve que le socle tourne sans les modules optionnels) ;
+#               la passe « complet » vérifie aussi le dossier d'architecture (test_architecture_docs.py :
+#               renvois « architecture.md § N.X », chemins cités, référence générée à jour, § 9.O) ;
+#   bundle-e2e  l'IHM construite (vite build), servie par le process FastAPI avec la politique de
+#               sécurité du contenu de production, pilotée par Chromium (test_spa_bundle_e2e.py) ;
+#   frontend    vue-tsc (npm run typecheck) et Vitest (npm run test:unit) ;
+#               les types générés depuis le serveur (contrat de l'API, schéma des ui.json — audit
+#               SEP-3 et GEN-4) sont vérifiés à jour en deux moitiés, sans lancer d'outil de plus :
+#               pytest (test_api_contract.py, test_ui_schema.py) compare les sources JSON commitées
+#               au code du serveur, Vitest (src/types/codegen.test.ts) les types TypeScript à ces
+#               sources ; à corriger par `npm run api:types` ;
+#   lint        ruff, mypy (socle), ESLint, knip, actionlint ; seules les NOUVELLES erreurs bloquent
+#               (tools/quality/ratchet.py, références versionnées dans tools/quality/baselines/).
+#
+# L'audit des dépendances vulnérables a son propre workflow (dependency-audit.yml) : chaque semaine
+# et à chaque changement d'un fichier de dépendances.
+#
+# Installation : install.sh, depuis les fichiers VERROUILLÉS (empreintes vérifiées,
+# --require-hashes), comme un serveur ; voir .github/actions/setup-skolastix.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Une nouvelle poussée sur la même branche annule la vérification devenue inutile.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_DIR: backend/app/modules/timetable_solver/models/solverforge_engine/rust
+
+jobs:
+  engine:
+    name: Moteur SolverForge
+    # Une demande de fusion depuis une branche de ce dépôt est déjà vérifiée par sa poussée : seules
+    # celles venues d'un fork passent par l'événement pull_request (sinon, tout tournerait deux fois).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # Le résultat (roue Python et binaire WASM) ne dépend que du code Rust (sources, Cargo.lock,
+      # crate SolverForge modifiée de vendor/, script de construction) et de maturin.
+      - name: Moteur déjà compilé pour ce code ?
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: ci-engine
+          key: solverforge-${{ runner.os }}-${{ runner.arch }}-py3.12-${{ hashFiles('backend/app/modules/timetable_solver/models/solverforge_engine/rust/**', 'backend/requirements-build.txt') }}
+
+      # Les compilations Rust demandent plusieurs Go (comme release.yml).
+      - name: Libérer de l'espace disque
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Compilation incrémentale quand le code Rust change (dépendances déjà compilées, wasm-bindgen).
+      - uses: Swatinem/rust-cache@v2
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          workspaces: ${{ env.RUST_DIR }} -> target
+
+      - name: Compiler le moteur (serveur et navigateur)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          # maturin, depuis son fichier verrouillé (empreintes vérifiées).
+          python -m venv "$RUNNER_TEMP/build-venv"
+          "$RUNNER_TEMP/build-venv/bin/pip" install --require-hashes -r backend/requirements-build.txt
+          rustup target add wasm32-unknown-unknown
+          # wasm-bindgen (CLI) : exactement la version de la bibliothèque verrouillée (comme install.sh).
+          version="$(grep -A1 '^name = "wasm-bindgen"$' "$RUST_DIR/Cargo.lock" | sed -n 's/^version = "\(.*\)"$/\1/p' | head -1)"
+          if [[ "$(wasm-bindgen --version 2>/dev/null | awk '{print $2}')" != "$version" ]]; then
+            cargo install --locked wasm-bindgen-cli --version "$version"
+          fi
+          triple="$(rustc -vV | sed -n 's/^host: //p')"
+          "$RUST_DIR/build_solverforge.sh" --target "$triple" --venv "$RUNNER_TEMP/build-venv"
+          "$RUST_DIR/build_solverforge.sh" --wasm --out-dir "$GITHUB_WORKSPACE/ci-engine/pkg"
+          mkdir -p ci-engine/wheel
+          cp "$RUST_DIR/target/wheels/$triple"/*.whl ci-engine/wheel/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: solverforge-engine
+          path: ci-engine
+          retention-days: 3
+          if-no-files-found: error
+
+  backend:
+    name: Tests du backend (${{ matrix.suite }})
+    needs: engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [complet, socle]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-skolastix
+
+      # Passe « sans module » (specs/architecture.md § 28.D) : la même suite avec une instance qui
+      # ne charge que base_school et timetable_base ; les tests des autres modules sont ignorés
+      # (requires_modules, backend/app/modules/conftest.py).
+      - name: Instance réduite au socle (passe « sans module »)
+        if: matrix.suite == 'socle'
+        run: |
+          backend/.venv/bin/python - <<'EOF'
+          from pathlib import Path
+          import yaml
+          config = yaml.safe_load(Path("instance.yaml").read_text(encoding="utf-8"))
+          config["modules"] = ["base_school", "timetable_base"]
+          config["modules_acknowledged"] = list(config["modules"])
+          Path("instance.ci-socle.yaml").write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False), encoding="utf-8")
+          EOF
+          echo "SKOLASTIX_CONFIG=$GITHUB_WORKSPACE/instance.ci-socle.yaml" >> "$GITHUB_ENV"
+
+      # Importer l'application lit des paramètres dans la base par défaut de l'instance (pas de base
+      # sur une machine neuve) : on la crée, comme toute installation (init_db).
+      - name: Base par défaut de l'instance
+        run: backend/.venv/bin/python -m backend.app.core.init_db
+
+      - name: pytest
+        run: backend/.venv/bin/python -m pytest -q -p no:warnings
+
+  bundle-e2e:
+    name: Bout en bout sur le bundle servi
+    needs: engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-skolastix
+
+      - name: Construire l'IHM (vite build, moteur WASM compris)
+        working-directory: frontend
+        run: npm run build
+
+      - name: Chromium (Playwright)
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          echo "SKOLASTIX_E2E_CHROMIUM=$(node -e "console.log(require('playwright-core').chromium.executablePath())")" >> "$GITHUB_ENV"
+
+      - name: Base par défaut de l'instance
+        run: backend/.venv/bin/python -m backend.app.core.init_db
+
+      - name: Test de bout en bout du bundle (politique de sécurité de production)
+        env:
+          SKOLASTIX_E2E_BUNDLE: "1"
+        run: backend/.venv/bin/python -m pytest -q -p no:warnings backend/tests/test_spa_bundle_e2e.py
+
+  frontend:
+    name: Frontend (types et tests unitaires)
+    needs: engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-skolastix
+        with:
+          backend: "false"
+
+      - name: Types (vue-tsc)
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Tests unitaires (Vitest)
+        working-directory: frontend
+        run: npm run test:unit
+
+  lint:
+    name: Analyseurs statiques (nouvelles erreurs seulement)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Version d'actionlint et empreinte SHA-256 de son archive (actionlint_<v>_checksums.txt).
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Dépendances d'exécution comprises : mypy lit leurs types (SQLAlchemy, FastAPI, Pydantic…).
+      # Pas de compilation ni de paquet système : rien n'est exécuté.
+      - name: Outils (fichiers verrouillés)
+        run: |
+          python -m venv backend/.venv
+          backend/.venv/bin/pip install --require-hashes -r backend/requirements.txt -r backend/requirements-dev.txt
+          (cd frontend && npm ci)
+
+      - name: Résumé
+        run: |
+          {
+            echo "### Analyseurs statiques"
+            echo
+            echo "| Analyseur | Erreurs | Référence | État |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: ruff
+        if: ${{ !cancelled() }}
+        run: backend/.venv/bin/python tools/quality/ratchet.py ruff
+
+      - name: mypy (backend/app/core)
+        if: ${{ !cancelled() }}
+        run: backend/.venv/bin/python tools/quality/ratchet.py mypy
+
+      - name: ESLint
+        if: ${{ !cancelled() }}
+        run: backend/.venv/bin/python tools/quality/ratchet.py eslint
+
+      - name: knip (dépendances inutilisées du frontend)
+        if: ${{ !cancelled() }}
+        run: backend/.venv/bin/python tools/quality/ratchet.py knip
+
+      # Workflows : syntaxe, expressions, versions des actions (sans shellcheck, dont les remarques
+      # de style sur les scripts existants ne sont pas des erreurs).
+      - name: actionlint
+        if: ${{ !cancelled() }}
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$archive"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck= -color

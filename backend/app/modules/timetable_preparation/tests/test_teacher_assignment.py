@@ -5,21 +5,32 @@ specs/archive/teacher-assignment-proposal.md.
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
+
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Discipline, Subject, Mef, MefDivision, Division, Teacher, TeacherDiscipline,
-    TeacherAre, RefAre, SystemSetting, Service, RefGrade, TeacherGradePreference,
-)
-from backend.app.modules.base_school.models.mef import MefService
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import find_or_create_group, find_or_create_partition
+from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
 from backend.app.modules.timetable_base.models.course import Course
-from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
-from backend.app.modules.base_school.models.group import find_or_create_partition, find_or_create_group
-from backend.app.modules.timetable_base.models.preference import ResourcePreference, PreferenceLevel
+from backend.app.modules.timetable_base.models.preference import PreferenceLevel, ResourcePreference
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.modules.timetable_preparation.models.ref_are import RefAre
+from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
+from backend.app.modules.timetable_preparation.models.teacher import TeacherAre
 from backend.app.modules.timetable_preparation.models.teacher_assignment_solver import (
-    compute_assignment_proposal, _are_incompatible, _division_ids_for_service, _compatibility_penalty,
+    _are_incompatible,
+    _compatibility_penalty,
+    _division_ids_for_service,
     _max_class_count_violations,
+    compute_assignment_proposal,
 )
+from backend.app.modules.timetable_preparation.models.teacher_grade_preference import TeacherGradePreference
 from backend.app.modules.timetable_preparation.wizards.teacher_assignment import WizardTeacherAssignment
 from backend.tests.db_test_utils import make_test_engine
 
@@ -76,7 +87,7 @@ def _make_teacher(db, school, code, discipline=None, discipline_minutes=0, prior
 
 def _make_cross_division_service(db, mef_service, discipline, subject, division_a, division_b):
     """
-    Service directement lié à un Group cross-division (voir wizard_specialty_group_generation.py)
+    Service directement lié à un Group cross-division (groupes de spécialité, architecture.md § 21)
     — couvre les deux divisions à la fois, jamais via MefDivision. `mef_service` doit être
     RÉUTILISÉ depuis l'appelant (jamais recréé ici) : un seul MefService par couple (mef_id,
     subject_id), voir MefService._check_unique_mef_subject_pair.
@@ -462,6 +473,7 @@ class TestTeacherComputedDurations:
         """Un cours du seul premier semestre compte pour la part de l'année que couvre sa période
         (jours de ses périodes / jours de toutes les périodes du type)."""
         import datetime
+
         from backend.app.modules.base_school.models.period import Period
         from backend.app.modules.base_school.models.period_type import PeriodType
         school, discipline, subject, ref_grade, mef, division, mef_division, mef_service, service = _base_setup(db_session)
@@ -517,7 +529,7 @@ class TestWizard:
 
     def test_apply_writes_proposals_and_skips_newly_locked_services(self, db_session):
         school, discipline, subject, ref_grade, mef, division, mef_division, mef_service, service = _base_setup(db_session)
-        teacher = _make_teacher(db_session, school, "T1", discipline, discipline_minutes=120)
+        _make_teacher(db_session, school, "T1", discipline, discipline_minutes=120)
         service.update(db_session, {"weekly_duration_full_class_minutes": 60})
 
         wizard = WizardTeacherAssignment.read(db_session)[0]

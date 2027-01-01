@@ -3,11 +3,14 @@
        (pas de vrai <input>/<select>) remonterait sinon jusqu'à la ligne de GenericList.vue et
        déclencherait une resélection/rechargement qui écrase l'édition locale avant son envoi au
        backend. -->
-  <div class="searchable-multiselect-container" :class="{ 'is-inline': inline, 'is-disabled': disabled, 'is-open': isOpen }" ref="containerRef" @click="!disabled && $event.stopPropagation()">
-    <div class="input-tags-wrapper" @click="focusInput">
+  <div class="searchable-multiselect-container" :class="{ 'is-inline': inline, 'is-disabled': disabled, 'is-open': isOpen, 'has-hidden-tags': hiddenTagCount > 0 }" ref="containerRef" @click="!disabled && $event.stopPropagation()">
+    <div ref="wrapperRef" class="input-tags-wrapper" @click="focusInput">
+      <!-- Étiquettes repliées au-delà de `maxTagRows` lignes (voir updateTagOverflow) : masquées par
+           v-show, pas retirées, pour que la mesure les retrouve toutes. -->
       <div
-        v-for="val in selectedOptions"
-        :key="val.value"
+        v-for="(val, index) in selectedOptions"
+        v-show="index < visibleTagCount"
+        :key="String(val.value)"
         class="tag-badge"
         :class="{ 'tag-badge-highlight': isHighlighted(val.value), 'is-out-of-list': val.outOfList, 'is-colored': !!val.color, 'is-draggable': !!dragType }"
         :draggable="dragType ? 'true' : undefined"
@@ -16,7 +19,7 @@
         :title="val.outOfList ? $gettext('Valeur hors de la liste proposée') : undefined"
       >
         <!-- Widget « many2many_tags_avatar » : la photo (ou les initiales) devant le nom. -->
-        <RecordAvatar v-if="avatarField" class="tag-avatar" :image="(val as any).rawData?.[avatarField]" :name="val.label" />
+        <RecordAvatar v-if="avatarField" class="tag-avatar" :src="avatarSrc(val.rawData)" :name="val.label" />
         <!-- openOnClick (§ 3.1) : l'étiquette ouvre la fiche liée. -->
         <button
           v-if="canOpenTags"
@@ -57,6 +60,25 @@
         ><BaseIcon name="x" /></button>
       </div>
 
+      <!-- Repli (maxTagRows) : « +N » déplie les étiquettes masquées, « Réduire » les replie. -->
+      <button
+        v-if="hiddenTagCount > 0"
+        type="button"
+        class="tag-more"
+        aria-expanded="false"
+        :aria-label="$ngettext('Afficher l\'étiquette masquée', 'Afficher les %{count} étiquettes masquées', hiddenTagCount, { count: hiddenTagCount })"
+        @mousedown.prevent.stop
+        @click.stop="tagsExpanded = true"
+      >+{{ hiddenTagCount }}</button>
+      <button
+        v-else-if="tagsExpanded && tagsOverflow"
+        type="button"
+        class="tag-more"
+        aria-expanded="true"
+        @mousedown.prevent.stop
+        @click.stop="tagsExpanded = false"
+      >{{ $gettext('Réduire') }}</button>
+
       <input
         v-if="!disabled"
         ref="inputRef"
@@ -75,7 +97,7 @@
         :aria-required="required ? 'true' : undefined"
         :aria-invalid="invalid ? 'true' : undefined"
         :aria-describedby="describedBy"
-        @focus="handleFocus"
+        @focus="onInputFocus"
         @keydown.down.prevent="navigateOptions(1)"
         @keydown.up.prevent="navigateOptions(-1)"
         @keydown.enter.prevent="selectHighlighted"
@@ -95,7 +117,10 @@
 
     <Teleport to="body">
       <div v-if="isOpen && !disabled" :id="listboxId" role="listbox" aria-multiselectable="true" :aria-labelledby="labelId" class="options-dropdown glass-morphism" :class="{ 'is-inline-dropdown': inline }" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
-        <div v-if="filteredOptions.length === 0 && actionEntries.length === 0" class="no-options">
+        <div v-if="filteredOptions.length === 0 && remoteLoading" class="no-options" aria-live="polite">
+          {{ $gettext('Recherche…') }}
+        </div>
+        <div v-else-if="filteredOptions.length === 0 && actionEntries.length === 0" class="no-options">
           {{ $gettext('Aucun résultat trouvé') }}
         </div>
         <div
@@ -105,7 +130,7 @@
         >
           <div
             v-for="option in visibleOptions"
-            :key="option.value"
+            :key="String(option.value)"
             :id="`${listboxId}-${option.index}`"
             role="option"
             :aria-selected="isSelected(option.value) ? 'true' : 'false'"
@@ -118,7 +143,7 @@
             @mousedown.prevent="toggleOption(option)"
           >
             <span v-if="!relation" class="checkbox-indicator"><BaseIcon v-if="isSelected(option.value)" name="check" /></span>
-            <RecordAvatar v-if="avatarField" :image="(option as any).rawData?.[avatarField]" :name="option.label" :size="20" />
+            <RecordAvatar v-if="avatarField" :src="avatarSrc(option.rawData)" :name="option.label" :size="20" />
             <span class="option-label">{{ option.label }}</span>
           </div>
         </div>
@@ -148,7 +173,8 @@
       selectMode="multiple"
       :initialSearch="searchMoreQuery"
       :ids="relation.allowedIds"
-      :excludeIds="currentValues"
+      :domain="relation.domain || undefined"
+      :excludeIds="currentIds"
       :listConfig="searchMoreListConfig"
       :allowCreate="relationApi.canCreate.value"
       @select="onSearchMoreSelect"
@@ -159,26 +185,29 @@
 </template>
 
 <script setup lang="ts">
-import { startResourceDrag } from '../utils/resourceFormatters';
+// Liste de choix à plusieurs valeurs (many2many, liste fermée de valeurs) : le comportement commun —
+// ouverture, clavier, options, « Rechercher plus… », création — est dans
+// composables/useSearchableDropdown.ts (audit d'architecture GEN-6 point 4) ; ce composant garde les
+// valeurs (et leur sous-mode), les étiquettes et leur glisser.
+import { startResourceDrag } from '../utils/resourceDrag';
 import BaseIcon from './BaseIcon.vue';
-import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
-import { fetchGenericList } from '../services/api';
-import { useFloatingDropdown } from '../composables/useFloatingDropdown';
-import { MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, type RelationConfig } from '../composables/useRelationAutocomplete';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useSearchableDropdown, type DropdownOption } from '../composables/useSearchableDropdown';
+import { useRelationValues, type RelationConfig } from '../composables/useRelationAutocomplete';
+import { relatedRecord } from '../services/relatedRecords';
+import { thumbnailVersionKey } from '../utils/avatarUrl';
 import GenericListModal from './GenericListModal.vue';
 import RecordAvatar from './RecordAvatar.vue';
+import { recordAvatarUrl } from '../utils/avatarUrl';
 import { readableTextOn, HEX_COLOR_PATTERN } from '../utils/recordColors';
-import { $gettext } from '../i18n';
-
-interface Option {
-  value: any;
-  label: string;
-  rawData?: any;
-}
+import { $gettext, $ngettext } from '../i18n';
+import { isRecord } from '../utils/records';
+import { fallbackRelationLabel } from '../utils/relationNames';
+import type { ListRow } from '../composables/listData';
 
 const props = defineProps<{
-  modelValue: any[] | null | undefined;
-  options: Option[];
+  modelValue: unknown[] | null | undefined;
+  options: DropdownOption[];
   disabled?: boolean;
   placeholder?: string;
   required?: boolean;
@@ -186,12 +215,12 @@ const props = defineProps<{
   // Signale (fond rouge) une valeur sélectionnée jugée insuffisamment précisée par l'appelant
   // (ex: Fiche T — ressource d'un cours composé absente de tous ses enfants). Optionnelle,
   // rétrocompatible : aucun effet si omise.
-  highlightValues?: any[];
+  highlightValues?: unknown[];
   // Capacité standard du widget many2many, symétrique de SearchableSelect.vue (many2one) — voir
   // architecture.md §15.R : options recherchées côté serveur, filtrées par un champ frère, plutôt
   // que préchargées en entier. `options`, si fourni, sert alors uniquement de repli pour garder
   // visibles les libellés des valeurs déjà sélectionnées sorties du filtre courant.
-  dynamicSource?: { resource: string; filterQueryParam: string; filterValue: any };
+  dynamicSource?: { resource: string; filterQueryParam: string; filterValue: unknown };
   // Capacité optionnelle : quand fournie, chaque tag sélectionné porte un petit select natif pour
   // choisir un "sous-mode" propre à cet item (ex: wizard de composition de cours — une classe
   // ciblée peut être "classe entière"/"dédoublement F-G"/"dédoublement Alpha"). Change la forme de
@@ -216,52 +245,36 @@ const props = defineProps<{
   // Widget « many2many_tags_avatar » : champ image des enregistrements liés (ex. `photo`), montré
   // devant le nom de chaque étiquette et de chaque option (RecordAvatar.vue).
   avatarField?: string;
+  // Repli des longues listes : au repos, seules les étiquettes qui tiennent sur ce nombre de lignes
+  // sont montrées, suivies de « +N » ; « +N », ou l'entrée dans le champ pour le modifier, déplie
+  // tout (architecture.md § 15, « Repli des étiquettes »). Absent : toutes les étiquettes.
+  maxTagRows?: number;
 }>();
 
-function onTagDragStart(value: any, event: DragEvent) {
+// Avatar : la vignette servie à part, d'après l'empreinte que porte la ligne de la liste de choix —
+// jamais la photo, qu'une liste ne renvoie pas (utils/avatarUrl.ts, architecture.md § 15.AR).
+function avatarSrc(record: unknown): string | null {
+  if (!props.avatarField) return null;
+  return recordAvatarUrl(props.relation?.resource, isRecord(record) ? record : null, props.avatarField);
+}
+
+function onTagDragStart(value: unknown, event: DragEvent) {
   if (props.dragType) startResourceDrag(event, props.dragType, value);
 }
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: any[]): void;
-  (e: 'change', value: any[]): void;
+  // Valeurs choisies (identifiants, `{id, mode}` avec itemModeOptions, valeurs d'une liste fixe) :
+  // leur type dépend de l'appelant, qui les reçoit sous le type de ses options.
+  (e: 'update:modelValue', value: unknown[]): void;
+  (e: 'change', value: unknown[]): void;
   // Valeurs posées par une fenêtre ou une création : à enregistrer tout de suite par une cellule
   // de liste, dont le focus a déjà quitté la ligne (voir SearchableSelect.vue).
   (e: 'commit'): void;
 }>();
 
-const isOpen = ref(false);
-const listboxId = `sms-${useId()}`;
-const searchQuery = ref('');
-const highlightedIndex = ref(-1);
-const containerRef = ref<HTMLElement | null>(null);
 const inputRef = ref<HTMLInputElement | null>(null);
-const dropdownRef = ref<HTMLElement | null>(null);
 
-// Voir SearchableSelect.vue/useFloatingDropdown.ts — même correctif, même raison (dropdown
-// téléporté hors du flux + positionné via Floating UI, pour échapper à l'overflow de tout ancêtre
-// scrollable).
-const { dropdownStyle } = useFloatingDropdown(containerRef, dropdownRef, isOpen);
-
-// Virtual scrolling variables
-const itemHeight = 32; // Fixed height per option
-const scrollTop = ref(0);
-
-function onScroll(e: Event) {
-  scrollTop.value = (e.target as HTMLElement).scrollTop;
-}
-
-const visibleOptions = computed(() => {
-  const start = Math.max(0, Math.floor(scrollTop.value / itemHeight) - 2);
-  const end = Math.min(filteredOptions.value.length, start + Math.ceil(220 / itemHeight) + 4);
-
-  return filteredOptions.value.slice(start, end).map((opt, i) => ({
-    ...opt,
-    index: start + i
-  }));
-});
-
-interface TaggedValue { id: any; mode: string }
+interface TaggedValue { id: unknown; mode: string }
 
 // Normalise modelValue en tableau {id, mode} interne, quelle que soit la forme reçue :
 // - itemModeOptions fourni : modelValue est {id, mode}[] (ou une valeur brute pour un item pas
@@ -271,16 +284,18 @@ interface TaggedValue { id: any; mode: string }
 const currentEntries = computed<TaggedValue[]>(() => {
   if (!props.modelValue) return [];
   const raw = Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue];
-  if (!props.itemModeOptions) return raw.map((v: any) => ({ id: v, mode: '' }));
+  if (!props.itemModeOptions) return raw.map((v) => ({ id: v, mode: '' }));
   const defaultMode = props.itemModeOptions[0]?.value ?? '';
-  return raw.map((v: any) => (v !== null && typeof v === 'object' && 'id' in v)
-    ? { id: v.id, mode: v.mode ?? defaultMode }
+  return raw.map((v) => (isRecord(v) && 'id' in v)
+    ? { id: v.id, mode: typeof v.mode === 'string' ? v.mode : defaultMode }
     : { id: v, mode: defaultMode });
 });
 
 // Vue plate (juste les ids) pour tout ce qui n'a pas besoin du mode : isSelected, comparaisons,
-// fallback d'options — inchangé par rapport à l'ancien currentValues pour ces usages.
+// fallback d'options.
 const currentValues = computed(() => currentEntries.value.map(e => e.id));
+// Identifiants des valeurs choisies d'une relation : exclus de « Rechercher plus… ».
+const currentIds = computed(() => currentValues.value.filter((id): id is number | string => typeof id === 'number' || typeof id === 'string'));
 
 // Émission dans la forme attendue par l'appelant selon itemModeOptions — seul point d'écriture de
 // modelValue de tout le composant, pour ne jamais désynchroniser les deux formes possibles.
@@ -290,116 +305,79 @@ function emitEntries(entries: TaggedValue[]) {
   emit('change', value);
 }
 
-function setItemMode(id: any, mode: string) {
+function setItemMode(id: unknown, mode: string) {
   emitEntries(currentEntries.value.map(e => (String(e.id) === String(id) ? { ...e, mode } : e)));
 }
 
-const dynamicOptions = ref<Option[]>([]);
-let dynamicDebounce: ReturnType<typeof setTimeout> | null = null;
-
-function currentValuesFallback(): Option[] {
-  return currentValues.value
+const dropdown = useSearchableDropdown(props, {
+  idPrefix: 'sms',
+  // Choix cherchés au serveur et liste filtrée : sans les valeurs déjà choisies.
+  excluded: () => currentValues.value,
+  currentValueOptions: () => currentValues.value
     .map(val => props.options.find(opt => String(opt.value) === String(val)))
-    .filter((opt): opt is Option => !!opt);
-}
-
-async function refreshDynamicOptions() {
-  if (!props.dynamicSource) return;
-  const { resource, filterQueryParam, filterValue } = props.dynamicSource;
-  if (!resource || filterValue === undefined || filterValue === null || filterValue === '') {
-    dynamicOptions.value = currentValuesFallback();
-    return;
-  }
-  try {
-    const res = await fetchGenericList(resource, 0, 50, undefined, { [filterQueryParam]: filterValue });
-    const fetched: Option[] = (res.items || []).map((item: any) => ({
-      value: item.id,
-      label: item.display_name || item.name || item.code || String(item.id)
-    }));
-    for (const fb of currentValuesFallback()) {
-      if (!fetched.some(o => String(o.value) === String(fb.value))) fetched.push(fb);
-    }
-    dynamicOptions.value = fetched;
-  } catch (e) {
-    console.error(`Échec du chargement filtré de ${resource}`, e);
-    dynamicOptions.value = currentValuesFallback();
-  }
-}
-
-watch(() => props.dynamicSource?.filterValue, () => {
-  if (!props.dynamicSource) return;
-  if (dynamicDebounce) clearTimeout(dynamicDebounce);
-  dynamicDebounce = setTimeout(refreshDynamicOptions, 300);
+    .filter((opt): opt is DropdownOption => !!opt),
+  resetQuery: () => { searchQuery.value = ''; },
+  onChoose: (option) => toggleOption(option),
+  onCreated: (option) => {
+    addValues([option]);
+    emit('commit');
+  },
+  afterCreate: () => focusInput(),
 });
+const {
+  isOpen, listboxId, searchQuery, highlightedIndex, containerRef, dropdownRef, dropdownStyle, itemHeight,
+  onScroll, visibleOptions, relationApi, isRemote, remoteLoading, activeOptions, filteredOptions, actionEntries,
+  searchMoreOpen, searchMoreQuery, searchMoreListConfig, closeSearchMore, runAction, onSearchMoreCreate,
+  handleFocus, closeDropdown, onEscape, selectHighlighted, navigateOptions,
+} = dropdown;
 
-onMounted(() => {
-  if (props.dynamicSource) refreshDynamicOptions();
-});
-
-const activeOptions = computed(() => props.dynamicSource ? dynamicOptions.value : props.options);
-
-const relationApi = useRelationAutocomplete(() => props.relation);
 const canOpenTags = computed(() => !!props.relation?.params?.openOnClick && relationApi.canOpen.value);
 
-watch([currentValues, activeOptions], () => {
-  if (props.relation) relationApi.resolveMissingLabels(currentValues.value, activeOptions.value);
-}, { immediate: true });
+// Étiquettes des valeurs choisies : nom quand la ligne ne le donne pas, couleur de l'enregistrement
+// lié (champ `color`) et empreinte de sa vignette, lus par identifiant, en lot pour toute la page.
+useRelationValues(
+  relationApi,
+  () => (isRemote.value ? currentValues.value : []),
+  () => ['color', ...(props.avatarField ? [thumbnailVersionKey(props.avatarField)] : [])],
+);
 
-function recordColor(opt: Option | undefined): string | undefined {
-  const color = opt?.rawData?.color;
+function recordColor(opt: DropdownOption | undefined): string | undefined {
+  const color = isRecord(opt?.rawData) ? opt.rawData.color : undefined;
   return typeof color === 'string' && HEX_COLOR_PATTERN.test(color) ? color : undefined;
 }
 
 // Trouver les options sélectionnées — porte aussi `mode` (chaîne vide si itemModeOptions absent),
 // lu par le select de sous-mode dans le template. Pour une relation, une valeur absente des
-// options reste affichée (§ 3.1, point 8), avec son libellé résolu par le serveur.
+// options reste affichée (§ 3.1, point 8), avec le nom lu dans la ligne (`relation.labels`,
+// utils/relationNames.ts), « Élément n° 12 » à défaut.
 const selectedOptions = computed(() => {
   return currentEntries.value
     .map(entry => {
       const opt = activeOptions.value.find(o => String(o.value) === String(entry.id));
-      if (opt) return { ...opt, mode: entry.mode, color: recordColor(opt), outOfList: false };
+      if (opt && !isRemote.value) return { ...opt, mode: entry.mode, color: recordColor(opt), outOfList: false };
       if (!props.relation) return null;
-      const known = relationApi.knownLabels.value[String(entry.id)];
-      return { value: entry.id, label: known ?? '…', mode: entry.mode, color: undefined, outOfList: true };
+      const label = relationApi.labelOf(entry.id) ?? fallbackRelationLabel(entry.id);
+      // Choix cherchés au serveur : la valeur n'est pas « hors liste », son enregistrement (couleur,
+      // vignette) est celui lu par identifiant.
+      if (isRemote.value) {
+        const rawData = relatedRecord(props.relation.resource, entry.id);
+        return { value: entry.id, label, rawData, mode: entry.mode, color: recordColor({ value: entry.id, label, rawData }), outOfList: false };
+      }
+      return { value: entry.id, label, mode: entry.mode, color: undefined, outOfList: true };
     })
-    .filter((opt): opt is Option & { mode: string; color: string | undefined; outOfList: boolean } => !!opt);
+    .filter((opt): opt is DropdownOption & { mode: string; color: string | undefined; outOfList: boolean } => !!opt);
 });
 
 // Vérifier si une option est sélectionnée
-function isSelected(value: any) {
+function isSelected(value: unknown) {
   return currentValues.value.some(val => String(val) === String(value));
 }
 
-function isHighlighted(value: any) {
+function isHighlighted(value: unknown) {
   return (props.highlightValues || []).some(val => String(val) === String(value));
 }
 
-// Filtrer les options par recherche (casse et accents ignorés). Pour une relation : valeurs déjà
-// choisies exclues et 8 résultats au plus, le reste par « Rechercher plus… » (§ 3.1).
-const filtered = computed(() => filterRelationOptions(
-  activeOptions.value,
-  searchQuery.value,
-  props.relation ? new Set(currentValues.value.map(String)) : new Set(),
-  props.relation ? MAX_RESULTS : Infinity,
-));
-const filteredOptions = computed(() => filtered.value.items);
-
-type ActionKind = 'search-more' | 'quick-create' | 'create-edit';
-const actionEntries = computed<{ kind: ActionKind; label: string }[]>(() => {
-  if (!props.relation) return [];
-  const query = searchQuery.value.trim();
-  const entries: { kind: ActionKind; label: string }[] = [];
-  if (activeOptions.value.length > 0) entries.push({ kind: 'search-more', label: $gettext('Rechercher plus…') });
-  if (relationApi.canQuickCreate(query)) entries.push({ kind: 'quick-create', label: $gettext('Créer « %{name} »', { name: query }) });
-  if (relationApi.canCreateEdit.value) entries.push({ kind: 'create-edit', label: $gettext('Créer et modifier…') });
-  return entries;
-});
-
-const searchMoreOpen = ref(false);
-const searchMoreQuery = ref('');
-const searchMoreListConfig = ref<Record<string, any> | undefined>(undefined);
-
-function addValues(options: Option[]) {
+function addValues(options: DropdownOption[]) {
   const entries = [...currentEntries.value];
   for (const option of options) {
     if (!entries.some(e => String(e.id) === String(option.value))) {
@@ -412,68 +390,93 @@ function addValues(options: Option[]) {
   emitEntries(entries);
 }
 
-async function runAction(kind: ActionKind) {
-  const query = searchQuery.value.trim();
-  closeDropdown();
-  if (kind === 'search-more') {
-    searchMoreQuery.value = query;
-    searchMoreListConfig.value = await relationApi.screenListConfig();
-    searchMoreOpen.value = true;
-    return;
-  }
-  const created = kind === 'quick-create' ? await relationApi.quickCreate(query) : await relationApi.createAndEdit(query);
-  if (created) {
-    addValues([created]);
-    emit('commit');
-  }
-  focusInput();
-}
-
-// La fenêtre « Rechercher plus… » rend le focus au champ en se fermant : ce retour ne doit pas
-// rouvrir la liste.
-let skipOpenOnFocus = false;
-
-function closeSearchMore() {
-  skipOpenOnFocus = true;
-  // Le focus revient tout de suite ; passé ce délai, un focus normal rouvre de nouveau la liste.
-  setTimeout(() => { skipOpenOnFocus = false; }, 300);
-  searchMoreOpen.value = false;
-}
-
-function onSearchMoreSelect(ids: any[]) {
+function onSearchMoreSelect(ids: Array<number | string>, records: ListRow[] = []) {
   closeSearchMore();
-  addValues(ids.map(id => activeOptions.value.find(o => String(o.value) === String(id)) || { value: id, label: '' }));
+  addValues(ids.map(id => activeOptions.value.find(o => String(o.value) === String(id))
+    || { value: id, label: displayNameOf(records.find((r) => String(r?.id) === String(id))) }));
   if (ids.length) emit('commit');
 }
-
-async function onSearchMoreCreate(search: string) {
-  closeSearchMore();
-  const created = await relationApi.createAndEdit(search);
-  if (created) {
-    addValues([created]);
-    emit('commit');
-  }
-}
-
-// Réinitialiser le focus lors du filtrage
-watch(filteredOptions, () => {
-  highlightedIndex.value = 0;
-});
 
 function focusInput() {
   if (props.disabled) return;
   inputRef.value?.focus();
 }
 
-function handleFocus() {
-  if (props.disabled) return;
-  if (skipOpenOnFocus) {
-    skipOpenOnFocus = false;
+// --- Repli des étiquettes au-delà de `maxTagRows` lignes ---
+// La ligne d'une étiquette se lit à sa position (offsetTop) : toutes sont d'abord montrées, mesurées,
+// puis celles qui dépassent sont masquées — avant l'affichage (nextTick, puis ResizeObserver, tous
+// deux avant que le navigateur ne dessine), sans clignotement. « +N » doit tenir sur la dernière
+// ligne permise : des étiquettes sont retirées tant qu'il la dépasse.
+const wrapperRef = ref<HTMLElement | null>(null);
+const tagsExpanded = ref(false);
+// Nombre d'étiquettes montrées ; Infinity : toutes.
+const visibleTagCount = ref(Number.POSITIVE_INFINITY);
+// Les étiquettes dépassent `maxTagRows` lignes (dépliées ou non) : « Réduire » a un sens.
+const tagsOverflow = ref(false);
+const hiddenTagCount = computed(() => Math.max(0, selectedOptions.value.length - visibleTagCount.value));
+
+async function updateTagOverflow() {
+  const maxRows = props.maxTagRows;
+  if (!maxRows) {
+    visibleTagCount.value = Number.POSITIVE_INFINITY;
+    tagsOverflow.value = false;
     return;
   }
-  isOpen.value = true;
-  highlightedIndex.value = 0;
+  visibleTagCount.value = Number.POSITIVE_INFINITY;
+  await nextTick();
+  const wrapper = wrapperRef.value;
+  if (!wrapper) return;
+  const rowTops: number[] = [];
+  let firstHidden = -1;
+  wrapper.querySelectorAll<HTMLElement>(':scope > .tag-badge').forEach((tag, index) => {
+    const top = Math.round(tag.offsetTop);
+    if (!rowTops.includes(top)) rowTops.push(top);
+    if (firstHidden < 0 && rowTops.indexOf(top) >= maxRows) firstHidden = index;
+  });
+  tagsOverflow.value = firstHidden >= 0;
+  if (firstHidden < 0 || tagsExpanded.value) return;
+  // « +N » doit tenir sur la dernière ligne permise : on retire des étiquettes tant qu'il la dépasse.
+  // Marge d'une demi-étiquette : « +N », centré dans la ligne, peut en différer d'un pixel.
+  const firstTag = wrapper.querySelector<HTMLElement>(':scope > .tag-badge');
+  const lastRowLimit = rowTops[maxRows - 1] + (firstTag?.offsetHeight || 26) / 2;
+  let count = firstHidden;
+  visibleTagCount.value = count;
+  await nextTick();
+  while (count > 1) {
+    const more = wrapper.querySelector<HTMLElement>(':scope > .tag-more');
+    if (!more || more.offsetTop < lastRowLimit) break;
+    count -= 1;
+    visibleTagCount.value = count;
+    await nextTick();
+  }
 }
+
+// Entrer dans le champ pour le modifier : tout est montré (la saisie, sinon, n'aurait pas de place).
+function onInputFocus(event: FocusEvent) {
+  if (hiddenTagCount.value > 0) tagsExpanded.value = true;
+  handleFocus(event);
+}
+
+watch(
+  () => [props.maxTagRows, tagsExpanded.value, selectedOptions.value.map(o => `${String(o.value)}:${o.label}`).join('|')],
+  () => { void updateTagOverflow(); },
+);
+// Largeur du champ : seule sa variation demande une nouvelle mesure (pas la hauteur, que le repli
+// lui-même fait varier).
+let tagsResizeObserver: ResizeObserver | null = null;
+let lastWrapperWidth = -1;
+onMounted(() => {
+  void updateTagOverflow();
+  if (!props.maxTagRows || typeof ResizeObserver === 'undefined' || !wrapperRef.value) return;
+  tagsResizeObserver = new ResizeObserver(([entry]) => {
+    const width = Math.round(entry.contentRect.width);
+    if (width === lastWrapperWidth) return;
+    lastWrapperWidth = width;
+    void updateTagOverflow();
+  });
+  tagsResizeObserver.observe(wrapperRef.value);
+});
+onBeforeUnmount(() => tagsResizeObserver?.disconnect());
 
 function toggleDropdown() {
   if (props.disabled) return;
@@ -485,19 +488,7 @@ function toggleDropdown() {
   }
 }
 
-/** Échap ferme la liste si elle est ouverte ; sinon il remonte (pour fermer une fenêtre). */
-function onEscape(event: KeyboardEvent) {
-  if (!isOpen.value) return;
-  event.preventDefault();
-  closeDropdown();
-}
-
-function closeDropdown() {
-  isOpen.value = false;
-  searchQuery.value = '';
-}
-
-function toggleOption(option: Option) {
+function toggleOption(option: DropdownOption) {
   // Relation : sélection fermante, comme dans Odoo — choisir ajoute la valeur, vide la saisie et
   // ferme la liste ; la sélection multiple passe par « Rechercher plus… ».
   if (props.relation) {
@@ -517,21 +508,14 @@ function toggleOption(option: Option) {
   focusInput();
 }
 
-function removeOption(value: any) {
-  emitEntries(currentEntries.value.filter(e => String(e.id) !== String(value)));
+// Nom d'un enregistrement choisi dans « Rechercher plus… » (vide s'il ne le porte pas).
+function displayNameOf(record: ListRow | undefined): string {
+  const name = record?.display_name;
+  return typeof name === 'string' ? name : '';
 }
 
-function selectHighlighted() {
-  const index = highlightedIndex.value;
-  if (!isOpen.value) {
-    isOpen.value = true;
-    return;
-  }
-  if (index >= 0 && index < filteredOptions.value.length) {
-    toggleOption(filteredOptions.value[index]);
-  } else if (actionEntries.value[index - filteredOptions.value.length]) {
-    runAction(actionEntries.value[index - filteredOptions.value.length].kind);
-  }
+function removeOption(value: unknown) {
+  emitEntries(currentEntries.value.filter(e => String(e.id) !== String(value)));
 }
 
 function handleBackspace() {
@@ -541,50 +525,6 @@ function handleBackspace() {
     emitEntries(entries);
   }
 }
-
-function navigateOptions(direction: number) {
-  if (!isOpen.value) {
-    isOpen.value = true;
-    highlightedIndex.value = 0;
-    return;
-  }
-  const len = filteredOptions.value.length + actionEntries.value.length;
-  if (len === 0) return;
-  highlightedIndex.value = (highlightedIndex.value + direction + len) % len;
-
-  // Auto-scroll
-  if (dropdownRef.value && highlightedIndex.value < filteredOptions.value.length) {
-    const el = dropdownRef.value;
-    const top = highlightedIndex.value * itemHeight;
-    const bottom = top + itemHeight;
-    if (top < el.scrollTop) {
-      el.scrollTop = top;
-    } else if (bottom > el.scrollTop + el.clientHeight) {
-      el.scrollTop = bottom - el.clientHeight;
-    }
-  }
-}
-
-// Voir SearchableSelect.vue::handleClickOutside — même raison (dropdown téléporté hors de containerRef).
-function handleClickOutside(event: MouseEvent) {
-  const target = event.target as Node;
-  const insideContainer = containerRef.value?.contains(target);
-  const insideDropdown = dropdownRef.value?.contains(target);
-  if (!insideContainer && !insideDropdown) {
-    closeDropdown();
-  }
-}
-
-// Phase de CAPTURE (3e argument `true`) — voir SearchableSelect.vue::handleClickOutside pour le
-// raisonnement complet (un widget voisin qui stoppe la propagation de ses propres clics en phase
-// bubble ne doit jamais empêcher CE dropdown de détecter un clic extérieur).
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside, true);
-});
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside, true);
-});
 </script>
 
 <style scoped>
@@ -598,11 +538,13 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  min-height: 38px;
-  padding: 5px 35px 5px 12px;
+  /* Même cadre et même hauteur que les autres champs de fiche (.form-input, main.css ;
+     --control-height, 2026-12-31) : 38 px, une bordure plus claire et des coins de carte jusque-là. */
+  min-height: var(--control-height);
+  padding: 4px 35px 4px 12px;
   background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-container);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
   cursor: text;
   transition: all var(--transition-fast);
   position: relative;
@@ -625,7 +567,11 @@ onUnmounted(() => {
 
 .search-input {
   flex: 1;
-  min-width: 60px;
+  /* La recherche ne réserve aucune place tant qu'on n'y tape pas : avec 60 px minimum, elle passait
+     à la ligne derrière une seule étiquette et doublait la hauteur du champ (2026-12-31). Elle
+     prend la place qui reste ; au focus, elle reprend ses 60 px pour la saisie. Sans valeur, elle
+     remplit le champ (texte indicatif). */
+  min-width: 0;
   border: none;
   background: transparent;
   outline: none; /* anneau reporté sur le cadre, voir .input-tags-wrapper:has(…) */
@@ -633,6 +579,40 @@ onUnmounted(() => {
   font-size: var(--text-md);
   color: var(--color-text);
   padding: 2px 0;
+}
+
+.search-input:focus {
+  min-width: 60px;
+}
+/* Une étiquette plus large que le champ se tronque (points de suspension) au lieu de déborder ;
+   elle laisse l'écart et quelques pixels à la recherche, qui resterait sinon seule sur une ligne. */
+.tag-badge {
+  min-width: 0;
+  max-width: calc(100% - 10px);
+}
+/* « +N » / « Réduire » (maxTagRows) : une pastille discrète, à la hauteur des étiquettes. */
+.tag-more {
+  flex: none;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tag-more:hover { color: var(--color-text); border-color: var(--color-text-muted); }
+/* Étiquettes repliées : le champ de saisie ne prend pas de place (il ouvrirait une ligne de plus) ;
+   y entrer déplie tout (onInputFocus). */
+.has-hidden-tags .search-input { flex: 0 0 0; min-width: 0; width: 0; padding: 0; }
+.tag-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .search-input::placeholder {

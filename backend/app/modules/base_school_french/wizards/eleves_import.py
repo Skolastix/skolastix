@@ -42,50 +42,71 @@ jamais modifiables à la main.
 """
 import base64
 from datetime import date as _date
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
-from backend.app.modules.base_school_french.models.eleves_flux import ElevesFluxError, parse_eleves, parse_responsables
-from backend.app.modules.base_school_french.models.zip_xml import extract_xml
-from backend.app.core.upload_limits import assert_within_limit
-from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref
-from backend.app.modules.base_school_french.models.sts_naming import validate_sts_group_name
-from backend.app.core.html_text import esc
+from backend.app.core.html_text import callout_html, esc
+from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
+from backend.app.core.upload_limits import assert_within_limit
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.group import Group, Partition, ClassPart, _partition_code
-from backend.app.modules.base_school.models.mef import Mef, MefDivision
-from backend.app.modules.base_school.models.parent import Parent
-from backend.app.modules.base_school.models.ref_city import RefCity
+from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, partition_code
+from backend.app.modules.base_school.models.mef import MefDivision
 from backend.app.modules.base_school.models.ref_country import RefCountry
 from backend.app.modules.base_school.models.ref_exit_reason import RefExitReason
-from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
-from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.modules.base_school.models.ref_job import RefJob
 from backend.app.modules.base_school.models.ref_legal_guardian import RefLegalGuardian
 from backend.app.modules.base_school.models.ref_regime import RefRegime
 from backend.app.modules.base_school.models.ref_relative_link import RefRelativeLink
 from backend.app.modules.base_school.models.ref_title import RefTitle
-from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.student import Student, StudentParentLink, StudentSpecialtyChoice, StudentClassPartLink
-from backend.app.modules.base_school.models.subject import Subject
-from backend.app.core.models.system_setting import SystemSetting
-from backend.app.core.i18n import _, N_
+from backend.app.modules.base_school.models.student import (
+    StudentClassPartLink,
+    StudentParentLink,
+    StudentSpecialtyChoice,
+)
+from backend.app.modules.base_school_french.models.eleves_flux import ElevesFluxError, parse_eleves, parse_responsables
+from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
+from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref
+from backend.app.modules.base_school_french.models.sts_naming import validate_sts_group_name
+from backend.app.modules.base_school_french.models.zip_xml import extract_xml
 
+if TYPE_CHECKING:
+    # Modèles vus avec les champs que leur ajoute ce module (core/modules/extension.py, « Typage »).
+    from backend.app.modules.base_school_french.models.mef import MefFrench as Mef
+    from backend.app.modules.base_school_french.models.parent import ParentFrench as Parent
+    from backend.app.modules.base_school_french.models.ref_city import RefCityFrench as RefCity
+    from backend.app.modules.base_school_french.models.ref_external_school import (
+        RefExternalSchoolFrench as RefExternalSchool,
+    )
+    from backend.app.modules.base_school_french.models.school import SchoolFrench as School
+    from backend.app.modules.base_school_french.models.settings import SystemSettingSiecle as SystemSetting
+    from backend.app.modules.base_school_french.models.student import StudentFrench as Student
+    from backend.app.modules.base_school_french.models.subject import SubjectFrench as Subject
+else:
+    from backend.app.core.models.system_setting import SystemSetting
+    from backend.app.modules.base_school.models.mef import Mef
+    from backend.app.modules.base_school.models.parent import Parent
+    from backend.app.modules.base_school.models.ref_city import RefCity
+    from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.base_school.models.subject import Subject
+
+# Libellés marqués ici (N_), traduits à l'affichage (`_(libelle)`).
 ENTITY_LABELS = [
-    ("students", "Élèves (identité et scolarité)"),
-    ("groups", "Répartition dans les groupes"),
-    ("options", "Vœux de spécialité et options"),
-    ("persons", "Responsables (identité et coordonnées)"),
-    ("links", "Rattachement élèves ↔ responsables"),
+    ("students", N_("Élèves (identité et scolarité)")),
+    ("groups", N_("Répartition dans les groupes")),
+    ("options", N_("Vœux de spécialité et options")),
+    ("persons", N_("Responsables (identité et coordonnées)")),
+    ("links", N_("Rattachement élèves ↔ responsables")),
 ]
 
 MISSING_DISPLAY_LIMIT = 20
 
-EXPERIMENTAL_NOTICE = (
-    '<div style="border-left:4px solid #3B82F6;background:#EFF6FF;padding:12px 16px;'
-    'border-radius:4px;margin-bottom:16px;">'
+# Encadré d'information de la première étape : texte marqué ici (N_), traduit à chaque lecture.
+EXPERIMENTAL_NOTICE = N_(
     "<p><strong>Fonction expérimentale.</strong> Le ministère de l'éducation nationale ne publie pas "
     "sur son site public les normes d'échange SIECLE, et l'auteur ne dispose d'aucun fichier "
     "d'exemple réel. La structure des fichiers a été déduite du code d'import de "
@@ -98,7 +119,6 @@ EXPERIMENTAL_NOTICE = (
     "<code>wizard_eleves_import.py</code>.</p>"
     "<p>Si vous disposez des spécifications officielles, ou d'exemples de fichiers "
     "pseudonymisés, n'hésitez pas à me les envoyer.</p>"
-    "</div>"
 )
 
 
@@ -120,7 +140,7 @@ def _decode_upload(file_field, filename_hint: str, label: str):
 def _resolve_school(db: Session, uai: str) -> School:
     school = db.query(School).filter(School.uai == uai).first()
     if not school:
-        connus = ", ".join(s.uai for s in db.query(School).order_by(School.uai).all()) or "aucun"
+        connus = ", ".join(s.uai for s in db.query(School).order_by(School.uai).all()) or _("aucun")
         raise ValueError(
             _("Le RNE {uai} de ce fichier ne correspond à aucun établissement de la base (RNE connus : {connus}). Créez l'établissement au préalable, ou importez le fichier du bon RNE.", uai=uai, connus=connus)
         )
@@ -143,13 +163,15 @@ def _load(db: Session, students_file, parents_file):
         raise ValueError(_("Le fichier responsables (ResponsablesAvecAdresses) est obligatoire."))
 
     try:
-        students_flux = parse_eleves(_decode_upload(students_file, "Eleves", "Le fichier élèves"))
-        parents_flux = parse_responsables(_decode_upload(parents_file, "Responsables", "Le fichier responsables"))
+        students_flux = parse_eleves(_decode_upload(students_file, "Eleves", _("Le fichier élèves")))
+        parents_flux = parse_responsables(_decode_upload(parents_file, "Responsables", _("Le fichier responsables")))
     except ElevesFluxError as exc:
         raise ValueError(str(exc)) from exc
 
     expected_year = SystemSetting.get_school_year(db)
-    for flux, label in ((students_flux, "élèves"), (parents_flux, "responsables")):
+    for flux, label in ((students_flux, _("élèves")), (parents_flux, _("responsables"))):
+        # Année et RNE exigés par parse_eleves/parse_responsables (_check_parametres).
+        assert flux.school_year is not None and flux.uai is not None
         if flux.school_year != expected_year:
             raise ValueError(
                 _("Le fichier {label} porte l'année scolaire {school_year}-{value} alors que cette base est celle de {expected_year}-{value2}.", label=label, school_year=flux.school_year, value=flux.school_year + 1, expected_year=expected_year, value2=expected_year + 1)
@@ -159,6 +181,7 @@ def _load(db: Session, students_file, parents_file):
             _("Le fichier élèves porte le RNE {uai}, le fichier responsables le RNE {uai2} — déposez deux exports du même établissement.", uai=students_flux.uai, uai2=parents_flux.uai)
         )
 
+    assert students_flux.uai is not None  # exigé par parse_eleves (_check_parametres)
     school = _resolve_school(db, students_flux.uai)
     return students_flux, parents_flux, school
 
@@ -184,9 +207,8 @@ def _bool01(value) -> bool:
 # --------------------------------------------------------------------------------------------
 
 def _build_plan(db: Session, students_flux, parents_flux, school: School, selection: dict) -> dict:
-    plan = {key: {"create": [], "update": [], "skipped": []} for key, _ in ENTITY_LABELS}
+    plan: dict[str, dict[str, list]] = {key: {"create": [], "update": [], "skipped": []} for key, _label in ENTITY_LABELS}
 
-    resolved_students = {}  # eleve_id (fichier) -> Student existant ou None si à créer/skip
     if students_flux and selection.get("students"):
         for eleve in students_flux.students:
             libelle = f"{eleve['first_name'] or ''} {eleve['last_name'] or ''}".strip() or eleve["eleve_id"]
@@ -200,7 +222,8 @@ def _build_plan(db: Session, students_flux, parents_flux, school: School, select
             if not mef:
                 plan["students"]["skipped"].append({
                     "code": eleve["eleve_id"], "label": libelle,
-                    "reason": f"le MEF « {eleve['mef_code']} » n'existe pas dans la base (le fichier ne porte pas de quoi le créer)",
+                    "reason": _("le MEF « {code} » n'existe pas dans la base (le fichier ne porte pas de quoi le créer)",
+                                code=eleve["mef_code"]),
                 })
                 continue
             # Sans classe dans le fichier (pas de STRUCTURE de type D : nouvel inscrit pas encore
@@ -220,13 +243,13 @@ def _build_plan(db: Session, students_flux, parents_flux, school: School, select
                 if not has_division and not group_exists:
                     plan["groups"]["skipped"].append({
                         "code": code, "label": f"{libelle} -> {code}",
-                        "reason": "élève sans classe (ni dans le fichier, ni en base) et groupe inexistant : le groupe n'est pas créé",
+                        "reason": _("élève sans classe (ni dans le fichier, ni en base) et groupe inexistant : le groupe n'est pas créé"),
                     })
                     continue
                 if not has_division:
                     plan["groups"]["skipped"].append({
                         "code": code, "label": f"{libelle} -> {code}",
-                        "reason": "élève sans classe (ni dans le fichier, ni en base) : impossible de le rattacher à un groupe avant de lui avoir donné une classe",
+                        "reason": _("élève sans classe (ni dans le fichier, ni en base) : impossible de le rattacher à un groupe avant de lui avoir donné une classe"),
                     })
                     continue
                 (plan["groups"]["update"] if group_exists else plan["groups"]["create"]).append(
@@ -242,14 +265,14 @@ def _build_plan(db: Session, students_flux, parents_flux, school: School, select
                 if not subject:
                     plan["options"]["skipped"].append({
                         "code": repere, "label": repere,
-                        "reason": f"la matière « {option['subject_code']} » n'existe pas dans la base",
+                        "reason": _("la matière « {code} » n'existe pas dans la base", code=option["subject_code"]),
                     })
                     continue
                 methode = db.query(RefElectionMethod).filter(RefElectionMethod.code == option["election_code"]).first() if option["election_code"] else None
                 if option["election_code"] and not methode:
                     plan["options"]["skipped"].append({
                         "code": repere, "label": repere,
-                        "reason": f"la modalité d'élection « {option['election_code']} » n'existe pas dans la base",
+                        "reason": _("la modalité d'élection « {code} » n'existe pas dans la base", code=option["election_code"]),
                     })
                     continue
                 plan["options"]["create"].append({"code": repere, "label": repere})
@@ -270,11 +293,12 @@ def _build_plan(db: Session, students_flux, parents_flux, school: School, select
                 f"{personne['first_name'] or ''} {personne['last_name'] or ''}".strip()
                 if personne else link["personne_id"]
             )
-            repere = f"{libelle_personne} -> élève {link['eleve_id']}"
+            repere = _("{person} -> élève {student}", person=libelle_personne, student=link["eleve_id"])
             if link["eleve_id"] not in eleve_ids_connus:
                 plan["links"]["skipped"].append({
                     "code": repere, "label": repere,
-                    "reason": f"aucun élève d'identifiant fichier « {link['eleve_id']} » dans le fichier élèves déposé",
+                    "reason": _("aucun élève d'identifiant fichier « {student} » dans le fichier élèves déposé",
+                                student=link["eleve_id"]),
                 })
                 continue
             plan["links"]["create"].append({"code": repere, "label": repere})
@@ -285,7 +309,7 @@ def _build_plan(db: Session, students_flux, parents_flux, school: School, select
 def _summary_rows(plan: dict) -> list:
     return [
         {
-            "entity": libelle,
+            "entity": _(libelle),
             "to_create": len(plan[key]["create"]),
             "to_update": len(plan[key]["update"]),
             "skipped": len(plan[key]["skipped"]),
@@ -300,38 +324,46 @@ def _skipped_html(plan: dict) -> str:
         elements = plan[key]["skipped"]
         if not elements:
             continue
-        lignes.append(f"<li><strong>{esc(libelle)}</strong> — {len(elements)} objet(s) :<ul>")
+        label = esc(_(libelle))
+        lignes.append("<li>" + ngettext(
+            "<strong>{label}</strong> — {count} objet(s) :", "<strong>{label}</strong> — {count} objet(s) :",
+            len(elements), label=label, count=len(elements),
+        ) + "<ul>")
         for e in elements[:MISSING_DISPLAY_LIMIT]:
             lignes.append(f"<li>« {esc(e['label'])} » : {esc(e['reason'])}</li>")
         reste = len(elements) - min(len(elements), MISSING_DISPLAY_LIMIT)
         if reste:
-            lignes.append(f"<li>… et {reste} autre(s), pour la même raison ou une raison voisine</li>")
+            lignes.append("<li>" + ngettext(
+                "… et {count} autre(s), pour la même raison ou une raison voisine",
+                "… et {count} autre(s), pour la même raison ou une raison voisine",
+                reste, count=reste,
+            ) + "</li>")
         lignes.append("</ul></li>")
     if not lignes:
-        return "<p>Aucun objet laissé de côté.</p>"
-    return f"<p><strong>Objets laissés de côté</strong> — ils ne seront ni créés ni modifiés :</p><ul>{''.join(lignes)}</ul>"
+        return "<p>" + _("Aucun objet laissé de côté.") + "</p>"
+    return "<p>" + _("<strong>Objets laissés de côté</strong> — ils ne seront ni créés ni modifiés :") + f"</p><ul>{''.join(lignes)}</ul>"
 
 
 def _header_html(students_flux, parents_flux, school: School) -> str:
-    lignes = [f"<p><strong>{esc(school.name)}</strong> — RNE {esc(school.uai)}.</p>"]
-    for flux, label in ((students_flux, "élèves"), (parents_flux, "responsables")):
+    lignes = ["<p>" + _("<strong>{school}</strong> — RNE {uai}.", school=esc(school.name), uai=esc(school.uai)) + "</p>"]
+    for flux, label in ((students_flux, _("élèves")), (parents_flux, _("responsables"))):
         if not flux:
-            lignes.append(f"<p>Fichier {label} : non déposé.</p>")
+            lignes.append("<p>" + _("Fichier {label} : non déposé.", label=esc(label)) + "</p>")
             continue
-        date_export = flux.date_export or "non renseignée"
-        horodatage = flux.horodatage or "non renseigné"
-        lignes.append(
-            f"<p>Fichier {label} — export du <strong>{esc(date_export)}</strong> "
-            f"(horodatage {esc(horodatage)}). Ces deux informations ne sont pas conservées en "
-            f"base : elles ne servent qu'à distinguer deux exports faits à des dates "
-            f"différentes.</p>"
-        )
+        date_export = flux.date_export or _("non renseignée")
+        horodatage = flux.horodatage or _("non renseigné")
+        lignes.append("<p>" + _(
+            "Fichier {label} — export du <strong>{date}</strong> (horodatage {timestamp}). Ces deux "
+            "informations ne sont pas conservées en base : elles ne servent qu'à distinguer deux "
+            "exports faits à des dates différentes.",
+            label=esc(label), date=esc(date_export), timestamp=esc(horodatage),
+        ) + "</p>")
     if students_flux and parents_flux and (students_flux.date_export, students_flux.horodatage) != (parents_flux.date_export, parents_flux.horodatage):
-        lignes.append(
-            "<p style=\"color:#B45309\">Les deux fichiers n'ont pas la même date d'export : "
-            "vérifiez qu'ils proviennent bien de la même session avant de poursuivre — "
-            "RESPONSABLE/ELEVE_ID n'est fiable qu'entre deux fichiers exportés ensemble.</p>"
-        )
+        lignes.append(callout_html("warning", "<p>" + _(
+            "Les deux fichiers n'ont pas la même date d'export : vérifiez qu'ils proviennent bien de "
+            "la même session avant de poursuivre — RESPONSABLE/ELEVE_ID n'est fiable qu'entre deux "
+            "fichiers exportés ensemble."
+        ) + "</p>"))
     return "".join(lignes)
 
 
@@ -401,7 +433,9 @@ def _find_or_create_external_school(db: Session, last_year: dict):
     if existing:
         existing.update(db, vals)
         return existing.id
-    vals["name"] = (name or rne_code)[:200]
+    label = name or rne_code
+    assert label is not None  # l'un des deux est renseigné : sinon, sortie plus haut
+    vals["name"] = label[:200]
     if rne_code:
         vals["rne_code"] = rne_code
     return RefExternalSchool.create(db, vals).id
@@ -409,7 +443,7 @@ def _find_or_create_external_school(db: Session, last_year: dict):
 
 def _apply_students(db: Session, students_flux, school: School, selection: dict, plan: dict) -> tuple:
     """Retourne (students_par_eleve_id, compteurs, mefs_rattaches_dynamiquement)."""
-    students_par_eleve_id = {}
+    students_par_eleve_id: dict[str, Student] = {}
     compteurs = {"created": 0, "updated": 0, "without_division": 0}
     mefs_rattaches = 0
     if not (students_flux and selection.get("students")):
@@ -494,7 +528,7 @@ def _apply_students(db: Session, students_flux, school: School, selection: dict,
     return students_par_eleve_id, compteurs, mefs_rattaches
 
 
-def _resolve_student_division(student: Student, eleve: dict, db: Session):
+def _resolve_student_division(student: Optional[Student], eleve: dict, db: Session):
     if eleve["division_code"]:
         return db.query(Division).filter(Division.code == eleve["division_code"]).first()
     return student.division if student else None
@@ -533,7 +567,7 @@ def _apply_groups(db: Session, students_flux, students_par_eleve_id: dict, selec
             else:
                 compteurs["updated"] += 1
 
-            code_partition = _partition_code(db, division.id, f"SIECLE_{group.name}")
+            code_partition = partition_code(db, division.id, f"SIECLE_{group.name}")
             partition = db.query(Partition).filter(Partition.code == code_partition).first()
             if not partition:
                 partition = Partition.create(db, {
@@ -599,7 +633,7 @@ def _apply_options(db: Session, students_flux, students_par_eleve_id: dict, sele
 
 def _apply_persons(db: Session, parents_flux, selection: dict, plan: dict) -> tuple:
     """Retourne (parents_par_personne_id, compteurs)."""
-    parents_par_personne_id = {}
+    parents_par_personne_id: dict[str, Parent] = {}
     compteurs = {"created": 0, "updated": 0}
     if not (parents_flux and selection.get("persons")):
         return parents_par_personne_id, compteurs
@@ -675,13 +709,13 @@ def _apply_links(db: Session, parents_flux, students_par_eleve_id: dict, parents
         if not (student and parent):
             continue
 
+        legal_guardian = (
+            db.query(RefLegalGuardian).filter(RefLegalGuardian.code == link["resp_legal_code"]).first()
+            if link["resp_legal_code"] else None
+        )
         vals = {
             "relative_link_id": find_or_create_ref(db, RefRelativeLink, link["relative_link_code"]),
-            "legal_guardian_id": (
-                db.query(RefLegalGuardian).filter(RefLegalGuardian.code == link["resp_legal_code"]).first().id
-                if link["resp_legal_code"] and db.query(RefLegalGuardian).filter(RefLegalGuardian.code == link["resp_legal_code"]).first()
-                else None
-            ),
+            "legal_guardian_id": legal_guardian.id if legal_guardian else None,
             "responsibility_level": (link["responsibility_level"] or None) and link["responsibility_level"][:50],
             "pays_school_fees": _bool01(link["pays_school_fees"]),
             "is_financially_responsible": _bool01(link["resp_financier"]),
@@ -753,7 +787,7 @@ class WizardElevesImport(TransientModel):
                     {"key": "parents_file", "label": N_("Fichier responsables (ResponsablesAvecAdresses)"), "type": "binary", "required": True},
                     {
                         "type": "group",
-                        "string": N_("Périmètre de l'import"),
+                        "label": N_("Périmètre de l'import"),
                         "children": [
                             {"key": "import_students", "label": N_("Importer les élèves (identité et scolarité)"), "type": "boolean"},
                             {"key": "import_groups", "label": N_("Importer la répartition des élèves dans les groupes"), "type": "boolean"},
@@ -762,7 +796,7 @@ class WizardElevesImport(TransientModel):
                         ],
                     },
                 ],
-                "submitLabel": "Analyser",
+                "submitLabel": N_("Analyser"),
                 "rpc": "rpc_analyze",
                 "rpcParams": {"students_file": "students_file", "parents_file": "parents_file", **_SELECTION_PARAMS},
             },
@@ -786,7 +820,7 @@ class WizardElevesImport(TransientModel):
                     },
                     {"key": "skipped_html", "type": "html", "label": " "},
                 ],
-                "submitLabel": "Importer",
+                "submitLabel": N_("Importer"),
                 "rpc": "rpc_import",
                 "rpcParams": {"students_file": "students_file", "parents_file": "parents_file", **_SELECTION_PARAMS},
             },
@@ -795,7 +829,7 @@ class WizardElevesImport(TransientModel):
                 "title": N_("3. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
@@ -817,8 +851,8 @@ class WizardElevesImport(TransientModel):
         self.result_html = result_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        return [cls(id=1, info_html=EXPERIMENTAL_NOTICE)]
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
+        return [cls(id=1, info_html=callout_html("info", _(EXPERIMENTAL_NOTICE)))]
 
     @staticmethod
     def _selection(**kwargs) -> dict:
@@ -860,22 +894,34 @@ class WizardElevesImport(TransientModel):
         parents_par_personne_id, persons_compteurs = _apply_persons(db, parents_flux, selection, plan)
         links_compteurs = _apply_links(db, parents_flux, students_par_eleve_id, parents_par_personne_id, selection, plan)
 
+        if students_compteurs.get("without_division"):
+            students_line = _(
+                "<strong>Élèves</strong> : {created} créé(s), {updated} mis à jour — dont {without} sans "
+                "classe, à affecter avec l'assistant « Affecter les élèves aux classes »",
+                created=students_compteurs["created"], updated=students_compteurs["updated"],
+                without=students_compteurs["without_division"],
+            )
+        else:
+            students_line = _("<strong>Élèves</strong> : {created} créé(s), {updated} mis à jour",
+                              created=students_compteurs["created"], updated=students_compteurs["updated"])
         lignes = [
-            f"<li><strong>Élèves</strong> : {students_compteurs['created']} créé(s), {students_compteurs['updated']} mis à jour"
-            + (f" — dont {students_compteurs['without_division']} sans classe, à affecter avec l'assistant « Affecter les élèves aux classes »"
-               if students_compteurs.get("without_division") else "")
-            + "</li>",
-            f"<li><strong>Répartition dans les groupes</strong> : {groups_compteurs['created']} groupe(s) créé(s), {groups_compteurs['updated']} groupe(s) mis à jour</li>",
-            f"<li><strong>Vœux de spécialité et options</strong> : {options_compteurs['created']} créé(s)</li>",
-            f"<li><strong>Responsables</strong> : {persons_compteurs['created']} créé(s), {persons_compteurs['updated']} mis à jour</li>",
-            f"<li><strong>Rattachements élèves ↔ responsables</strong> : {links_compteurs['created']} créé(s), {links_compteurs['updated']} mis à jour</li>",
+            students_line,
+            _("<strong>Répartition dans les groupes</strong> : {created} groupe(s) créé(s), {updated} groupe(s) mis à jour",
+              created=groups_compteurs["created"], updated=groups_compteurs["updated"]),
+            _("<strong>Vœux de spécialité et options</strong> : {created} créé(s)", created=options_compteurs["created"]),
+            _("<strong>Responsables</strong> : {created} créé(s), {updated} mis à jour",
+              created=persons_compteurs["created"], updated=persons_compteurs["updated"]),
+            _("<strong>Rattachements élèves ↔ responsables</strong> : {created} créé(s), {updated} mis à jour",
+              created=links_compteurs["created"], updated=links_compteurs["updated"]),
         ]
         if mefs_rattaches:
-            lignes.append(
-                f"<li><strong>MEF rattachés dynamiquement à une division</strong> (le MEF existait déjà "
-                f"en base mais n'était pas encore lié à la division de l'élève) : {mefs_rattaches}</li>"
-            )
-        html = f"<p>Import terminé pour « {esc(school.name)} ».</p><ul>{''.join(lignes)}</ul>"
+            lignes.append(_(
+                "<strong>MEF rattachés dynamiquement à une division</strong> (le MEF existait déjà en "
+                "base mais n'était pas encore lié à la division de l'élève) : {count}",
+                count=esc(mefs_rattaches),
+            ))
+        items = "".join(f"<li>{ligne}</li>" for ligne in lignes)
+        html = "<p>" + _("Import terminé pour « {school} ».", school=esc(school.name)) + f"</p><ul>{items}</ul>"
         html += _skipped_html(plan)
         return {
             "result_html": html,

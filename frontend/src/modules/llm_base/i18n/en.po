@@ -12,10 +12,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/modules/llm_base/api.ts:41
-msgid "L'assistant ne répond pas (erreur %{status})."
-msgstr "The assistant is not responding (error %{status})."
-
 #: src/modules/llm_base/AssistantPanel.vue:9
 #: src/modules/llm_base/AssistantPanel.vue:15
 #: src/modules/llm_base/AssistantToggle.vue:12
@@ -93,63 +89,87 @@ msgstr "Choose a compliant provider"
 msgid "Réservé aux administrateurs de la base."
 msgstr "Reserved for database administrators."
 
-#: src/modules/llm_base/AssistantPanel.vue:65
+#: src/modules/llm_base/AssistantPanel.vue:66
 msgid ""
 "Posez une question sur les données de l'établissement ou sur le "
 "fonctionnement du logiciel."
 msgstr ""
 "Ask a question about the school's data or about how the software works."
 
-#: src/modules/llm_base/AssistantPanel.vue:73
+#: src/modules/llm_base/AssistantPanel.vue:81
 msgid "Modifier la question"
 msgstr "Edit the question"
 
-#: src/modules/llm_base/AssistantPanel.vue:80
+#: src/modules/llm_base/AssistantPanel.vue:88
 msgid "Réessayer"
 msgstr "Try again"
 
-#: src/modules/llm_base/AssistantPanel.vue:89
+#: src/modules/llm_base/AssistantPanel.vue:97
 msgid "Copié"
 msgstr "Copied"
 
-#: src/modules/llm_base/AssistantPanel.vue:89
-#: src/modules/llm_base/AssistantPanel.vue:90
+#: src/modules/llm_base/AssistantPanel.vue:97
+#: src/modules/llm_base/AssistantPanel.vue:98
 msgid "Copier la réponse"
 msgstr "Copy the answer"
 
-#: src/modules/llm_base/AssistantPanel.vue:96
+#: src/modules/llm_base/AssistantPanel.vue:104
 msgid "L'assistant réfléchit…"
 msgstr "The assistant is thinking…"
 
-#: src/modules/llm_base/AssistantPanel.vue:101
+#: src/modules/llm_base/AssistantPanel.vue:109
 msgid "Modification de la question : la suite de la conversation sera effacée."
 msgstr "Editing the question: the rest of the conversation will be cleared."
 
-#: src/modules/llm_base/AssistantPanel.vue:102
+#: src/modules/llm_base/AssistantPanel.vue:110
 msgid "Annuler"
 msgstr "Cancel"
 
-#: src/modules/llm_base/AssistantPanel.vue:109
+#: src/modules/llm_base/AssistantPanel.vue:117
 msgid "Posez une question…"
 msgstr "Ask a question…"
 
-#: src/modules/llm_base/AssistantPanel.vue:110
+#: src/modules/llm_base/AssistantPanel.vue:118
 msgid "Votre question"
 msgstr "Your question"
 
-#: src/modules/llm_base/AssistantPanel.vue:114
+#: src/modules/llm_base/AssistantPanel.vue:122
 msgid "Envoyer"
 msgstr "Send"
 
-#: src/modules/llm_base/AssistantPanel.vue:159
+#: src/modules/llm_base/AssistantPanel.vue:169
+msgid "questions et données consultées transmises au fournisseur"
+msgstr "questions and data read are sent to the provider"
+
+#: src/modules/llm_base/AssistantPanel.vue:170
 msgid "les réponses peuvent contenir des erreurs"
 msgstr "answers may contain mistakes"
 
-#: src/modules/llm_base/AssistantPanel.vue:176
+#: src/modules/llm_base/AssistantPanel.vue:177
+msgid ""
+"Vos questions, et les données que l'assistant consulte pour y répondre, sont "
+"transmises au fournisseur du modèle (%{provider}), qui rédige la réponse. "
+"N'y écrivez que ce qui est utile à la question."
+msgstr ""
+"Your questions, and the data the assistant reads to answer them, are sent to "
+"the model provider (%{provider}), which writes the answer. Only write what "
+"the question needs."
+
+#: src/modules/llm_base/AssistantPanel.vue:178
+msgid ""
+"Vos questions, et les données que l'assistant consulte pour y répondre, sont "
+"transmises au fournisseur du modèle, qui rédige la réponse. N'y écrivez que "
+"ce qui est utile à la question."
+msgstr ""
+"Your questions, and the data the assistant reads to answer them, are sent to "
+"the model provider, which writes the answer. Only write what the question "
+"needs."
+
+#: src/modules/llm_base/AssistantPanel.vue:195
 msgid "Vous regardez : %{where}"
 msgstr "You are viewing: %{where}"
 
-#: src/modules/llm_base/AssistantPanel.vue:230
+#: src/modules/llm_base/AssistantPanel.vue:249
 msgid "Copie impossible : le navigateur refuse l'accès au presse-papiers."
 msgstr "Copy failed: the browser denies access to the clipboard."
 
@@ -157,18 +177,21 @@ msgstr "Copy failed: the browser denies access to the clipboard."
 msgid "Assistant IA (Ctrl + .)"
 msgstr "AI assistant (Ctrl + .)"
 
-#: src/modules/llm_base/conversation.ts:67
+#: src/modules/llm_base/conversation.ts:68
 msgid "Je n'ai pas de réponse à donner."
 msgstr "I have no answer to give."
 
-#: src/modules/llm_base/harness.ts:80
+#: src/modules/llm_base/harness.ts:81
 msgid "Outil inconnu : %{name}"
 msgstr "Unknown tool: %{name}"
 
-#: src/modules/llm_base/harness.ts:137
+#: src/modules/llm_base/harness.ts:138
 msgid ""
 "Je n'ai pas pu terminer : la question a demandé trop d'étapes. Reformulez-la "
 "plus précisément."
 msgstr ""
 "I could not finish: the question required too many steps. Rephrase it more "
 "precisely."
+
+#~ msgid "L'assistant ne répond pas (erreur %{status})."
+#~ msgstr "The assistant is not responding (error %{status})."

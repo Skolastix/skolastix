@@ -13,7 +13,7 @@ const OPTIONS = [
   { id: 3, label: 'Théo Bernard' },
 ];
 
-let wrapper: VueWrapper<any> | null = null;
+let wrapper: VueWrapper | null = null;
 
 function mountPicker(props: Record<string, unknown> = {}) {
   wrapper = mount(ResourceFilterPicker, {

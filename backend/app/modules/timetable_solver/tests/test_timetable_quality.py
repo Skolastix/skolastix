@@ -23,7 +23,9 @@ from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_solver.models.timetable_quality import (
-    PlacementIssueLine, TimetableQualityLine, student_profiles,
+    PlacementIssueLine,
+    TimetableQualityLine,
+    student_profiles,
 )
 from backend.tests.db_test_utils import make_test_engine
 
@@ -199,7 +201,8 @@ def test_solve_reports_progress_metrics_with_dashboard_gaps(db):
     par l'effectif des profils (2 élèves à 2 h, 2 élèves à 0 → 1 h)."""
     from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
     from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
-        SOLVERFORGE_COURSE_PLACEMENT, course_placement_problem_to_json,
+        SOLVERFORGE_COURSE_PLACEMENT,
+        course_placement_problem_to_json,
     )
     _scaffold(db)
     problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, None)

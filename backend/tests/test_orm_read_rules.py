@@ -13,12 +13,18 @@ import pytest
 from sqlalchemy import event, select
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models import (
-    ClassPart, Division, IrModelAccess, Partition, ResGroup, School, SystemSetting, Teacher, User,
-)
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
 from backend.app.core.models.base import AccessDeniedError, Base
 from backend.app.core.system_mode import is_restricted, read_rules, sudo, system_copy, system_session
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Partition
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.tests.db_test_utils import make_test_engine
+
+# Données de départ propres au module français (`School.uai`, ajouté par base_school_french) :
+# fichier ignoré dans la passe « sans module » (architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -354,7 +360,7 @@ class TestCost:
 
 class TestListSerializationCost:
     def _serialize_cost(self, db, user_id):
-        from backend.app.core.api.generic import sqla_to_dict
+        from backend.app.core.api.generic import serialize_records
         from backend.app.core.system_mode import prefetch_for_serialization
 
         db.commit()
@@ -362,8 +368,9 @@ class TestListSerializationCost:
         db.expunge_all()
         parts = db.scalars(select(ClassPart)).all()
         prefetch_for_serialization(db, parts)
-        cost = TestCost._count_queries(db, lambda: [sqla_to_dict(part) for part in parts])
-        return cost, [sqla_to_dict(part)["division_id"] for part in parts]
+        # serialize_records : le chemin de la liste générique (noms des liens lus en lot).
+        cost = TestCost._count_queries(db, lambda: serialize_records(parts, db))
+        return cost, [row["division_id"] for row in serialize_records(parts, db)]
 
     def test_related_fields_of_a_list_cost_one_query_per_relation_not_per_row(self, db, school_data):
         for index in range(30):

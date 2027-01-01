@@ -7,9 +7,9 @@ generic.py::_publish_capabilities et architecture.md § 15.X.
 from backend.app.core.api.generic import make_pydantic_model
 from backend.app.core.models.custom_filter import CustomFilter
 from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.student import Student
 from backend.app.modules.timetable_base.models.course import Course
-from backend.app.modules.base_school.models.service import Service
 
 
 def _capabilities(model, key: str) -> tuple:

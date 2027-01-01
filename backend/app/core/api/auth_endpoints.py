@@ -1,27 +1,37 @@
 """
 Routes d'authentification au niveau instance — voir architecture.md, "Architecture de routage
 HTTP". Toutes publiques (aucune session requise) sauf /logout, qui accepte l'absence de session
-sans erreur (déconnecter un utilisateur déjà déconnecté doit rester un no-op réussi, pas une 401).
+sans erreur (déconnecter un utilisateur déjà déconnecté doit rester un no-op réussi, pas une 401),
+et les routes d'un utilisateur connecté (changement de mot de passe, déconnexion de tous ses
+appareils).
 """
 import logging
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from typing import Optional
 
-from backend.app.core.config import settings
-from backend.app.core.database import get_db, current_db_user
-from backend.app.core import db_registry
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from backend.app.core import db_registry, rate_limit
 from backend.app.core.client_ip import client_ip
-from backend.app.core import rate_limit
+from backend.app.core.config import settings
+from backend.app.core.database import current_db_user, get_db
+from backend.app.core.i18n import _, gettext
 from backend.app.core.instance_session import (
-    set_session_cookie, clear_session_cookie, cookies_secure, require_instance_session,
+    InstanceSession,
+    clear_session_cookie,
+    cookies_secure,
+    read_session,
+    require_instance_session,
+    set_session_cookie,
 )
-from backend.app.core.oidc import oauth, claim_mapping_for
-from backend.app.core.route_guard import system_scoped
+from backend.app.core.log_privacy import identifier_fingerprint
 from backend.app.core.mailer import send_password_reset_email
-from backend.app.core.models.user import UserIdentityProvider
 from backend.app.core.models.password_reset_token import PasswordResetToken
-from backend.app.core.i18n import _
+from backend.app.core.models.user import UserIdentityProvider
+from backend.app.core.oidc import claim_is_true, claim_mapping_for, oauth, provider_trusts_email
+from backend.app.core.route_guard import system_scoped
+from backend.app.core.session_revocation import revoke_all_sessions_of, revoke_session
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +43,7 @@ router = APIRouter(prefix="/api/auth")
 def list_providers():
     """Fournisseurs actifs de l'instance — jamais `params` (secrets client OIDC)."""
     return [
-        {"key": p.key, "label": p.label, "logo": p.logo, "protocol": p.protocol}
+        {"key": p.key, "label": gettext(p.label), "logo": p.logo, "protocol": p.protocol}
         for p in settings.identity_providers if p.active
     ]
 
@@ -41,6 +51,16 @@ def list_providers():
 class LocalLoginPayload(BaseModel):
     identifier: str
     password: str
+
+
+def _login_counters(ip: str, slug: str, identifier: str) -> list[tuple[str, str, int]]:
+    """(seau, clé, plafond) des compteurs d'échecs de la connexion locale — voir login_local."""
+    auth = settings.auth
+    return [
+        ("login_local", f"{ip}|{slug}|{identifier}", auth.rate_limit_attempts),
+        ("login_local_ip", ip, auth.rate_limit_attempts_per_ip),
+        ("login_local_account", f"{slug}|{identifier}", auth.rate_limit_attempts_per_account),
+    ]
 
 
 @router.post("/login/local")
@@ -67,16 +87,25 @@ def login_local(payload: LocalLoginPayload, request: Request, response: Response
     slug = db_registry.slug_for_session(db)
 
     # Plancher applicatif en complément de fail2ban (voir core/rate_limit.py pour le pourquoi de ce
-    # changement de doctrine). Clé = IP + base + identifiant visé : balayer mille comptes depuis une
-    # IP consomme le quota aussi sûrement que s'acharner sur un seul, puisque chaque échec compte
-    # pour cette IP quel que soit le compte. Contrôlé AVANT la vérification Argon2, qui est
-    # justement l'opération coûteuse qu'on ne veut pas offrir à un attaquant.
-    rate_limit.enforce("login_local", f"{ip}|{slug}|{payload.identifier}", ip=ip)
+    # changement de doctrine). Trois compteurs d'échecs à la fois (audit d'architecture, SEC-4) :
+    # - IP + base + identifiant : l'acharnement sur un compte depuis une adresse ;
+    # - IP seule, tous comptes : la « pulvérisation » (un mot de passe courant essayé sur mille
+    #   comptes ne touchait jamais deux fois le compteur précédent) ;
+    # - base + identifiant, toutes adresses : un compte visé depuis plusieurs adresses.
+    # Contrôlés AVANT la vérification Argon2, l'opération coûteuse qu'on ne veut pas offrir.
+    counters = _login_counters(ip, slug, payload.identifier)
+    for bucket, key, limit in counters:
+        rate_limit.enforce(bucket, key, ip=ip, limit=limit)
 
     idp = UserIdentityProvider.verify_local_password(db, payload.identifier, payload.password)
     if idp is None:
-        rate_limit.record("login_local", f"{ip}|{slug}|{payload.identifier}")
-        logger.warning("Échec de connexion locale depuis %s (base : %s, identifiant : %s)", ip, slug, payload.identifier)
+        for bucket, key, limit in counters:
+            rate_limit.record(bucket, key, limit=limit)
+        # Empreinte de l'identifiant, jamais l'adresse elle-même (core/log_privacy.py, SEC-5 point 8).
+        logger.warning(
+            "Échec de connexion locale depuis %s (base : %s, empreinte de l'identifiant : %s)",
+            ip, slug, identifier_fingerprint(payload.identifier),
+        )
         raise HTTPException(status_code=401, detail=_("Identifiant ou mot de passe incorrect."))
 
     # Rejet immédiat, avant même de poser la session — meilleure UX qu'attendre le premier appel
@@ -123,12 +152,18 @@ class PasswordResetRequestPayload(BaseModel):
 
 @router.post("/password-reset/request")
 @system_scoped("Réinitialisation de mot de passe : par nature accessible à qui ne peut PAS se connecter. Réponse générique, aucune donnée renvoyée.")
-async def password_reset_request(payload: PasswordResetRequestPayload, request: Request, db: Session = Depends(get_db)):
+def password_reset_request(payload: PasswordResetRequestPayload, request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """
     Provider "local" uniquement (voir architecture.md §17.G) — toujours la même réponse générique,
     que l'identifiant corresponde à un compte réel ou non (énumération) : un email n'est envoyé QUE
     si un compte local correspondant existe vraiment, mais l'appelant ne peut jamais le déduire de
     la réponse HTTP elle-même.
+
+    **Ni le contenu ni le temps de la réponse** ne doivent le trahir (audit d'architecture du
+    2026-12-29, BACK-8) : le courriel part APRÈS la réponse (`BackgroundTasks`), sans quoi la
+    réponse attendait le serveur de messagerie — quelques centaines de millisecondes — seulement
+    quand le compte existe. Route `def` (exécutée par FastAPI dans un fil à part) : ses requêtes SQL
+    ne bloquent plus la boucle d'événements du worker (voir tests/test_async_routes.py).
 
     Limitée en débit et JOURNALISÉE (elle ne l'était ni l'un ni l'autre) : sans quoi n'importe qui
     peut déclencher en boucle des envois vers l'adresse d'un utilisateur connu. Le dégât n'est pas
@@ -144,7 +179,11 @@ async def password_reset_request(payload: PasswordResetRequestPayload, request: 
     # WARNING, au format lu par fail2ban (deploy/fail2ban/skolastix-password-reset.conf, contrat
     # vérifié par tests/test_fail2ban_filter_contracts.py) — même traitement que les échecs de
     # connexion : une demande isolée est banale, une rafale ne l'est pas.
-    logger.warning("Demande de réinitialisation de mot de passe depuis %s (identifiant : %s)", ip, payload.identifier)
+    # Empreinte de l'identifiant, jamais l'adresse elle-même (core/log_privacy.py, SEC-5 point 8).
+    logger.warning(
+        "Demande de réinitialisation de mot de passe depuis %s (empreinte de l'identifiant : %s)",
+        ip, identifier_fingerprint(payload.identifier),
+    )
 
     idp = db.query(UserIdentityProvider).filter(
         UserIdentityProvider.provider_key == "local",
@@ -155,11 +194,20 @@ async def password_reset_request(payload: PasswordResetRequestPayload, request: 
         db.commit()
         slug = db_registry.slug_for_session(db)
         reset_url = f"{settings.server.public_base_url}/password-reset/confirm?token={raw_token}&db={slug}"
-        try:
-            await send_password_reset_email(idp.external_subject, reset_url)
-        except Exception:
-            logger.exception("Échec d'envoi de l'email de réinitialisation de mot de passe (identifiant : %s)", payload.identifier)
+        background_tasks.add_task(_send_reset_email_after_response, idp.external_subject, reset_url, payload.identifier)
     return {"status": "success"}
+
+
+async def _send_reset_email_after_response(to_email: str, reset_url: str, identifier: str) -> None:
+    """Tâche de fond de `password_reset_request` : la réponse est déjà partie, un échec d'envoi
+    (SMTP mal configuré, indisponible) ne peut que finir au journal. Le jeton reste valable."""
+    try:
+        await send_password_reset_email(to_email, reset_url)
+    except Exception:
+        logger.exception(
+            "Échec d'envoi de l'email de réinitialisation de mot de passe (empreinte de l'identifiant : %s)",
+            identifier_fingerprint(identifier),
+        )
 
 
 class PasswordResetConfirmPayload(BaseModel):
@@ -239,9 +287,34 @@ def password_change(
     set_session_cookie(
         response, provider_key=session.provider_key, subject=session.subject,
         first_name=session.first_name, last_name=session.last_name, email=session.email,
-        db_slug=session.db_slug,
+        db_slug=session.db_slug, email_verified=session.email_verified,
     )
     return {"status": "success"}
+
+
+def safe_next(value: Optional[str], default: str = "/") -> str:
+    """
+    Destination après connexion (`next`), si c'est un chemin de CETTE application ; `default` sinon.
+    Audit d'architecture du 2026-12-29, SEC-4 « redirection ouverte » : sans contrôle, un lien
+    `…/oidc/login/…?next=https://site-piege.example` renvoyait l'utilisateur fraîchement connecté
+    vers un site qui imite Skolastix et lui redemande son mot de passe.
+
+    Règle unique, la même que `safeNext()` côté front (frontend/src/utils/safeNext.ts) : le chemin
+    commence par `/`, mais ni par `//` ni par `/` suivi d'une barre oblique inverse (que les
+    navigateurs lisent comme une adresse d'un autre site), et ne contient aucun caractère de contrôle (le navigateur retire tabulations et
+    sauts de ligne : `/<tabulation>/site.example` deviendrait `//site.example`). Un schéma (`https:`,
+    `javascript:`) ne peut donc pas y figurer en tête.
+    """
+    if not isinstance(value, str) or not value.startswith("/") or value.startswith(("//", "/\\")):
+        return default
+    if any(ord(char) < 0x20 or ord(char) == 0x7F for char in value):
+        return default
+    return value
+
+
+# Clé de session (cookie signé de SessionMiddleware, déjà utilisé par Authlib pour l'état OIDC) où
+# la destination attend le retour du fournisseur d'identité.
+_OIDC_NEXT_SESSION_KEY = "oidc_next"
 
 
 @router.get("/oidc/login/{provider_key}")
@@ -250,13 +323,17 @@ async def oidc_login(provider_key: str, request: Request, next: str = "/"):
     client = oauth.create_client(provider_key)
     if client is None:
         raise HTTPException(status_code=404, detail=_("Fournisseur d'identité inconnu."))
-    redirect_uri = str(request.url_for("oidc_callback", provider_key=provider_key)) + f"?next={next}"
+    # `next` reste dans la session, contrôlé, au lieu de voyager dans l'adresse de retour : collé
+    # tel quel, sans encodage, un `next` contenant `&` y ajoutait des paramètres. L'adresse de retour
+    # enregistrée chez le fournisseur reste ainsi fixe.
+    request.session[_OIDC_NEXT_SESSION_KEY] = safe_next(next)
+    redirect_uri = str(request.url_for("oidc_callback", provider_key=provider_key))
     return await client.authorize_redirect(request, redirect_uri)
 
 
 @router.get("/oidc/callback/{provider_key}", name="oidc_callback")
 @system_scoped("Retour du fournisseur d'identité : atteint par une redirection navigateur, qui ne peut porter ni session ni en-tête (voir docstring).")
-async def oidc_callback(provider_key: str, request: Request, response: Response, next: str = "/"):
+async def oidc_callback(provider_key: str, request: Request, response: Response):
     """
     ⚠️ Non vérifié contre un vrai fournisseur OIDC (EduConnect n'est configuré qu'avec des
     paramètres fictifs dans instance.example.yaml, voir architecture.md) — implémentation Authlib
@@ -286,13 +363,20 @@ async def oidc_callback(provider_key: str, request: Request, response: Response,
     first_name = mapped.get("first_name")
     last_name = mapped.get("last_name")
     email = mapped.get("email")
+    # Revendication standard `email_verified` (OpenID Connect Core § 5.1), ou le claim que
+    # `claim_mapping` désigne pour elle ; `trust_email` (instance.yaml) pour un annuaire qui fait
+    # autorité sans l'envoyer. Voir InstanceSession.email_verified.
+    verified_claim = mapped["email_verified"] if "email_verified" in mapped else claims.get("email_verified")
+    email_verified = bool(email) and (claim_is_true(verified_claim) or provider_trusts_email(provider_key))
 
     if not external_subject:
         raise HTTPException(status_code=400, detail=_("Le fournisseur d'identité n'a pas renvoyé d'identifiant exploitable."))
 
-    set_session_cookie(response, provider_key=provider_key, subject=external_subject, first_name=first_name, last_name=last_name, email=email)
+    set_session_cookie(response, provider_key=provider_key, subject=external_subject, first_name=first_name,
+                       last_name=last_name, email=email, email_verified=email_verified)
     from starlette.responses import RedirectResponse
-    redirect = RedirectResponse(url=next)
+    # Revérifiée au retour : la session pourrait venir d'un ancien code, qui n'y rangeait rien.
+    redirect = RedirectResponse(url=safe_next(request.session.pop(_OIDC_NEXT_SESSION_KEY, "/")))
     redirect.headers.update(response.headers)
     return redirect
 
@@ -310,7 +394,7 @@ def login_master(payload: MasterLoginPayload, request: Request, response: Respon
     donne accès qu'à `instance_router` (console) : `database.py::current_db_user` rejette
     explicitement cette identité fantôme pour toute route applicative.
     """
-    from backend.app.core.master_auth import verify_master_password, MASTER_PROVIDER_KEY, MASTER_SUBJECT
+    from backend.app.core.master_auth import MASTER_PROVIDER_KEY, MASTER_SUBJECT, verify_master_password
 
     verify_master_password(request, payload.password)
     set_session_cookie(response, provider_key=MASTER_PROVIDER_KEY, subject=MASTER_SUBJECT)
@@ -319,6 +403,41 @@ def login_master(payload: MasterLoginPayload, request: Request, response: Respon
 
 @router.post("/logout")
 @system_scoped("Déconnecter quelqu'un de déjà déconnecté doit rester un no-op réussi, pas une 401 (voir docstring du module).")
-def logout(response: Response):
+def logout(request: Request, response: Response):
+    """
+    Efface le cookie de CE navigateur, et inscrit la session dans la liste des sessions révoquées
+    (core/session_revocation.py, audit d'architecture SEC-5 point 5) : le même cookie, recopié
+    ailleurs, ne sert plus. Sans session valide (déjà déconnecté, cookie expiré ou révoqué), seul le
+    cookie est effacé.
+    """
+    session = read_session(request)
+    if session is not None:
+        revoke_session(session)
+    clear_session_cookie(response)
+    return {"status": "success"}
+
+
+@router.post("/logout-everywhere")
+def logout_everywhere(
+    response: Response,
+    user=Depends(current_db_user),
+    session: InstanceSession = Depends(require_instance_session),
+    db: Session = Depends(get_db),
+):
+    """
+    « Me déconnecter de tous mes appareils » (menu du compte) : avance `User.session_epoch`, le
+    mécanisme du changement de mot de passe, dans chaque base où cette identité a un compte. Toutes
+    ses sessions ouvertes avant maintenant sont refusées, CELLE-CI comprise : contrairement au
+    changement de mot de passe, le cookie n'est pas réémis, l'utilisateur se reconnecte. Refusé sur
+    l'instance de démonstration, dont le compte est partagé par tous les visiteurs.
+    """
+    if settings.demo_instance:
+        raise HTTPException(status_code=403, detail=_(
+            "Le compte de démonstration est partagé : il ne peut pas être déconnecté de tous les appareils."))
+    # Chaque base est écrite dans sa propre session (core/session_revocation.py), celle-ci comprise :
+    # la transaction de la requête (qui a pu écrire `last_login_at`) est close d'abord, sans quoi
+    # SQLite refuserait la seconde écriture.
+    db.commit()
+    revoke_all_sessions_of(session)
     clear_session_cookie(response)
     return {"status": "success"}

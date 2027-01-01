@@ -5,10 +5,11 @@ Module pur, sans base : ces tests ne montent aucune session. Les fichiers de
 backend/tests/fixtures/ sont issus d'analyses faites sur le code source de GEPI et CDT.
 """
 import pathlib
+
 # pyrefly: ignore [missing-import]
 import pytest
 
-from backend.app.modules.base_school_french.models.sts_flux import parse, StsFlux, StsFluxError
+from backend.app.modules.base_school_french.models.sts_flux import StsFlux, StsFluxError, parse
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 

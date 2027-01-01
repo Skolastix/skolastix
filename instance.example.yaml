@@ -58,13 +58,26 @@ database:
   # password: ${env:PGPASSWORD}   # jamais en clair dans ce fichier en production
   # database_prefix: skolastix_
 
+# Assistant IA (module llm_base) — section facultative. Chaque base règle l'adresse de son
+# fournisseur (paramètres système), mais seulement parmi les hôtes listés ici : c'est le serveur de
+# l'instance qui s'y connecte, et l'administrateur d'un établissement ne doit pas pouvoir lui faire
+# interroger le réseau interne (audit d'architecture, SEC-4 « SSRF »). Nom exact, ou *.domaine pour
+# ses sous-domaines. Défaut : Albert (DINUM) seul.
+# llm_base:
+#   allowed_hosts:
+#     - albert.api.etalab.gouv.fr
+#   # Vrai seulement pour un fournisseur hébergé sur le réseau interne (ex. un modèle servi
+#   # localement) : sinon, toute adresse non publique est refusée au moment de la connexion.
+#   allow_private_addresses: false
+
 # Calcul automatique de l'emploi du temps (module timetable_solver) — valable pour toutes les
 # bases servies. Les anciens noms (SOLVER_ENGINE…, au premier niveau de ce fichier, et
 # server.shutdown_solver_timeout_seconds) restent lus : une installation existante n'a rien à
 # réécrire. Une variable d'environnement TIMETABLE_SOLVER__<RÉGLAGE> l'emporte sur ce fichier.
 timetable_solver:
   # Moteur de résolution, toutes bases confondues : solverforge (défaut) ou timefold (optionnel,
-  # ./install.sh --with-timefold).
+  # ./install.sh --with-timefold). Toute autre valeur, ou timefold sans le paquet timefold, est
+  # refusée au démarrage.
   engine: solverforge
   # Où s'exécutent le placement, l'attribution des salles, l'optimisation et l'aide au placement :
   # client (dans le navigateur, en WebAssembly — défaut) ou server (surtout utile pour diagnostiquer
@@ -160,12 +173,13 @@ server:
 #   max_bytes: 5242880   # taille max d'un fichier avant rotation
 #   backup_count: 5      # anciens fichiers conservés
 
-# Signe les cookies de session (instance ET Authlib/OIDC, voir architecture.md) — une valeur de
-# démonstration existe déjà par défaut dans le code pour le dev, mais DOIT être surchargée en
-# production : quiconque connaît cette clé peut forger une session pour n'importe quel utilisateur,
-# y compris celle du mot de passe maître. Ce n'est plus un simple avertissement : l'application
-# REFUSE DE DÉMARRER si la valeur de démonstration est encore en place alors que
-# server.public_base_url désigne autre chose qu'un hôte local (voir core/startup_checks.py).
+# Signe les cookies de session (instance ET Authlib/OIDC, voir architecture.md) : quiconque connaît
+# cette clé peut forger une session pour n'importe quel utilisateur, y compris celle du mot de passe
+# maître. install.sh et le paquet .deb la tirent au hasard à l'installation. Absente (ou variable
+# d'environnement non définie) : l'application en tire une au premier démarrage et la range dans
+# run/secret_key, à côté de ce fichier, lisible par son seul compte (voir core/secret_key.py). Il
+# n'existe plus de valeur de démonstration. Renseignez la même clé sur chaque machine si plusieurs
+# serveurs doivent accepter les mêmes sessions.
 secret_key: ${env:SKOLASTIX_SECRET_KEY}
 
 # Instance de démonstration ouverte au public, avec un compte partagé (voir
@@ -195,6 +209,12 @@ identity_providers:
     logo: https://educonnect.education.gouv.fr/idp-static/img/logo.png
     active: false
     protocol: oidc
+    # L'administrateur désigné à la création d'une base (« en attente », repéré par son e-mail)
+    # n'est rattaché à une connexion que si le fournisseur garantit l'adresse : revendication
+    # email_verified vraie. trust_email: true (faux par défaut) la tient pour garantie sans cette
+    # revendication — seulement pour un annuaire qui n'émet que des adresses qu'il gère lui-même,
+    # JAMAIS pour un fournisseur où chacun déclare la sienne (voir superadmin_doc.md §5).
+    trust_email: false
     params:
       server_metadata_url: https://educonnect.education.gouv.fr/.well-known/openid-configuration
       client_id: klepsydrix-fictif
@@ -258,6 +278,15 @@ smtp:
 # push:
 #   vapid_private_key: ${env:SKOLASTIX_VAPID_PRIVATE_KEY}   # jamais en clair dans ce fichier
 #   subject: mailto:support@skolastix.example.com   # contact transmis aux services ; défaut : public_base_url
+#   # Services de notification des navigateurs acceptés (nom exact, ou *.domaine pour ses
+#   # sous-domaines). Le serveur envoie ses requêtes à l'adresse que fournit le navigateur : tout
+#   # autre hôte est refusé à l'abonnement et à l'envoi, et la connexion n'est jamais ouverte vers une
+#   # adresse non publique (audit d'architecture, SEC-4 « SSRF »). Défaut : la liste ci-dessous.
+#   allowed_hosts:
+#     - fcm.googleapis.com                 # Chrome, Edge sous Android
+#     - updates.push.services.mozilla.com  # Firefox
+#     - web.push.apple.com                 # Safari
+#     - "*.notify.windows.com"             # Edge sous Windows
 
 # Impression PDF — voir architecture.md §22.J. Le moteur convertit en PDF le HTML préparé par le
 # serveur (données, droits, traductions) ; il ne touche jamais à la base. Seul moteur disponible
@@ -285,10 +314,18 @@ auth:
   # Chaque requête authentifiée valide fait glisser cette fenêtre (le cookie est réémis avec un
   # nouvel horodatage) — seule une période d'inactivité ininterrompue supérieure à cette valeur
   # déclenche l'expiration. Défaut : 12 heures — ramené de 30 jours au lot sécurité (§24.C) : une
-  # session sans état serveur ne se révoque pas à distance (sauf changement de mot de passe, voir
-  # User.session_epoch), et une fenêtre d'un mois sur un poste partagé d'établissement était la plus
-  # grande exposition résiduelle de l'authentification.
+  # fenêtre d'un mois sur un poste partagé d'établissement était la plus grande exposition
+  # résiduelle de l'authentification.
   session_idle_timeout_minutes: 720
+
+  # Durée de vie ABSOLUE d'une session, comptée depuis la connexion : au-delà, il faut se
+  # reconnecter, même en restant actif (la fenêtre d'inactivité ci-dessus glisse, celle-ci non). Un
+  # cookie volé ne sert donc jamais plus longtemps. Défaut : 12 heures. Une instance où chacun
+  # travaille sur son propre poste peut l'allonger (par exemple 10080, sept jours) en gardant
+  # l'inactivité courte. Les sessions sont aussi révocables : « Se déconnecter » ferme la session pour
+  # de bon, « Me déconnecter de tous mes appareils » (menu du compte) ferme toutes celles du compte
+  # (voir architecture.md § 17.D).
+  session_absolute_timeout_minutes: 720
 
   # Limitation de débit applicative sur les points d'entrée d'authentification (connexion locale,
   # mot de passe maître, demande de réinitialisation) — voir core/rate_limit.py. Nombre de
@@ -298,9 +335,19 @@ auth:
   # optionnel en production : il agit plus tôt, au niveau réseau, et couvre toute la machine. Il
   # garantit seulement qu'une instance où fail2ban n'est pas (ou mal) déployé n'est pas sans
   # protection du tout — voir architecture.md §17.H pour l'historique de cette décision.
-  # 0 désactive complètement le mécanisme.
+  # 0 désactive complètement le mécanisme. Les compteurs sont propres à chaque worker du serveur :
+  # avec N workers (4 au plus avec le paquet Debian), chaque plafond est multiplié par N — fail2ban,
+  # qui lit le journal commun, reste la protection principale. Fenêtre en minutes (1 heure ; 15
+  # minutes avant le 2026-12-30).
   rate_limit_attempts: 10
-  rate_limit_window_minutes: 15
+  rate_limit_window_minutes: 60
+  # Deux compteurs de plus pour la connexion locale, même fenêtre (audit d'architecture, SEC-4) :
+  # par ADRESSE IP, tous comptes confondus (arrête la « pulvérisation » d'un mot de passe courant
+  # sur de nombreux comptes ; plus large, car un établissement sort souvent par une seule adresse),
+  # et par COMPTE, toutes adresses confondues (un compte visé depuis plusieurs adresses — au-delà,
+  # il est bloqué pour tout le monde le temps de la fenêtre, titulaire compris).
+  rate_limit_attempts_per_ip: 50
+  rate_limit_attempts_per_account: 20
 
   # Créer automatiquement un compte (sans aucun droit) pour une identité FÉDÉRÉE inconnue de la base
   # qu'elle vient de désigner — voir core/database.py::current_db_user, architecture.md §24.C.

@@ -2,16 +2,25 @@
 Poids pédagogique, cours et contraintes 2 à 2 d'une matière (module timetable_base), ajoutés à
 `Subject` du module base_school.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Float, or_, select
 from sqlalchemy.orm import mapped_column, object_session, relationship
 
+from backend.app.core.i18n import N_
 from backend.app.core.models.base import exposed
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.core.i18n import N_
+
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _SubjectExtension = Subject
+else:
+    _SubjectExtension = ModelExtension
 
 
-class SubjectTimetable(ModelExtension):
+class SubjectTimetable(_SubjectExtension):
     __extends__ = Subject
 
     # server_default : une colonne ajoutée par un module doit pouvoir être remplie sans lui (règle 1 de

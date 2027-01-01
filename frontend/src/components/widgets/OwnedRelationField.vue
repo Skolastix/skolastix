@@ -71,7 +71,7 @@
          l'arbre DOM ne change pas son rendu à l'écran. -->
     <GenericListModal
       v-if="showModal && !isEmbeddedList"
-      :resourceKey="field?.resource"
+      :resourceKey="(field?.resource as string)"
       :filterField="field?.parentField"
       :filterValue="parentRecord?.id"
       :title="field?.label"
@@ -95,7 +95,7 @@ import BaseIcon from '../BaseIcon.vue';
 // habillage visuel que SearchableMultiSelect, pour rester cohérent avec l'affichage des autres
 // champs multi-valeurs) + un bouton crayon ouvrant GenericListModal, déjà réutilisé tel quel.
 //
-// Partagé entre GenericList.vue (colonne d'une liste) et GenericForm.vue/FormLayoutGrid (champ
+// Partagé entre GenericList.vue (colonne d'une liste) et GenericForm.vue/form/FormFieldCells.vue (champ
 // d'un formulaire), par les widgets `one2many` et `one2many_tags` du registre
 // (widgets/registry.ts) : défaut de toute relation possédée (field.resource ET field.parentField).
 //
@@ -116,22 +116,37 @@ import BaseIcon from '../BaseIcon.vue';
 // avec la prop `embedded` (`one2many`, défaut dans une fiche), liste éditable directement dans la
 // fiche (mode formulaire seulement, voir isEmbeddedList). `widgetParams.columns` décrit les
 // colonnes de l'une comme de l'autre (utils/relationColumns.ts).
-import { ref, computed, watch, inject, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, watchEffect, onMounted, onUnmounted } from 'vue';
+import { relatedRecord, requestRelatedRecords } from '../../services/relatedRecords';
+import { relationNameOf } from '../../utils/relationNames';
+import { interfaceTypeOf, useResourceSchema } from '../../services/resourceSchema';
 import GenericListModal from '../GenericListModal.vue';
 import ListPreviewField from './ListPreviewField.vue';
 import * as api from '../../services/api';
 import { $gettext } from '../../i18n';
-import { relationColumns, listConfigFromColumns, handleColumn, x2manyListConfig } from '../../utils/relationColumns';
-import { contextDefaults, sortByOrder } from '../../utils/fieldExpressions';
+import {
+  relationColumns, listConfigFromColumns, handleColumn, x2manyListConfig,
+  type ListPreviewColumn, type ListPreviewParams, type RelationWidgetParams,
+} from '../../utils/relationColumns';
+import { contextDefaults, sortByOrder, type UiCondition } from '../../utils/fieldExpressions';
 import { useRowReorder } from '../../composables/useRowReorder';
-import { startResourceDrag } from '../../utils/resourceFormatters';
+import { startResourceDrag } from '../../utils/resourceDrag';
+import { isRecord } from '../../utils/records';
+import type { ListRow } from '../../composables/listData';
+import type { FieldDef, FieldType } from '../../types/ui';
+
+/** Valeur du champ : des identifiants (lecture serveur, mode liste) ou les lignes du brouillon
+ *  (commandes du mode formulaire, voir plus bas). */
+type OwnedValue = number | ListRow;
 
 const props = withDefaults(defineProps<{
-  modelValue: any[];
-  field?: any;
-  widgetParams?: any;
+  modelValue: OwnedValue[];
+  // Champ relationnel : complet dans une fiche ou une liste (registre), réduit à `resource`,
+  // `parentField`, `label` et `options` quand un écran pose le widget lui-même (CoursePopin.vue).
+  field?: Partial<FieldDef>;
+  widgetParams?: RelationWidgetParams;
   disabled?: boolean;
-  parentRecord?: any;
+  parentRecord?: ListRow;
   liveSync?: boolean;
   // Liste éditable dans la fiche au lieu des étiquettes : posée par le widget nommé `one2many`
   // (widgets/registry.ts), jamais par une option de widgetParams.
@@ -142,7 +157,7 @@ const props = withDefaults(defineProps<{
   // ligne de groupe non résolue EST la ligne à surligner, voir plan salles §1.5 : sa quantity
   // restante est déjà la quantité manquante, pas besoin de la recalculer).
   highlightField?: string;
-  highlightValues?: any[];
+  highlightValues?: unknown[];
   // Étiquettes glissables vers une zone qui accepte ce type de ressource, comme dans
   // SearchableMultiSelect : la valeur glissée est `row[dragField]` (ex. la salle d'un besoin de
   // salle, glissée de la fiche T sur une grille par ressource), pas l'id de la ligne possédée.
@@ -158,18 +173,19 @@ const props = withDefaults(defineProps<{
   // Le reste du fichier tolérait déjà modelValue=undefined en interne (Array.isArray(...) ? ... :
   // [] aux deux points d'usage, voir plus bas) — mais la prop elle-même restait typée Array sans
   // défaut runtime, d'où l'avertissement Vue "Expected Array, got Undefined" sur un enregistrement
-  // tout juste initialisé côté parent (avant que GenericForm.vue::initializeModel() n'ait fini de
+  // tout juste initialisé côté parent (avant que form/useFormState.ts::initializeModel() n'ait fini de
   // seeder ses propres défauts, ou pour tout futur appelant qui omettrait ce champ). Un vrai
   // défaut ici couvre le cas à la source, sans dépendre de la synchronisation exacte du parent.
   modelValue: () => [],
 });
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: any[]): void;
+  // Identifiants en mode liste (liveSync), lignes du brouillon en mode formulaire.
+  (e: 'update:modelValue', value: number[] | ListRow[]): void;
 }>();
 
 const showModal = ref(false);
-const draftRows = ref<any[]>([]);
+const draftRows = ref<ListRow[]>([]);
 // Colonne poignée (`widget: "handle"`), lue dès l'hydratation des lignes (watch immédiat plus
 // bas) : voir « Poignée ».
 const handle = computed(() => handleColumn(props.widgetParams));
@@ -181,8 +197,8 @@ const handleSlot = computed(() => `col-${handle.value?.key}`);
 // parent (calculée côté serveur à partir de l'id du parent, jamais fournie par le client — voir
 // _apply_owned_collection_commands) et display_name (propriété calculée en lecture seule ; la
 // renvoyer ferait planter <Enfant>.update() sur un setattr sans setter).
-function sanitizeRow(row: any) {
-  const clean = { ...row };
+function sanitizeRow(row: unknown): ListRow {
+  const clean: ListRow = isRecord(row) ? { ...row } : {};
   delete clean.display_name;
   if (props.field?.parentField) delete clean[props.field.parentField];
   return clean;
@@ -207,7 +223,7 @@ watch(() => props.modelValue, async (val) => {
   const json = JSON.stringify(val || []);
   if (json === lastEmittedJson) return;
   const arr = Array.isArray(val) ? val : [];
-  if (arr.length > 0 && arr.every((x: any) => typeof x === 'number')) {
+  if (arr.length > 0 && arr.every((x) => typeof x === 'number')) {
     if (!props.field?.resource || !props.field?.parentField || !props.parentRecord?.id) {
       draftRows.value = [];
     } else {
@@ -222,7 +238,7 @@ watch(() => props.modelValue, async (val) => {
   emitDraft();
 }, { immediate: true });
 
-function onDraftChange(rows: any[]) {
+function onDraftChange(rows: ListRow[]) {
   if (props.liveSync) return;
   draftRows.value = rows.map(sanitizeRow);
   emitDraft();
@@ -238,10 +254,10 @@ async function onResourceMutated(e: Event) {
   const detail = (e as CustomEvent).detail;
   if (!detail || detail.resource_name !== props.field?.resource) return;
   if (!props.parentRecord?.id || !props.field?.parentField) return;
-  const res = await api.fetchAllGenericItems(props.field.resource, undefined, {
+  const res = await api.fetchAllGenericItems(props.field.resource!, undefined, {
     [props.field.parentField]: props.parentRecord.id,
   });
-  emit('update:modelValue', (res.items || []).map((item: any) => item.id));
+  emit('update:modelValue', (res.items || []).map((item) => item.id));
 }
 
 onMounted(() => { if (props.liveSync) window.addEventListener('resource:mutated', onResourceMutated); });
@@ -250,7 +266,7 @@ onUnmounted(() => window.removeEventListener('resource:mutated', onResourceMutat
 // --- Colonnes (widgetParams.columns, une seule syntaxe : utils/relationColumns.ts) ---
 // Liste intégrée : leur ordre, leurs libellés, `optional` (voir embeddedColumns). Fenêtre de liste
 // (one2many_tags) : traduites en listConfig.columns pour la liste générique de la popin.
-const listColumns = computed<any[]>(() => relationColumns(props.widgetParams).filter((c: any) => c.widget !== 'handle'));
+const listColumns = computed(() => relationColumns(props.widgetParams).filter((c) => c.widget !== 'handle'));
 // Options de sous-liste d'Odoo (texte d'ajout, ordre, décorations, ajout / modification /
 // suppression conditionnels, agrégats) : utils/relationColumns.ts::x2manyListConfig.
 const x2manyConfig = computed(() => x2manyListConfig(props.widgetParams, props.parentRecord));
@@ -263,35 +279,41 @@ const popinListConfig = computed(() => {
 // La position de chaque ligne est son rang : les lignes sont rangées par ce champ, une ligne
 // ajoutée prend le rang suivant, et un déplacement renumérote toutes les lignes (1, 2, 3…).
 
-function orderByHandle(rows: any[]): any[] {
+/** Rang d'une ligne (valeur numérique de la colonne poignée), sinon `fallback`. */
+function rankOf(row: ListRow, key: string, fallback: number): number {
+  const value = row[key];
+  return typeof value === 'number' ? value : fallback;
+}
+
+function orderByHandle(rows: ListRow[]): ListRow[] {
   const key = handle.value?.key;
   // Sans poignée, l'ordre par défaut déclaré (`defaultOrder`) range les lignes à leur chargement.
   if (!key) return sortByOrder(rows, props.widgetParams?.defaultOrder);
-  const rank = (row: any) => (typeof row[key] === 'number' ? row[key] : Number.POSITIVE_INFINITY);
+  const rank = (row: ListRow) => rankOf(row, key, Number.POSITIVE_INFINITY);
   return rows.map((row, index) => ({ row, index }))
     .sort((a, b) => rank(a.row) - rank(b.row) || a.index - b.index)
     .map(({ row }) => row);
 }
 
-function withHandleValues(rows: any[]): any[] {
+function withHandleValues(rows: ListRow[]): ListRow[] {
   const key = handle.value?.key;
   if (!key) return rows;
-  let max = Math.max(0, ...rows.map((row: any) => (typeof row[key] === 'number' ? row[key] : 0)));
-  return rows.map((row: any) => (typeof row[key] === 'number' ? row : { ...row, [key]: ++max }));
+  let max = Math.max(0, ...rows.map((row) => rankOf(row, key, 0)));
+  return rows.map((row) => (typeof row[key] === 'number' ? row : { ...row, [key]: ++max }));
 }
 
 const embeddedRef = ref<HTMLElement | null>(null);
 
-function rowIndex(item: any): number {
-  return embeddedRows.value.findIndex((row: any) => String(row.id) === String(item.id));
+function rowIndex(item: ListRow): number {
+  return embeddedRows.value.findIndex((row) => String(row.id) === String(item.id));
 }
 
 /** Libellé d'une ligne (première colonne affichée), pour nommer sa poignée et l'annoncer. */
-function rowLabel(item: any): string {
-  const column = embeddedColumns.value.find((c: any) => c.key !== handle.value?.key);
+function rowLabel(item: ListRow | undefined): string {
+  const column = embeddedColumns.value.find((c) => c.key !== handle.value?.key);
   if (!column) return String(item?.id ?? '');
   const value = item?.[column.key];
-  const option = (column.options || []).find((o: any) => String(o.value) === String(value));
+  const option = (column.options || []).find((o) => String(o.value) === String(value));
   return option ? option.label : String(value ?? '');
 }
 
@@ -303,7 +325,7 @@ const {
   labelOf: rowLabel,
   commit: (rows) => {
     const key = handle.value!.key;
-    draftRows.value = rows.map((row: any, index: number) => ({ ...row, [key]: index + 1 }));
+    draftRows.value = rows.map((row, index) => ({ ...row, [key]: index + 1 }));
     emitDraft();
   },
   root: embeddedRef,
@@ -318,52 +340,35 @@ const {
 // formulaire parent.
 const isEmbeddedList = computed(() => !props.liveSync && props.embedded === true);
 
-const openApiSpec = inject<any>('openApiSpec', ref(null));
-const fkOptionsCache = inject<any>('fkOptionsCache', ref({}));
+const resourceSchema = useResourceSchema();
 
-// Champs de la ressource enfant, tirés du schéma OpenAPI (`<ressource>_CreatePayload`) : même
-// dérivation que GenericListModal.vue::fields, pour que la liste intégrée montre les mêmes
-// colonnes, avec les mêmes éditeurs, que la popin. La FK parent (parentField) n'est jamais une
-// colonne : elle est posée par le serveur (voir sanitizeRow). Les options d'une clé étrangère
-// viennent du cache déjà chargé (fkOptionsCache) ; absent, la colonne garde seulement `resource`
-// et ListPreviewField charge elle-même les libellés.
-const childFields = computed<any[]>(() => {
+// Champs de la ressource enfant, tirés du schéma publié (`<ressource>_CreatePayload`, service de
+// schéma, audit GEN-2) : même dérivation que GenericListModal.vue::fields, pour que la liste
+// intégrée montre les mêmes colonnes, avec les mêmes éditeurs, que la popin. La FK parent
+// (parentField) n'est jamais une colonne : elle est posée par le serveur (voir sanitizeRow). Une
+// clé étrangère n'a pas d'options : ses choix sont cherchés au serveur à l'édition (`name_search`,
+// audit FRONT-1), son nom vient de la ligne (`relation_names`) ou d'une lecture par identifiant.
+const childFields = computed<FieldDef[]>(() => {
   const resource = props.field?.resource;
-  const schema = openApiSpec.value?.components?.schemas?.[`${resource}_CreatePayload`];
+  const schema = resourceSchema.schema(resource);
   if (!resource || !schema?.properties) return [];
   const requiredFields: string[] = schema.required || [];
-  const result: any[] = [];
-  for (const [key, prop] of Object.entries<any>(schema.properties)) {
+  const result: FieldDef[] = [];
+  for (const [key, prop] of Object.entries(schema.properties)) {
     if (key === 'id' || key === 'display_name' || key === props.field?.parentField || prop.hidden === true) continue;
-    let baseType = prop.type;
-    let resourceName = prop.resource;
-    if (!baseType && prop.anyOf) {
-      const validOption = prop.anyOf.find((o: any) => o.type && o.type !== 'null');
-      if (validOption) baseType = validOption.type;
-      const opt = prop.anyOf.find((o: any) => o.resource);
-      if (opt) resourceName = opt.resource;
-    }
-    let fieldType = prop.ui_type || baseType || 'text';
-    if (fieldType === 'string') fieldType = 'text';
-    else if (fieldType === 'integer' || fieldType === 'number') fieldType = 'number';
-    let options = prop.options || undefined;
-    if (resourceName) {
-      fieldType = (fieldType === 'array' || fieldType === 'multiselect') ? 'multiselect' : 'select';
-      const cached = fkOptionsCache.value?.[resourceName]?.items;
-      options = Array.isArray(cached) && cached.length > 0 ? cached : undefined;
-    } else if (options) {
-      fieldType = 'select';
-    }
+    const { type: fieldType, resource: resourceName } = interfaceTypeOf(prop);
+    const options = resourceName ? undefined : (prop.options || undefined);
     result.push({
       key,
       label: prop.title || key,
-      type: fieldType,
+      type: fieldType as FieldType,
       required: requiredFields.includes(key),
       readOnly: prop.readOnly === true,
-      readOnlyExpr: prop.readOnlyExpr,
-      min: prop.min,
-      max: prop.max,
-      step: prop.step,
+      // Valeurs publiées par generic.py (propriétés libres du schéma, `SchemaProperty`).
+      readOnlyExpr: prop.readOnlyExpr as UiCondition | undefined,
+      min: prop.min as number | undefined,
+      max: prop.max as number | undefined,
+      step: prop.step as string | undefined,
       options,
       resource: resourceName,
       default: prop.default,
@@ -386,18 +391,18 @@ const childFields = computed<any[]>(() => {
 // matière…) sont proposées dans le choix des colonnes mais masquées au départ (`optional: "hide"`) :
 // éditées dans la cellule, elles déroulent toute leur liste et chaque ligne fait des centaines de
 // pixels de haut — la liste intégrée paraissait vide, les vraies valeurs hors de vue.
-const embeddedColumns = computed<any[]>(() => {
-  const byKey = new Map(childFields.value.map((f: any) => [f.key, f]));
-  const base = listColumns.value.length > 0
-    ? listColumns.value.map((col: any) => {
+const embeddedColumns = computed<ListPreviewColumn[]>(() => {
+  const byKey = new Map(childFields.value.map((f) => [f.key, f]));
+  const base: ListPreviewColumn[] = listColumns.value.length > 0
+    ? listColumns.value.map((col) => {
       const schemaField = byKey.get(col.key);
       return schemaField ? { ...schemaField, ...col } : { type: 'text', ...col, readOnly: true };
     })
-    : childFields.value.map((f: any) => (f.type === 'multiselect' ? { ...f, optional: 'hide' } : f));
+    : childFields.value.map((f) => (f.type === 'multiselect' ? { ...f, optional: 'hide' as const } : f));
   // `optional` (comme l'attribut d'une colonne de liste chez Odoo) : `hide`, colonne proposée dans
   // le choix des colonnes mais masquée au départ ; `show`, affichée et retirable.
-  const hasAggregates = base.some((c: any) => c.aggregator);
-  const columns = base.map(({ optional, ...c }: any) => ({
+  const hasAggregates = base.some((c) => c.aggregator);
+  const columns = base.map(({ optional, ...c }) => ({
     width: (c.type === 'number' || c.type === 'duration') ? 100 : 160,
     visible: optional !== 'hide',
     ...c,
@@ -409,11 +414,11 @@ const embeddedColumns = computed<any[]>(() => {
     ...(handle.value ? { sortable: false } : {}),
   }));
   if (!handle.value) return columns;
-  const schemaField = byKey.get(handle.value.key) || {};
+  const schemaField: Partial<FieldDef> = byKey.get(handle.value.key) || {};
   return [{
     ...schemaField,
     key: handle.value.key,
-    label: handle.value.label ?? (schemaField as any).label ?? $gettext('Ordre'),
+    label: handle.value.label ?? schemaField.label ?? $gettext('Ordre'),
     width: 72,
     visible: true,
     readOnly: true,
@@ -422,7 +427,7 @@ const embeddedColumns = computed<any[]>(() => {
   }, ...columns];
 });
 
-const embeddedWidgetParams = computed(() => ({
+const embeddedWidgetParams = computed<ListPreviewParams>(() => ({
   columns: embeddedColumns.value,
   listConfig: {
     ...(props.widgetParams?.listConfig || {}),
@@ -445,12 +450,12 @@ const embeddedWidgetParams = computed(() => ({
 // ListPreviewField résout les options de ses colonnes clé étrangère une seule fois, à sa création :
 // la recréer quand le jeu de colonnes change (schéma ou cache des options arrivés après coup).
 const embeddedKey = computed(() => embeddedColumns.value
-  .map((c: any) => `${c.key}:${c.options ? 'o' : ''}`)
+  .map((c) => `${c.key}:${c.options ? 'o' : ''}`)
   .join('|'));
 
 // GenericList suit chaque ligne par son `id` : une ligne sans id (valeur remise par le parent)
 // reçoit un id provisoire « new_… », la convention de la popin pour une ligne à créer.
-const embeddedRows = computed(() => draftRows.value.map((row: any, idx: number) => (
+const embeddedRows = computed(() => draftRows.value.map((row, idx) => (
   row.id === null || row.id === undefined ? { ...row, id: `new_${idx}` } : row
 )));
 
@@ -461,13 +466,13 @@ let newRowSeq = 0;
 // enregistrement réel pourrait porter (le serveur rattacherait alors CET enregistrement au lieu
 // d'en créer un). Elle reçoit donc un id « new_… » (création côté serveur) et les valeurs par
 // défaut du schéma, comme une ligne ajoutée dans la popin (GenericListModal::onAdd).
-function onEmbeddedChange(rows: any[]) {
-  const known = new Set(embeddedRows.value.map((r: any) => String(r.id)));
-  const next = rows.map((row: any) => {
+function onEmbeddedChange(rows: ListRow[]) {
+  const known = new Set(embeddedRows.value.map((r) => String(r.id)));
+  const next = rows.map((row) => {
     if (known.has(String(row.id))) return row;
     // Valeurs par défaut de la ligne : `context` du champ (`default_<champ>`, évalué sur la fiche),
     // puis celles du modèle.
-    const created: Record<string, any> = { ...row };
+    const created: ListRow = { ...row };
     for (const [key, value] of Object.entries(contextDefaults(props.widgetParams?.context, { model: props.parentRecord }))) {
       if (created[key] === null || created[key] === undefined) created[key] = value;
     }
@@ -491,30 +496,49 @@ function onEmbeddedChange(rows: any[]) {
 // par l'appelant directement dans field.options (ex: {value, label, classroom_id}, voir
 // CoursePopin.vue), pas seulement value/label. En mode formulaire, `obj` est la ligne brute
 // (draftRows), qui porte déjà tous ses champs.
-function isHighlighted(obj: any): boolean {
-  if (!props.highlightField || !props.highlightValues?.length || !obj) return false;
-  return props.highlightValues.some((v: any) => String(v) === String(obj[props.highlightField!]));
+function isHighlighted(obj: unknown): boolean {
+  if (!props.highlightField || !props.highlightValues?.length || !isRecord(obj)) return false;
+  return props.highlightValues.some((v) => String(v) === String(obj[props.highlightField!]));
 }
 
 // Valeur glissée d'une étiquette (voir la prop dragType) : null quand rien ne se glisse.
-function dragValueOf(obj: any): any {
-  if (!props.dragType || !props.dragField || !obj) return null;
+function dragValueOf(obj: unknown): unknown {
+  if (!props.dragType || !props.dragField || !isRecord(obj)) return null;
   return obj[props.dragField] ?? null;
 }
+
+// Nom d'une étiquette : l'option fournie par l'appelant, sinon le nom porté par la fiche
+// (`relation_names`), sinon celui de l'enregistrement lu par identifiant — en lot pour toute une page
+// de liste (services/relatedRecords.ts ; plus de ressource enfant chargée en entier, audit FRONT-1).
+function tagLabel(id: unknown, opt: { label?: string } | undefined): string {
+  return opt?.label ?? relationNameOf(props.parentRecord, props.field?.key, id)
+    ?? relatedRecord(props.field?.resource, id)?.display_name ?? String(id);
+}
+const tagIds = computed<number[]>(() => (props.liveSync
+  ? (Array.isArray(props.modelValue) ? props.modelValue : [])
+  : draftRows.value.map((row: { id?: unknown }) => row.id)).filter((id): id is number => typeof id === 'number'));
+watchEffect(() => {
+  const options = props.field?.options || [];
+  const unnamed = tagIds.value.filter((id) => !options.some((o: { value: unknown }) => String(o.value) === String(id))
+    && !relationNameOf(props.parentRecord, props.field?.key, id));
+  if (unnamed.length) requestRelatedRecords(props.field?.resource, unnamed);
+});
 
 const tags = computed(() => {
   const options = props.field?.options || [];
   if (props.liveSync) {
-    const ids = Array.isArray(props.modelValue) ? props.modelValue : [];
-    return ids.map((id: any) => {
-      const opt = options.find((o: any) => String(o.value) === String(id));
-      return { key: id, label: opt ? opt.label : String(id), highlighted: isHighlighted(opt), dragValue: dragValueOf(opt) };
+    // Mode liste : la valeur ne porte que des identifiants (lecture serveur, voir onResourceMutated).
+    const ids = (Array.isArray(props.modelValue) ? props.modelValue : []) as number[];
+    return ids.map((id) => {
+      const opt = options.find((o) => String(o.value) === String(id));
+      return { key: id, label: tagLabel(id, opt), highlighted: isHighlighted(opt), dragValue: dragValueOf(opt) };
     });
   }
-  return draftRows.value.map((row: any, idx: number) => {
-    if (typeof row.id === 'number') {
-      const opt = options.find((o: any) => String(o.value) === String(row.id));
-      return { key: row.id, label: opt ? opt.label : String(row.id), highlighted: isHighlighted(row), dragValue: dragValueOf(row) };
+  return draftRows.value.map((row, idx) => {
+    const id = row.id;
+    if (typeof id === 'number') {
+      const opt = options.find((o) => String(o.value) === String(id));
+      return { key: id, label: tagLabel(id, opt), highlighted: isHighlighted(row), dragValue: dragValueOf(row) };
     }
     return { key: `new_${idx}`, label: $gettext('Nouveau'), highlighted: false, dragValue: null };
   });

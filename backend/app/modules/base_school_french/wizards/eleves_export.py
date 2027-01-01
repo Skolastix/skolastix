@@ -14,19 +14,30 @@ réellement transmis à SIECLE.
 """
 import base64
 from datetime import date
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
-from backend.app.modules.base_school_french.models.eleves_export import build_import_eleves, export_filename, eligible_and_excluded_students, ElevesExportError
+from backend.app.core.html_text import callout_html, esc
+from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.modules.base_school.models.school import School
-from backend.app.core.models.system_setting import SystemSetting
-from backend.app.core.html_text import esc
-from backend.app.core.i18n import _, N_
+from backend.app.modules.base_school_french.models.eleves_export import (
+    ElevesExportError,
+    build_import_eleves,
+    eligible_and_excluded_students,
+    export_filename,
+)
 
-EXPERIMENTAL_NOTICE = (
-    '<div style="border-left:4px solid #3B82F6;background:#EFF6FF;padding:12px 16px;'
-    'border-radius:4px;margin-bottom:16px;">'
+if TYPE_CHECKING:
+    # Modèles vus avec les champs que leur ajoute ce module (core/modules/extension.py, « Typage »).
+    from backend.app.modules.base_school_french.models.school import SchoolFrench as School
+    from backend.app.modules.base_school_french.models.settings import SystemSettingSiecle as SystemSetting
+else:
+    from backend.app.core.models.system_setting import SystemSetting
+    from backend.app.modules.base_school.models.school import School
+
+# Encadré d'information de la première étape : texte marqué ici (N_), traduit à chaque lecture.
+EXPERIMENTAL_NOTICE = N_(
     "<p><strong>Fonction expérimentale.</strong> Le ministère de l'éducation nationale ne publie pas "
     "sur son site public les normes d'échange SIECLE, et l'auteur ne dispose d'aucun fichier "
     "d'exemple réel. Ce format est reconstitué à partir du code d'export de <strong>GEPI</strong>, "
@@ -37,7 +48,6 @@ EXPERIMENTAL_NOTICE = (
     "<p>Le fichier produit doit être réimporté manuellement dans SIECLE (menu Import de groupes "
     "d'élèves). Seuls les élèves déjà importés depuis SIECLE (identifiant SIECLE connu) et dont la "
     "date de naissance est renseignée sont exportables — les autres sont signalés ci-dessous.</p>"
-    "</div>"
 )
 
 
@@ -63,16 +73,15 @@ def _summary_rows(eligibles: list) -> list:
 
 
 def _preview_html(school: School, eligibles: list, exclus: list) -> str:
-    html = (
-        f"<p><strong>{esc(school.name)}</strong> — RNE {esc(school.uai)}.</p>"
-        f"<p>{len(eligibles)} élève(s) exportable(s).</p>"
-    )
+    html = "<p>" + _("<strong>{school}</strong> — RNE {uai}.", school=esc(school.name), uai=esc(school.uai)) + "</p>"
+    html += "<p>" + ngettext("{count} élève(s) exportable(s).", "{count} élève(s) exportable(s).",
+                             len(eligibles), count=len(eligibles)) + "</p>"
     if not school.student_end_date:
-        html += (
-            "<p style=\"color:#DC2626\"><strong>Génération impossible</strong> : la date de sortie "
-            "des élèves n'est pas renseignée sur la fiche établissement (nécessaire pour "
-            "DATE_FIN_GROUPE). Complétez-la avant de poursuivre.</p>"
-        )
+        html += '<p class="sk-danger-text">' + _(
+            "<strong>Génération impossible</strong> : la date de sortie des élèves n'est pas "
+            "renseignée sur la fiche établissement (nécessaire pour DATE_FIN_GROUPE). Complétez-la "
+            "avant de poursuivre."
+        ) + "</p>"
     if exclus:
         lignes = "".join(
             f"<li>{esc(s.first_name)} {esc(s.last_name)} : {esc(motif)}</li>"
@@ -80,10 +89,12 @@ def _preview_html(school: School, eligibles: list, exclus: list) -> str:
         )
         reste = len(exclus) - min(len(exclus), 20)
         if reste:
-            lignes += f"<li>… et {reste} autre(s)</li>"
-        html += (
-            f"<p><strong>{len(exclus)} élève(s) laissé(s) de côté</strong> :</p><ul>{lignes}</ul>"
-        )
+            lignes += "<li>" + ngettext("… et {count} autre(s)", "… et {count} autre(s)", reste, count=reste) + "</li>"
+        html += "<p>" + ngettext(
+            "<strong>{count} élève(s) laissé(s) de côté</strong> :",
+            "<strong>{count} élève(s) laissé(s) de côté</strong> :",
+            len(exclus), count=len(exclus),
+        ) + f"</p><ul>{lignes}</ul>"
     return html
 
 
@@ -115,7 +126,7 @@ class WizardElevesExport(TransientModel):
                     {"key": "info_html", "type": "html", "label": None},
                     {"key": "school_id", "label": N_("Établissement"), "resource": "schools"},
                 ],
-                "submitLabel": "Analyser",
+                "submitLabel": N_("Analyser"),
                 "rpc": "rpc_preview",
                 "rpcParams": {"school_id": "school_id"},
             },
@@ -137,7 +148,7 @@ class WizardElevesExport(TransientModel):
                         },
                     },
                 ],
-                "submitLabel": "Générer le fichier",
+                "submitLabel": N_("Générer le fichier"),
                 "rpc": "rpc_export",
                 "rpcParams": {"school_id": "school_id"},
             },
@@ -149,7 +160,7 @@ class WizardElevesExport(TransientModel):
                     {"key": "result_html", "type": "html", "label": " "},
                     {"key": "export_file", "label": N_("Fichier d'export"), "type": "binary"},
                 ],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
@@ -165,8 +176,8 @@ class WizardElevesExport(TransientModel):
         self.export_file = export_file
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        return [cls(id=1, info_html=EXPERIMENTAL_NOTICE)]
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
+        return [cls(id=1, info_html=callout_html("info", _(EXPERIMENTAL_NOTICE)))]
 
     @requires_access("write")
     def rpc_preview(self, db: Session, school_id=None) -> dict:
@@ -175,7 +186,8 @@ class WizardElevesExport(TransientModel):
         eligibles, exclus = eligible_and_excluded_students(db, school)
         prochain_num_envoi = SystemSetting.get_siecle_group_export_seq(db) + 1
         html = _preview_html(school, eligibles, exclus)
-        html += f"<p>Prochain numéro d'envoi (NUM_ENVOI) si vous générez le fichier : {prochain_num_envoi}.</p>"
+        html += "<p>" + _("Prochain numéro d'envoi (NUM_ENVOI) si vous générez le fichier : {number}.",
+                          number=prochain_num_envoi) + "</p>"
         return {
             "preview_html": html,
             "summary_rows": _summary_rows(eligibles),
@@ -202,14 +214,19 @@ class WizardElevesExport(TransientModel):
         SystemSetting.increment_siecle_group_export_seq(db)
 
         eligibles, exclus = eligible_and_excluded_students(db, school)
-        html = (
-            f"<p>Fichier généré pour <strong>{esc(school.name)}</strong> — RNE {esc(school.uai)}, "
-            f"année {esc(annee)}-{esc(annee + 1)}, envoi n°{num_envoi}.</p>"
-            f"<p>{len(eligibles)} élève(s) exporté(s).</p>"
-            "<p>Réimportez ce fichier dans SIECLE (menu Import de groupes d'élèves).</p>"
-        )
+        html = "<p>" + _(
+            "Fichier généré pour <strong>{school}</strong> — RNE {uai}, année {year}-{next_year}, envoi n°{number}.",
+            school=esc(school.name), uai=esc(school.uai), year=esc(annee), next_year=esc(annee + 1), number=num_envoi,
+        ) + "</p>"
+        html += "<p>" + ngettext("{count} élève(s) exporté(s).", "{count} élève(s) exporté(s).",
+                                 len(eligibles), count=len(eligibles)) + "</p>"
+        html += "<p>" + _("Réimportez ce fichier dans SIECLE (menu Import de groupes d'élèves).") + "</p>"
         if exclus:
-            html += f"<p>{len(exclus)} élève(s) laissé(s) de côté — voir l'étape précédente pour le détail.</p>"
+            html += "<p>" + ngettext(
+                "{count} élève(s) laissé(s) de côté — voir l'étape précédente pour le détail.",
+                "{count} élève(s) laissé(s) de côté — voir l'étape précédente pour le détail.",
+                len(exclus), count=len(exclus),
+            ) + "</p>"
 
         return {
             "result_html": html,

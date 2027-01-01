@@ -27,6 +27,7 @@ trajet non nul, un changement permis « aux pauses » ou un maximum de changemen
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import List, Optional
 
@@ -117,7 +118,7 @@ class _SiteResolver:
     def __init__(self, db: Session):
         from backend.app.modules.timetable_base.models.classroom import Classroom
         self.db = db
-        self.site_of_room = dict(db.execute(select(Classroom.id, Classroom.site_id)).all())
+        self.site_of_room = dict(db.execute(select(Classroom.id, Classroom.site_id)).tuples().all())
         self._leaves: dict[int, list[int]] = {}
 
     def _leaf_ids(self, classroom) -> list[int]:
@@ -184,15 +185,15 @@ def _triggered(db: Session) -> bool:
     return maximum is not None
 
 
-def gather_sites_data(db: Session, top_courses: list, divisions: list, timeslots: list) -> SitesData:
+def gather_sites_data(db: Session, top_courses: list, divisions: Sequence, timeslots: list) -> SitesData:
     """
     `top_courses` : les cours de premier niveau (ORM) que le moteur place ; `divisions` : les
     Division ORM ; `timeslots` : les TimeslotData déjà collectés (récréations, césure de midi).
     """
-    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.base_school.models.school import School
     from backend.app.modules.timetable_base.models.constraint import ResourceConstraint
     from backend.app.modules.timetable_base.models.site import CHANGE_MOMENT_BREAKS, SiteTravelTime
+    from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
     from backend.app.modules.timetable_solver.models.half_board_collection import resolve_half_board_mode
 
     data = SitesData()
@@ -207,8 +208,7 @@ def gather_sites_data(db: Session, top_courses: list, divisions: list, timeslots
         )
         for t in db.execute(select(SiteTravelTime).order_by(SiteTravelTime.from_site_id, SiteTravelTime.to_site_id)).scalars().all()
     ]
-    raw_step = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
-    step = int(raw_step) if raw_step and str(raw_step).isdigit() else 30
+    step = standard_timeslot_duration(db)
     data.step_minutes = step
     pauses = set()
     for ts in timeslots:
@@ -260,20 +260,30 @@ def gather_sites_data(db: Session, top_courses: list, divisions: list, timeslots
         for profile in student_profiles(db):
             profiles_by_division.setdefault(profile["division_id"], []).append(profile)
 
+    # Classes et parties de chaque cours (premier niveau et séances), lues une fois : `attended`
+    # passe tous les cours pour chaque classe ou profil, et relire les relations à chaque fois
+    # coûtait 1,4 s par construction du problème sur la démonstration (carte de chaleur comprise).
+    audience: dict[int, tuple[set[int], set[int], set[int]]] = {}
+    for top in top_courses:
+        for course in [top] + [leaf for leaf, _ in leaves_by_course[top.id] if leaf is not top]:
+            if course.id not in audience:
+                audience[course.id] = (_course_all_divisions(course), {d.id for d in course.divisions}, _course_class_parts(course))
+
     def attended(division_id: int, parts: Optional[set], added: set, removed: set) -> tuple:
         """Couples (cours de premier niveau, cours réel, décalage) suivis : la classe entière
         (`parts` None) suit tout cours qui touche la classe ; un profil, les cours de la classe
         entière et ceux de ses parties."""
-        result = []
+        result: list[tuple[int, int, int]] = []
         for top in top_courses:
             if top.id in removed:
                 continue
             leaves = leaves_by_course[top.id]
 
             def concerns(course) -> bool:
+                all_divisions, own_divisions, class_parts = audience[course.id]
                 if parts is None:
-                    return division_id in _course_all_divisions(course)
-                return division_id in {d.id for d in course.divisions} or bool(parts & _course_class_parts(course))
+                    return division_id in all_divisions
+                return division_id in own_divisions or bool(parts & class_parts)
 
             carried = [(leaf, offset) for leaf, offset in leaves if leaf is not top and concerns(leaf)]
             if carried:
@@ -290,7 +300,7 @@ def gather_sites_data(db: Session, top_courses: list, divisions: list, timeslots
         mode = data.mode_by_school.get(division.school_id, EVALUATION_MODE_DIVISION)
         real_profiles = profiles_by_division.get(division.id) if mode == EVALUATION_MODE_STUDENTS else None
         if real_profiles:
-            units = {}
+            units: dict[tuple, str] = {}
             for real in real_profiles:
                 key = attended(division.id, set(real["class_part_ids"]), set(real["added_course_ids"]), set(real["removed_course_ids"]))
                 units.setdefault(key, real["name"])

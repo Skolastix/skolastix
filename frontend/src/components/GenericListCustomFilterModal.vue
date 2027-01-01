@@ -65,18 +65,20 @@ import BaseModal from './BaseModal.vue';
 import BaseButton from './BaseButton.vue';
 import GenericListDomainGroupEditor from './GenericListDomainGroupEditor.vue';
 import * as api from '../services/api';
+import { errorMessage as describeError } from '../services/apiError';
+import type { CustomFilterRecord } from './list/listTypes';
 import { $gettext } from '../i18n';
 import {
   domainTreeToPrefix, prefixToDomainTree, isFieldFilterableInDomain, asFilterField, appendConditionWithAnd, operatorsForFieldType,
-  isDomainGroupNode, type DomainGroupNode, type DomainNode, type DomainConditionNode,
+  type DomainGroupNode, type DomainNode, type DomainConditionNode,
 } from '../utils/domain';
-import type { ResolveResourceFields } from '../utils/domainContext';
+import type { ResolveResourceFields } from '../utils/domain';
 
 interface FilterableField {
   key: string;
   label: string;
   type: string;
-  options?: Array<{ value: any; label: string }>;
+  options?: Array<{ value: unknown; label: string }>;
   resource?: string;
   parentField?: string;
 }
@@ -92,8 +94,6 @@ const props = defineProps<{
   appendField?: string | null;
   // Champs d'une autre ressource, pour le sous-filtre d'un « correspond à » (App.vue).
   resolveFields?: ResolveResourceFields | null;
-  // Charge les options des relations d'une ressource (listes déroulantes du sous-filtre).
-  ensureResourceOptions?: ((resource: string) => void) | null;
 }>();
 
 // Champ de valeur de la dernière condition de la racine : celle que appendConditionWithAnd ajoute.
@@ -104,9 +104,10 @@ const APPENDED_VALUE_SELECTOR = '.domain-group.is-root > .domain-child-row:last-
 function conditionForField(field: FilterableField): DomainConditionNode {
   // Texte et liste multiple : « contient » un bout de texte (nom d'usage pour une liste multiple).
   const operator = field.type === 'text' || field.type === 'multiselect' ? 'ilike' : operatorsForFieldType(field.type)[0];
-  let value: any = '';
+  let value: unknown = '';
   if (field.type === 'boolean') value = true;
-  else if (field.type === 'select') value = field.options?.[0]?.value ?? '';
+  // Liste de choix fixe : la première valeur ; une relation reste vide, choisie par la recherche.
+  else if (field.type === 'select') value = field.resource ? null : (field.options?.[0]?.value ?? '');
   else if (field.type === 'number' || field.type === 'duration') value = null;
   return { field: field.key, operator, value };
 }
@@ -114,7 +115,7 @@ function conditionForField(field: FilterableField): DomainConditionNode {
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
   (e: 'apply', domain: DomainNode): void;
-  (e: 'saved', record: any): void;
+  (e: 'saved', record: CustomFilterRecord): void;
 }>();
 
 const filterableFields = computed(() => props.fields.filter(isFieldFilterableInDomain).map(asFilterField));
@@ -147,33 +148,6 @@ watch(() => props.modelValue, (open) => {
   errorMessage.value = '';
 });
 
-// Sous-filtres « correspond à » présents : leurs listes déroulantes ont besoin des options des
-// relations de la ressource liée (chargées une seule fois par App.vue).
-function anyResources(node: DomainGroupNode, fields: FilterableField[], found: Set<string>) {
-  for (const child of node.children) {
-    if (isDomainGroupNode(child)) {
-      anyResources(child, fields, found);
-    } else if (child.operator === 'any') {
-      const resource = fields.find(f => f.key === child.field)?.resource;
-      if (resource) {
-        found.add(resource);
-        if (isDomainGroupNode(child.value)) anyResources(child.value, (props.resolveFields?.(resource) || []) as FilterableField[], found);
-      }
-    }
-  }
-}
-// À l'ouverture : les listes déroulantes des relations de la ressource elle-même, dont celles que la
-// liste n'a pas chargées (« Créé par » : les utilisateurs).
-watch(() => props.modelValue, (open) => {
-  if (open && props.resource) props.ensureResourceOptions?.(props.resource);
-}, { immediate: true });
-watch(tree, (value) => {
-  if (!props.ensureResourceOptions) return;
-  const found = new Set<string>();
-  anyResources(value, filterableFields.value, found);
-  found.forEach(resource => props.ensureResourceOptions?.(resource));
-});
-
 async function apply() {
   const domain = domainTreeToPrefix(tree.value);
   errorMessage.value = '';
@@ -185,14 +159,14 @@ async function apply() {
     }
     saving.value = true;
     try {
-      const record = await api.createGenericItem('custom_filters', {
+      const record = await api.createGenericItem<CustomFilterRecord>('custom_filters', {
         name: filterName.value.trim(),
         resource: props.resource,
         domain: JSON.stringify(domain),
         is_shared: isShared.value,
         is_auto_apply: isAutoApply.value,
       });
-      // Le parent (GenericList.vue::onCustomFilterSaved) coche déjà ce nouveau filtre nommé pour
+      // Le parent (list/useListFilters.ts::onCustomFilterSaved) coche déjà ce nouveau filtre nommé pour
       // représenter EXACTEMENT ce même domaine — émettre 'apply' en plus dupliquerait l'état en un
       // second indicateur redondant ("filtre personnalisé actif (non enregistré)") à côté du
       // premier, pour un seul et même domaine.
@@ -200,8 +174,8 @@ async function apply() {
       saving.value = false;
       emit('update:modelValue', false);
       return;
-    } catch (e: any) {
-      errorMessage.value = e?.message || $gettext('Échec de l\'enregistrement du filtre.');
+    } catch (e: unknown) {
+      errorMessage.value = describeError(e, $gettext('Échec de l\'enregistrement du filtre.'));
       saving.value = false;
       return;
     }

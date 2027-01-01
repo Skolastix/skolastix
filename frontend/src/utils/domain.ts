@@ -1,19 +1,27 @@
 // Domaine de filtre façon Odoo (arbre ET/OU) — MÊME format que `IrModelAccess.domain` côté backend
 // (voir backend/app/core/access_control.py) : liste de tuples préfixés, connecteurs '&'/'|'/'!'.
-// Portage volontairement partiel : contrairement au compilateur backend, celui-ci n'évalue que des
-// champs DIRECTS d'un objet JS déjà aplati (pas de chemin pointé multi-relations `a.b.c`, pas de
-// valeur magique `user.id`) — ce sont des concepts serveur/SQL sans équivalent simple sur les items
-// déjà chargés en mémoire par fetchAllGenericItems. Fonctions pures, sans dépendance Vue — même
-// esprit que services/urlState.ts.
-// Exception, une liste multiple (`teacher_ids`) : `ilike` (nom d'usage d'un enregistrement lié) et
-// `any` (sous-filtre sur les enregistrements liés) lisent les enregistrements liés dans un
-// DomainContext fourni par l'appelant (voir architecture.md § 15.AO).
+//
+// Depuis le temps 2 de SEP-5 (audit d'architecture, architecture.md § 15.AT), la RECHERCHE dans une
+// ressource est faite par le serveur (`compile_domain`) : ce module ne sert plus qu'à
+// - évaluer une condition sur UN enregistrement déjà en mémoire : conditions d'un formulaire en cours
+//   de saisie (champ masqué, obligatoire, en lecture seule — utils/fieldExpressions.ts, SEP-2),
+//   lignes d'une source « mémoire » (liste intégrée, assistant, ressource virtuelle), repli du
+//   comptage d'une tuile sur un champ que le serveur ne filtre pas ;
+// - représenter un domaine pour l'éditeur de filtre (arbre ET/OU ↔ notation préfixée).
+// Une dizaine d'opérateurs simples, sans tri, sans regroupement, sans relation traversée : pas de
+// chemin pointé `a.b.c`, pas de valeur magique `user.id`, et `any` (sous-filtre sur les enregistrements
+// liés) n'est évalué que par le serveur. Le jeu de cas commun (domain.parity.test.ts, rejoué contre
+// `compile_domain`) garde les deux évaluateurs d'accord. Fonctions pures, sans dépendance Vue.
 
 import { localDateOfTimestamp } from './date';
+import { isRecord } from './records';
+import { relationNamesOf } from './relationNames';
 
 export type DomainOperator = '=' | '!=' | '>' | '<' | '>=' | '<=' | 'in' | 'not in' | 'like' | 'ilike' | 'any';
 export type DomainConnector = '&' | '|' | '!';
-export type DomainCondition = [string, DomainOperator, any];
+// Valeur d'une condition : nombre, texte, booléen, liste d'identifiants, sous-domaine d'un `any`…
+// telle que le ui.json, l'URL ou l'éditeur de filtre la donnent.
+export type DomainCondition = [string, DomainOperator, unknown];
 export type DomainToken = DomainConnector | DomainCondition;
 // Domaine sérialisé (persisté/échangé avec le backend) : liste à plat de tokens préfixés — les
 // termes de haut niveau non consommés par un connecteur explicite sont implicitement combinés en ET
@@ -22,25 +30,28 @@ export type DomainNode = DomainToken[];
 
 export const DOMAIN_OPERATORS: DomainOperator[] = ['=', '!=', '>', '<', '>=', '<=', 'in', 'not in', 'like', 'ilike', 'any'];
 
-// Enregistrements liés d'un champ relationnel, par numéro : nom d'usage et enregistrement complet
-// (options du champ, `rawData` de fkOptionsCache), et le contexte de leur propre ressource pour un
-// `any` imbriqué.
-export interface RelatedRecord {
-  label: string;
-  record?: any;
+/** Un champ d'une autre ressource, tel que l'éditeur de filtre le présente (sous-filtre d'un `any`). */
+export interface RelatedFilterField {
+  key: string;
+  label?: string;
+  type?: string;
+  resource?: string;
+  dateTime?: boolean;
+  filterable?: boolean;
+  options?: Array<{ value: unknown; label: string }>;
 }
-export interface RelationLookup {
-  byId: Map<any, RelatedRecord>;
-  context?: DomainContext;
-}
+/** Champs d'une autre ressource (composables/useListFormScreen.ts::getFormFieldsConfig), pour le sous-filtre d'un `any`. */
+export type ResolveResourceFields = (resource: string) => RelatedFilterField[] | undefined;
+
+// Contexte d'évaluation : seulement la nature date-heure d'un champ.
 export interface DomainContext {
-  relation?: (field: string) => RelationLookup | undefined;
   // Champ date-heure (`dateTime`, horodatage du serveur en UTC : create_date…) : comparé par son
-  // JOUR en heure locale, comme une date — « = 28/12/2026 » trouve tout ce qui a été créé ce jour-là.
+  // JOUR en heure locale, comme une date — « = 28/12/2026 » trouve tout ce qui a été créé ce jour-là
+  // (même règle que composables/listData.ts::serverDomainOf pour le serveur).
   isDateTime?: (field: string) => boolean;
 }
 
-// Opérateurs pertinents selon le type de champ (voir FormField.type, GenericList.vue) — pilote le
+// Opérateurs pertinents selon le type de champ (voir FieldDef.type, GenericList.vue) — pilote le
 // sélecteur d'opérateur du constructeur de domaine (GenericListDomainGroupEditor.vue).
 export function operatorsForFieldType(type: string): DomainOperator[] {
   switch (type) {
@@ -78,31 +89,22 @@ export function asFilterField<T extends { type: string; dateTime?: boolean }>(fi
   return field.dateTime ? { ...field, type: 'date' } : field;
 }
 
-// Le sous-filtre d'un `any` : vrai si au moins un enregistrement lié le vérifie. Un enregistrement
-// lié introuvable (options pas encore chargées) ne vérifie rien.
-function evalAny(actual: any, field: string, value: any, ctx: DomainContext | undefined): boolean {
-  const ids = Array.isArray(actual) ? actual : (actual == null ? [] : [actual]);
-  const lookup = ctx?.relation?.(field);
-  if (!lookup) return false;
-  return ids.some((id) => {
-    const related = lookup.byId.get(id);
-    return !!related?.record && evaluateDomainStrict(related.record, value as DomainNode, lookup.context);
-  });
-}
-
-function evalCondition(item: any, field: string, op: DomainOperator, value: any, ctx?: DomainContext): boolean {
-  const raw = item ? item[field] : undefined;
+function evalCondition(item: unknown, field: string, op: DomainOperator, value: unknown, ctx?: DomainContext): boolean {
+  const raw = isRecord(item) ? item[field] : undefined;
   const actual = typeof raw === 'string' && ctx?.isDateTime?.(field) ? localDateOfTimestamp(raw) : raw;
-  if (op === 'any') return evalAny(actual, field, value, ctx);
+  // Sous-filtre sur les enregistrements liés : évalué par le serveur seulement (les enregistrements
+  // liés ne sont pas dans le navigateur) — ne vérifie rien ici.
+  if (op === 'any') return false;
   // Champ multiple (relation *_ids, liste d'identifiants) : sémantique d'Odoo — « = 12 » vaut
   // « contient 12 », « in [..] » vaut « en contient au moins un ».
   if (Array.isArray(actual)) {
     const wanted = Array.isArray(value) ? value : [value];
     if (op === 'ilike') {
-      // Nom d'usage d'au moins un enregistrement lié (Odoo : recherche par nom sur le modèle lié).
+      // Nom d'usage d'au moins un enregistrement lié (Odoo : recherche par nom sur le modèle lié) :
+      // celui que la ligne porte (`relation_names`, utils/relationNames.ts).
       const needle = String(value ?? '').toLowerCase();
-      const byId = ctx?.relation?.(field)?.byId;
-      return actual.some((id) => String(byId?.get(id)?.label ?? '').toLowerCase().includes(needle));
+      const names = relationNamesOf(item, field);
+      return actual.some((id) => String(names[String(id)] ?? '').toLowerCase().includes(needle));
     }
     switch (op) {
       case '=':
@@ -115,6 +117,9 @@ function evalCondition(item: any, field: string, op: DomainOperator, value: any,
         break;
     }
   }
+  // Borne d'une comparaison (> < >= <=) : nombre ou texte (date ISO), comparée nativement par
+  // JavaScript comme elle l'a toujours été ; la valeur d'un domaine n'est pas typée.
+  const bound = value as number | string;
   // `false` désigne aussi une valeur vide (notation Odoo : [["timeslot_id", "=", false]]).
   const isEmptyMatch = value === false && (actual === null || actual === undefined);
   switch (op) {
@@ -123,13 +128,13 @@ function evalCondition(item: any, field: string, op: DomainOperator, value: any,
     case '!=':
       return actual !== value && !isEmptyMatch;
     case '>':
-      return actual != null && actual > value;
+      return actual != null && actual > bound;
     case '<':
-      return actual != null && actual < value;
+      return actual != null && actual < bound;
     case '>=':
-      return actual != null && actual >= value;
+      return actual != null && actual >= bound;
     case '<=':
-      return actual != null && actual <= value;
+      return actual != null && actual <= bound;
     case 'in':
       return Array.isArray(value) && value.includes(actual);
     case 'not in':
@@ -149,7 +154,7 @@ function evalCondition(item: any, field: string, op: DomainOperator, value: any,
 // compilé en clause SQL. Lève une erreur sur un domaine structurellement invalide (jeton inconnu,
 // tuple malformé) — à l'appelant de décider du repli (voir evaluateDomain ci-dessous, qui absorbe
 // cette erreur pour ne jamais faire planter un filtrage en lot).
-function evalTerm(item: any, domain: DomainToken[], pos: number, ctx?: DomainContext): [boolean, number] {
+function evalTerm(item: unknown, domain: DomainToken[], pos: number, ctx?: DomainContext): [boolean, number] {
   const token = domain[pos];
   if (token === undefined) {
     throw new Error('Domaine de filtre incomplet.');
@@ -176,9 +181,8 @@ function evalTerm(item: any, domain: DomainToken[], pos: number, ctx?: DomainCon
 // Ne lève jamais : un domaine structurellement invalide (URL bricolée à la main, réponse serveur
 // corrompue) fait considérer l'item comme NON filtré (visible) plutôt que de casser tout le tableau
 // — un faux positif ponctuel est moins grave qu'une liste qui se vide silencieusement.
-// Même évaluation, sans filet : lève sur un domaine invalide (utilisé pour le sous-filtre d'un
-// `any`, dont l'erreur remonte ainsi jusqu'au filet de evaluateDomain).
-function evaluateDomainStrict(item: any, domain: DomainNode | null | undefined, ctx?: DomainContext): boolean {
+// Même évaluation, sans filet : lève sur un domaine invalide.
+export function evaluateDomainStrict(item: unknown, domain: DomainNode | null | undefined, ctx?: DomainContext): boolean {
   if (!domain || domain.length === 0) return true;
   let pos = 0;
   let result = true;
@@ -192,7 +196,7 @@ function evaluateDomainStrict(item: any, domain: DomainNode | null | undefined, 
   return result;
 }
 
-export function evaluateDomain(item: any, domain: DomainNode | null | undefined, ctx?: DomainContext): boolean {
+export function evaluateDomain(item: unknown, domain: DomainNode | null | undefined, ctx?: DomainContext): boolean {
   try {
     return evaluateDomainStrict(item, domain, ctx);
   } catch (e) {
@@ -210,7 +214,7 @@ export function evaluateDomain(item: any, domain: DomainNode | null | undefined,
 export interface DomainConditionNode {
   field: string;
   operator: DomainOperator;
-  value: any;
+  value: unknown;
 }
 
 export interface DomainGroupNode {
@@ -218,8 +222,9 @@ export interface DomainGroupNode {
   children: Array<DomainGroupNode | DomainConditionNode>;
 }
 
-export function isDomainGroupNode(node: DomainGroupNode | DomainConditionNode): node is DomainGroupNode {
-  return (node as DomainGroupNode).connector !== undefined;
+// Accepte aussi la valeur d'une condition (sous-filtre d'un `any` dans l'éditeur).
+export function isDomainGroupNode(node: unknown): node is DomainGroupNode {
+  return isRecord(node) && node.connector !== undefined;
 }
 
 function nodeToPrefix(node: DomainGroupNode | DomainConditionNode): DomainToken[] {
@@ -266,7 +271,8 @@ function parseTerm(domain: DomainToken[], pos: number): [DomainGroupNode | Domai
     throw new Error('Opérateur "!" non supporté par le constructeur visuel de filtre.');
   }
   const [field, operator, value] = token as DomainCondition;
-  if (operator === 'any') return [{ field, operator, value: prefixToDomainTree(value) }, pos + 1];
+  // Sous-filtre d'un `any` : un domaine préfixé (une autre forme fait échouer la lecture, comme avant).
+  if (operator === 'any') return [{ field, operator, value: prefixToDomainTree(value as DomainNode) }, pos + 1];
   return [{ field, operator, value }, pos + 1];
 }
 

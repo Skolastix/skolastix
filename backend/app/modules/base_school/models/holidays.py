@@ -1,9 +1,10 @@
 from datetime import date
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, Session
-from sqlalchemy import Integer, String, Date
+
+from sqlalchemy import Date, Integer, String
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains
-from backend.app.core.i18n import _, N_
 
 
 class Holidays(Base):
@@ -17,7 +18,7 @@ class Holidays(Base):
     """
     __tablename__ = "holidays"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Libellé"), "placeholder": N_("ex: Vacances de la Toussaint")})
     begin_date: Mapped[date] = mapped_column(Date, nullable=False, info={"label": N_("Date de début")})
     end_date: Mapped[date] = mapped_column(Date, nullable=False, info={"label": N_("Date de fin")})

@@ -29,6 +29,7 @@ import { ref } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+import { nextFromLocation } from '../utils/safeNext';
 
 // Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
 setPageScreen($gettext('Mot de passe maître — console d\'administration'));
@@ -38,7 +39,7 @@ const error = ref('');
 const submitting = ref(false);
 
 function nextUrl(): string {
-  return new URLSearchParams(window.location.search).get('next') || '/admin';
+  return nextFromLocation('/admin');
 }
 
 async function submit() {

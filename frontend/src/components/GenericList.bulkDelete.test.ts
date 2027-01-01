@@ -4,17 +4,19 @@
  * (bulkDelete) et que la suppression n'est pas désactivée ; elle émet les lignes sélectionnées.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef } from '../types/ui';
+import type { GenericListProps } from './list/listTypes';
 
 const ITEMS = [
   { id: 1, name: 'Salle 101' },
@@ -22,13 +24,13 @@ const ITEMS = [
   { id: 3, name: 'Salle 103' },
 ];
 
-async function monter(props: any = {}) {
+async function monter(props: Partial<GenericListProps> = {}) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
     props: {
       title: 'classrooms',
       columns: [{ key: 'name', label: 'Nom' }],
-      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as any,
+      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as FieldDef[],
       items: ITEMS,
       bulkDelete: true,
       ...props,
@@ -40,7 +42,7 @@ async function monter(props: any = {}) {
   return wrapper;
 }
 
-async function selectionner(wrapper: any, indexes: number[]) {
+async function selectionner(wrapper: VueWrapper, indexes: number[]) {
   const rows = wrapper.findAll('tr.body-tr');
   await rows[indexes[0]].trigger('click');
   for (const index of indexes.slice(1)) await rows[index].trigger('click', { ctrlKey: true });
@@ -48,7 +50,7 @@ async function selectionner(wrapper: any, indexes: number[]) {
 }
 
 // Ouvre le menu « Actions » s'il existe et rend l'entrée « Supprimer… » (téléportée dans <body>).
-async function entreeSupprimer(wrapper: any): Promise<HTMLButtonElement | undefined> {
+async function entreeSupprimer(wrapper: VueWrapper): Promise<HTMLButtonElement | undefined> {
   const menu = wrapper.find('.list-actions-menu');
   if (!menu.exists()) return undefined;
   await menu.find('button').trigger('click');

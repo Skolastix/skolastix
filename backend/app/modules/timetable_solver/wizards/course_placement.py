@@ -19,10 +19,11 @@ d'optimisation), replié sous « Paramètres avancés ».
 from typing import List, Optional
 
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.core.modules import ModelExtension
+
 from backend.app.core import db_registry
 from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import TransientModel, requires_access
+from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_solver.models.config import solver_config
 
@@ -68,7 +69,7 @@ class WizardCoursePlacement(TransientModel):
             {
                 # Pas de titre d'étape : il répétait le titre de la fenêtre (nom de l'action).
                 "id": "confirm",
-                "submitLabel": "Lancer le placement",
+                "submitLabel": N_("Lancer le placement"),
                 "isLast": True,
                 "startsBackgroundJob": True,
                 "rpc": "rpc_start_course_placement",
@@ -81,25 +82,25 @@ class WizardCoursePlacement(TransientModel):
                 },
                 "fields": [
                     # label None : bloc de texte sur toute la largeur, sans colonne d'étiquette.
-                    {"key": "intro_all_html", "type": "html", "label": None, "invisibleExpr": "!!model.active_ids"},
-                    {"key": "intro_selection_html", "type": "html", "label": None, "invisibleExpr": "!model.active_ids || model.origin === 'unplaced_panel'"},
+                    {"key": "intro_all_html", "type": "html", "label": None, "invisibleExpr": [["active_ids", "!=", False]]},
+                    {"key": "intro_selection_html", "type": "html", "label": None, "invisibleExpr": ["|", ["active_ids", "=", False], ["origin", "=", "unplaced_panel"]]},
                     # Ouvert depuis le volet des cours à placer de la grille (`origin`, branchement
                     # placeCourses de timetable_solver/solver.ts) : les cours du volet, sans sélection.
-                    {"key": "intro_unplaced_html", "type": "html", "label": None, "invisibleExpr": "!model.active_ids || model.origin !== 'unplaced_panel'"},
+                    {"key": "intro_unplaced_html", "type": "html", "label": None, "invisibleExpr": ["|", ["active_ids", "=", False], ["origin", "!=", "unplaced_panel"]]},
                     # La décision de l'assistant (sur une sélection), en deux boutons radio : les deux
                     # comportements écrits, celui par défaut coché — l'introduction n'a plus à
                     # expliquer une case (specs/archive/proposition_assistants_calcul.md § 8, variante B).
                     {"key": "soft_freeze", "label": N_("Les autres cours"), "type": "boolean", "widget": "radio",
-                     "options": SOFT_FREEZE_OPTIONS, "invisibleExpr": "!model.active_ids"},
+                     "options": SOFT_FREEZE_OPTIONS, "invisibleExpr": [["active_ids", "=", False]]},
                     {"key": "info_html", "type": "html", "label": None},
                     # Réglage du moteur, replié (archive/proposition_assistants_calcul.md) ; hors sélection,
                     # son seul champ est invisible et le pli n'est pas affiché du tout.
-                    {"type": "group", "string": N_("Paramètres avancés"), "foldable": True, "col": 1,
+                    {"type": "group", "label": N_("Paramètres avancés"), "foldable": True, "col": 1,
                      "summary": N_("arrêt après {max_no_progress_seconds} sans amélioration"),
                      "children": [
                          {"key": "max_no_progress_seconds", "label": N_("Arrêt si aucune amélioration pendant"), "type": "number",
                           "unitLabel": N_("s"), "min": 1, "max": solver_config.course_placement_ceiling_seconds,
-                          "invisibleExpr": "!model.active_ids"},
+                          "invisibleExpr": [["active_ids", "=", False]]},
                      ]},
                 ],
             },
@@ -117,7 +118,7 @@ class WizardCoursePlacement(TransientModel):
         self.info_html = info_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
         intro_all = "<p>" + _("Voulez-vous placer automatiquement l'ensemble des cours non placés ?") + "</p>"
         # Pas de question « Voulez-vous… ? » (le bouton « Lancer le placement » la pose) ni de renvoi
@@ -136,8 +137,8 @@ class WizardCoursePlacement(TransientModel):
     @requires_access("write")
     def rpc_start_course_placement(self, db: Session, course_ids: Optional[List[int]] = None,
                                    max_no_progress_seconds: Optional[int] = None, soft_freeze: bool = False) -> dict:
-        from backend.app.modules.timetable_solver.models.course_placement_solver import start_course_placement_async
         from backend.app.modules.timetable_solver.models.course_placement_common import movable_selected_course_ids
+        from backend.app.modules.timetable_solver.models.course_placement_solver import start_course_placement_async
         if course_ids is not None:
             course_ids = movable_selected_course_ids(db, course_ids)
             max_no_progress_seconds = check_selection_max_no_progress_seconds(max_no_progress_seconds)
@@ -177,6 +178,6 @@ class CourseSolverActions(ModelExtension):
             "resourceKey": "wizard_course_placements",
             "actionId": "start_course_placement",
             # Filtre d'affichage seulement : rpc_start_course_placement refait le contrôle.
-            "condition": "records.some(r => !r.is_pinned)",
+            "condition": [["is_pinned", "=", False]],
         },
     ]

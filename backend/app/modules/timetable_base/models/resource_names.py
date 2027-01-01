@@ -15,7 +15,8 @@ def resource_display_name(record, resource_type: Optional[str], resource_id: Opt
         return ""
     from backend.app.core.models.base import Base
     model = Base.registry._class_registry.get(resource_type)
-    if model is None or not hasattr(model, "__table__"):
+    # Une classe mappée (le registre range aussi des marqueurs de noms ambigus, sans table).
+    if not isinstance(model, type) or not hasattr(model, "__table__"):
         return ""
     target = session.get(model, resource_id)
     return target.display_name if target is not None else ""

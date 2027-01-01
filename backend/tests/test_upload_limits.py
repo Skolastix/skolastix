@@ -59,6 +59,91 @@ class TestContentLengthLimit:
         assert response.status_code == 413
 
 
+def _chunks(total: int, size: int = 64 * 1024):
+    """Corps envoyé par morceaux (`Transfer-Encoding: chunked`), donc SANS `Content-Length`."""
+    sent = 0
+    while sent < total:
+        part = min(size, total - sent)
+        sent += part
+        yield b"x" * part
+
+
+@pytest.fixture
+def reading_client():
+    """Routes qui LISENT leur corps — comme toutes les routes JSON de l'application."""
+    from pydantic import BaseModel
+    from starlette.requests import Request
+
+    class Payload(BaseModel):
+        identifier: str = ""
+
+    app = FastAPI()
+    app.add_middleware(ContentLengthLimitMiddleware)
+
+    @app.post("/api/auth/login/local")
+    def login(payload: Payload):
+        return {"status": "ok"}
+
+    @app.post("/api/raw")
+    async def raw(request: Request):
+        return {"size": len(await request.body())}
+
+    return TestClient(app)
+
+
+class TestBytesAreCounted:
+    """Audit d'architecture du 2026-12-29, SEC-4 « corps de requête sans plafond réel » : sans
+    `Content-Length`, le corps passait sans limite, lu en mémoire avant toute authentification."""
+
+    def test_a_chunked_body_over_the_limit_gets_a_413(self, reading_client):
+        response = reading_client.post("/api/auth/login/local", content=_chunks(3 * 1024 * 1024),
+                                       headers={"Content-Type": "application/json"})
+        assert response.status_code == 413
+        assert "1 Mo" in response.json()["detail"]
+
+    def test_a_chunked_body_over_the_limit_read_as_raw_bytes_gets_a_413(self, reading_client):
+        assert reading_client.post("/api/raw", content=_chunks(3 * 1024 * 1024)).status_code == 413
+
+    def test_a_chunked_body_within_the_limit_passes(self, reading_client):
+        response = reading_client.post("/api/raw", content=_chunks(512 * 1024))
+        assert response.status_code == 200
+        assert response.json() == {"size": 512 * 1024}
+
+    def test_reading_stops_at_the_limit(self):
+        """Au niveau ASGI : un en-tête qui ment (petit), des morceaux qui continuent — la lecture
+        s'arrête au premier morceau qui fait dépasser la limite, le reste n'est jamais demandé."""
+        import asyncio
+
+        requested = []
+
+        async def receive():
+            requested.append(1)
+            if len(requested) > 50:   # sans plafond, l'application lirait sans fin
+                raise RuntimeError("corps lu sans limite")
+            return {"type": "http.request", "body": b"x" * (256 * 1024), "more_body": True}
+
+        async def app(scope, receive, send):
+            while True:
+                await receive()
+
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {"type": "http", "method": "POST", "path": "/api/raw", "headers": [(b"content-length", b"10")]}
+        asyncio.run(ContentLengthLimitMiddleware(app)(scope, receive, send))
+        assert sent[0]["status"] == 413
+        assert len(requested) == 5   # 4 × 256 Ko = 1 Mo tout juste ; le 5e morceau dépasse
+
+    def test_the_real_login_route_refuses_before_authentication(self):
+        from backend.app.main import app
+
+        response = TestClient(app).post("/api/auth/login/local", content=_chunks(3 * 1024 * 1024),
+                                        headers={"Content-Type": "application/json", "X-Skolastix-Database": "timetable"})
+        assert response.status_code == 413
+
+
 class TestPerFieldMessage:
     def test_says_which_file_is_too_large(self):
         with pytest.raises(ValueError, match="Le fichier STS-web"):

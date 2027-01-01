@@ -11,11 +11,13 @@ l'assistant « Grille horaire » (avec la grille qu'il s'apprête à appliquer) 
 """
 from typing import Optional
 
-from sqlalchemy import JSON, Boolean, Integer, String, true as sa_true
+from sqlalchemy import JSON, Boolean, Integer, String
+from sqlalchemy import true as sa_true
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from backend.app.core.i18n import _, N_
-from backend.app.core.models.base import Base, constrains, exposed
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, constrains, exposed, zero_if_null
 from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
 
@@ -72,7 +74,7 @@ def half_board_balance_enabled(db: Session) -> bool:
 class HalfBoardService(Base):
     __tablename__ = "half_board_services"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Libellé"), "placeholder": N_("ex : 1er service")})
     start_minutes_after_midnight: Mapped[int] = mapped_column(Integer, nullable=False, info={
         "label": N_("Début"), "widget": "timeslot_picker",
@@ -97,10 +99,12 @@ class HalfBoardService(Base):
 
     __default_order__ = "start_minutes_after_midnight"
 
+    # Même calcul en Python et en SQL (`hybrid_property`) : l'heure de fin se trie et se filtre au
+    # serveur (architecture.md § 5.I).
     @exposed
-    @property
+    @hybrid_property
     def end_minutes_after_midnight(self) -> int:
-        return (self.start_minutes_after_midnight or 0) + (self.duration_minutes or 0)
+        return zero_if_null(self.start_minutes_after_midnight) + zero_if_null(self.duration_minutes)
 
     @exposed
     @property
@@ -109,7 +113,13 @@ class HalfBoardService(Base):
         end = format_minutes_as_hhmm(self.end_minutes_after_midnight)
         return f"{self.name} ({start}–{end})"
 
-    @exposed(info={"label": N_("Conforme à la grille"), "readOnly": True})
+    # Champ calculé STOCKÉ (core/models/stored.py) : filtrable au serveur (point à traiter du tableau
+    # de bord). Il dépend aussi de la grille — heures d'ouverture des jours (`GridDaySettings`) et pas
+    # horaire (paramètre système) — : toute écriture de ces deux modèles recalcule tous les services
+    # (quelques lignes).
+    @exposed(store=True, info={"label": N_("Conforme à la grille"), "readOnly": True},
+             depends=("start_minutes_after_midnight", "duration_minutes", "days_of_week", "for_divisions", "for_teachers"),
+             depends_models=("GridDaySettings", "SystemSetting"))
     @property
     def is_conform(self) -> bool:
         """Faux quand un changement de grille a rendu le service non conforme (tableau de bord)."""

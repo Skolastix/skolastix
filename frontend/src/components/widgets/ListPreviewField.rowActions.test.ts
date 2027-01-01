@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 
 const callInstanceMethod = vi.fn(async () => ({ status: 'ok', mutated: ['courses'] }));
-vi.mock('../../services/api', () => ({ callInstanceMethod: (...args: any[]) => callInstanceMethod(...(args as [])) }));
+vi.mock('../../services/api', () => ({ callInstanceMethod: (...args: unknown[]) => callInstanceMethod(...(args as [])) }));
 
 import ListPreviewField from './ListPreviewField.vue';
 
@@ -18,7 +18,7 @@ const PARAMS = {
   listConfig: { rowActions: [{ id: 'assign', label: 'Affecter', method: 'rpc_assign_staff_to_course' }] },
 };
 
-function monter(props: any = {}) {
+function monter(props: Partial<InstanceType<typeof ListPreviewField>['$props']> = {}) {
   return mount(ListPreviewField, {
     props: { modelValue: ROWS, widgetParams: PARAMS, parentResource: 'students', parentRecord: { id: 1 }, ...props },
     global: { stubs: { GenericList: true } },

@@ -6,14 +6,37 @@ application de notes aurait aussi besoin (qui enseigne quoi à qui).
 import enum
 import math
 import random
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
-from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import Base, constrains, exposed, related_field, requires_access, mark_as_copy
-from backend.app.modules.base_school.models.service import Service
-from backend.app.core.i18n import _, N_
+from typing import TYPE_CHECKING, Any, Optional, Protocol, cast
 
+from sqlalchemy import Boolean, Column, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy import false as sa_false
+from sqlalchemy.ext.hybrid import hybrid_property
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, constrains, exposed, mark_as_copy, related_field, requires_access
+from backend.app.core.modules import ModelExtension
+from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.timetable_preparation.models.mef import total_weekly_duration
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.division import Division
+
+
+class _PlanningGuards(Protocol):
+    """
+    Gardes de réentrance que ce fichier pose sur la session, comme celles du socle
+    (core/system_mode.py, `AmbientSession`) : lues par `getattr(db, nom, None)` (absentes d'une
+    session neuve), écrites par `_guards(db).nom = …`, typé.
+    """
+    _syncing_alignment_repartitions: bool
+    _syncing_reduced_pool_ids: Optional[set[int]]
+    _weekly_duration_sync_service_id: Optional[int]
+
+
+def _guards(db: Session) -> _PlanningGuards:
+    """La même session, vue avec les gardes de ce fichier (voir `_PlanningGuards`) pour les écrire."""
+    return cast(_PlanningGuards, db)
 
 # Divisions avec lesquelles une ServiceRepartition de type REDUCED mutualise son effectif réduit
 # (voir ServiceRepartition.shared_divisions / _sync_reduced_pool) — champ calculé et stocké
@@ -55,14 +78,14 @@ def _cleanup_orphaned_alignments(db: Session, alignment_ids: set[int]):
     unalign_bulk).
     """
     for alignment_id in alignment_ids:
-        remaining = db.query(Service).filter(Service.alignment_id == alignment_id).count()
+        remaining = db.query(Service).filter(_PlannedService.alignment_id == alignment_id).count()
         if remaining < 2:
             alignment = db.get(Alignment, alignment_id)
             if alignment:
                 alignment.delete(db)
 
 
-def _repartition_signature(service: "Service") -> frozenset:
+def _repartition_signature(service: "_PlannedService") -> frozenset:
     """
     Signature d'homogénéité utilisée pour valider/mirorer un Alignment — exclut désormais les
     lignes REDUCED : leur group_count dépend du pool de mutualisation (_sync_reduced_pool), qui
@@ -78,7 +101,7 @@ def _repartition_signature(service: "Service") -> frozenset:
     )
 
 
-def _sync_aligned_repartitions(db: Session, service: "Service"):
+def _sync_aligned_repartitions(db: Session, service: "_PlannedService"):
     """
     Propage le modèle de répartition FULL_CLASS/SPLIT de `service` vers tous les autres Service du
     même Alignment, en remplaçant leurs ServiceRepartition non-REDUCED par des copies des siennes
@@ -104,7 +127,7 @@ def _sync_aligned_repartitions(db: Session, service: "Service"):
     # de signature ci-dessous se ferait sur un état obsolète (un aller-retour supplémentaire aurait
     # alors semblé inutile alors qu'il ne l'était pas).
     db.expire(service, ["repartitions"])
-    siblings = db.query(Service).filter(Service.alignment_id == service.alignment_id, Service.id != service.id).all()
+    siblings = db.query(_PlannedService).filter(_PlannedService.alignment_id == service.alignment_id, Service.id != service.id).all()
     for sibling in siblings:
         db.expire(sibling, ["repartitions"])
     target_signature = _repartition_signature(service)
@@ -112,7 +135,7 @@ def _sync_aligned_repartitions(db: Session, service: "Service"):
     if not mismatched:
         return
 
-    db._syncing_alignment_repartitions = True
+    _guards(db)._syncing_alignment_repartitions = True
     try:
         reference_rows = [
             {"occurrence_count": r.occurrence_count, "duration_minutes": r.duration_minutes, "periodicity": r.periodicity.value, "group_type": r.group_type.value, "group_count": r.group_count}
@@ -126,7 +149,7 @@ def _sync_aligned_repartitions(db: Session, service: "Service"):
             for vals in reference_rows:
                 ServiceRepartition.create(db, {**vals, "service_id": sibling.id})
     finally:
-        db._syncing_alignment_repartitions = False
+        _guards(db)._syncing_alignment_repartitions = False
 
     # _recompute_service_weekly_durations (voir plus bas) ignore tout appel pendant que
     # db._syncing_alignment_repartitions est vrai — le miroir ci-dessus supprime puis recrée toutes
@@ -138,7 +161,7 @@ def _sync_aligned_repartitions(db: Session, service: "Service"):
         _recompute_service_weekly_durations(db, sibling)
 
 
-def _reduced_pool_services(db: Session, service: "Service") -> list["Service"]:
+def _reduced_pool_services(db: Session, service: "_PlannedService") -> list["_PlannedService"]:
     """
     Autres Service avec lesquels `service` mutualise son effectif réduit pour le calcul de
     group_count (voir spec.md « Mutualisation de l'effectif réduit ») — restreint aux services qui
@@ -161,15 +184,15 @@ def _reduced_pool_services(db: Session, service: "Service") -> list["Service"]:
     mutualize = SystemSetting.get_system_setting_value(db, "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT")
 
     if mutualize == "true":
-        candidates = db.query(Service).filter(
+        candidates = db.query(_PlannedService).filter(
             Service.discipline_id == service.discipline_id,
             Service.id != service.id,
         ).all()
     else:
         if not service.alignment_id:
             return []
-        candidates = db.query(Service).filter(
-            Service.alignment_id == service.alignment_id,
+        candidates = db.query(_PlannedService).filter(
+            _PlannedService.alignment_id == service.alignment_id,
             Service.subject_id == service.subject_id,
             Service.id != service.id,
         ).all()
@@ -180,7 +203,7 @@ def _reduced_pool_services(db: Session, service: "Service") -> list["Service"]:
     ]
 
 
-def _sync_reduced_pool(db: Session, service: "Service"):
+def _sync_reduced_pool(db: Session, service: "_PlannedService"):
     """
     Recalcule le group_count des ServiceRepartition REDUCED de `service` à partir de son pool de
     mutualisation (_reduced_pool_services), puis propage récursivement le même recalcul à chaque
@@ -192,11 +215,11 @@ def _sync_reduced_pool(db: Session, service: "Service"):
     même passe (contrairement à _generate_repartition_service, qui ne concerne qu'un seul service
     à la fois) — un booléen unique bloquerait le traitement légitime du service suivant du pool.
     """
-    processing = getattr(db, "_syncing_reduced_pool_ids", None)
+    processing: Optional[set[int]] = getattr(db, "_syncing_reduced_pool_ids", None)
     is_root_call = processing is None
-    if is_root_call:
+    if processing is None:
         processing = set()
-        db._syncing_reduced_pool_ids = processing
+        _guards(db)._syncing_reduced_pool_ids = processing
     if service.id in processing:
         return
     processing.add(service.id)
@@ -221,10 +244,10 @@ def _sync_reduced_pool(db: Session, service: "Service"):
     finally:
         processing.discard(service.id)
         if is_root_call:
-            db._syncing_reduced_pool_ids = None
+            _guards(db)._syncing_reduced_pool_ids = None
 
 
-def _generate_repartition_service(db: Session, service: "Service", group_type: "RepartitionGroupType", target_weekly_duration: int, group_count: int, shared_divisions: Optional[list] = None):
+def _generate_repartition_service(db: Session, service: "_PlannedService", group_type: "RepartitionGroupType", target_weekly_duration: int, group_count: int, shared_divisions: Optional[list] = None):
     """
     Implémente generate_repartitionService (voir spec.md, section « Synchronisation Service ↔
     ServiceRepartition ») : régénère les ServiceRepartition de type `group_type` de `service` à
@@ -246,7 +269,7 @@ def _generate_repartition_service(db: Session, service: "Service", group_type: "
     shared_division_ids = [d.id for d in shared_divisions] if shared_divisions else []
 
     previous_sync_id = getattr(db, "_weekly_duration_sync_service_id", None)
-    db._weekly_duration_sync_service_id = service.id
+    _guards(db)._weekly_duration_sync_service_id = service.id
     try:
         existing = db.query(ServiceRepartition).filter(
             ServiceRepartition.service_id == service.id,
@@ -282,10 +305,10 @@ def _generate_repartition_service(db: Session, service: "Service", group_type: "
                     "shared_division_ids": shared_division_ids,
                 })
     finally:
-        db._weekly_duration_sync_service_id = previous_sync_id
+        _guards(db)._weekly_duration_sync_service_id = previous_sync_id
 
 
-def _recompute_service_weekly_durations(db: Session, service: "Service"):
+def _recompute_service_weekly_durations(db: Session, service: "_PlannedService"):
     """
     Réciproque de _generate_repartition_service (voir spec.md) : recalcule les 3
     weekly_duration_*_minutes de `service` à partir de l'ensemble de ses ServiceRepartition
@@ -319,7 +342,7 @@ def _recompute_service_weekly_durations(db: Session, service: "Service"):
             totals[repartition.group_type] += repartition.duration_minutes * repartition.occurrence_count * periodicity_multiple
 
     previous_sync_id = getattr(db, "_weekly_duration_sync_service_id", None)
-    db._weekly_duration_sync_service_id = service.id
+    _guards(db)._weekly_duration_sync_service_id = service.id
     try:
         service.update(db, {
             "weekly_duration_full_class_minutes": int(round(totals[RepartitionGroupType.FULL_CLASS])),
@@ -327,7 +350,7 @@ def _recompute_service_weekly_durations(db: Session, service: "Service"):
             "weekly_duration_reduced_minutes": int(round(totals[RepartitionGroupType.REDUCED])),
         })
     finally:
-        db._weekly_duration_sync_service_id = previous_sync_id
+        _guards(db)._weekly_duration_sync_service_id = previous_sync_id
 
 
 class ServiceRepartition(Base):
@@ -339,8 +362,13 @@ class ServiceRepartition(Base):
     __tablename__ = "service_repartitions"
     # Jamais dupliqué seul (architecture.md § 15.AM) : une seule répartition par service, périodicité, regroupement et durée.
     __copyable__ = False
+    _unique = [
+        ("uq_service_repartitions_service_periodicity_group_duration",
+         ("service_id", "periodicity", "group_type", "duration_minutes"),
+         N_("Une répartition existe déjà pour ce service avec la même périodicité, le même type de regroupement et la même durée.")),
+    ]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     service_id: Mapped[int] = mapped_column(Integer, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Service")})
     occurrence_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Nombre d'occurrences"), "min": 1, "max": 20})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": N_("Durée"), "type": "duration"})
@@ -368,7 +396,11 @@ class ServiceRepartition(Base):
     weighted_need_weekly_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Besoin pondéré"), "type": "duration", "readOnly": True})
 
     # Relations de navigation
-    service: Mapped[Optional["Service"]] = relationship("Service", back_populates="repartitions")
+    if TYPE_CHECKING:
+        # Vu avec les champs que ce module ajoute au service (`ServicePlanning`, plus bas).
+        service: Mapped[Optional["ServicePlanning"]]
+    else:
+        service: Mapped[Optional["Service"]] = relationship("Service", back_populates="repartitions")
     mef_service_id = related_field("service", "mef_service_id", info={"label": N_("Service MEF d'origine"), "resource": "mef_services", "readOnly": True})
     # "Partagé avec les classes suivantes" (mutualisation REDUCED) — calculé et stocké, jamais
     # saisi manuellement (voir _sync_reduced_pool). readOnly : un payload IHM standard ne doit
@@ -379,18 +411,6 @@ class ServiceRepartition(Base):
     def validate_duration_multiple(self, db: Session):
         from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la répartition")
-
-    @constrains()
-    def _check_unique_service_periodicity_group_type_duration(self, db: Session):
-        duplicate = db.query(ServiceRepartition).filter(
-            ServiceRepartition.service_id == self.service_id,
-            ServiceRepartition.periodicity == self.periodicity,
-            ServiceRepartition.group_type == self.group_type,
-            ServiceRepartition.duration_minutes == self.duration_minutes,
-            ServiceRepartition.id != self.id,
-        ).first()
-        if duplicate:
-            raise ValueError(_("Une répartition existe déjà pour ce service avec la même périodicité, le même type de regroupement et la même durée."))
 
     @constrains()
     def _compute_name(self, db: Session):
@@ -494,7 +514,7 @@ class Alignment(Base):
         "#C7CEEA", "#FFDAC1", "#E2F0CB", "#B5B9FF", "#FFCBF2", "#F1FFC4",
     ]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code"), "placeholder": N_("ex: BARRETTE_LV2_3EME")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom"), "placeholder": N_("ex: Barrette LV2 - Niveau 3ème")})
     # nullable, SANS default SQL : un default de colonne serait repris tel quel par le schéma
@@ -504,7 +524,11 @@ class Alignment(Base):
     color: Mapped[Optional[str]] = mapped_column(String(7), nullable=True, info={"label": N_("Couleur"), "type": "color", "placeholder": N_("ex: #3498DB")})
 
     # Relations de navigation
-    services: Mapped[list["Service"]] = relationship("Service", back_populates="alignment", info={"label": N_("Services alignés")})
+    if TYPE_CHECKING:
+        # Vus avec les champs que ce module ajoute au service (`ServicePlanning`, plus bas).
+        services: Mapped[list["ServicePlanning"]]
+    else:
+        services: Mapped[list["Service"]] = relationship("Service", back_populates="alignment", info={"label": N_("Services alignés")})
 
     @classmethod
     def create(cls, db: Session, vals: dict):
@@ -522,7 +546,15 @@ class Alignment(Base):
         return super().create(db, vals)
 
 
-class ServicePlanning(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _ServiceExtension = Service
+else:
+    _ServiceExtension = ModelExtension
+
+
+class ServicePlanning(_ServiceExtension):
     __extends__ = Service
 
     # Action groupée exposée par GenericPivot (architecture.md section 15.L) : type "bulk_api",
@@ -530,20 +562,21 @@ class ServicePlanning(ModelExtension):
     # unique). condition s'évalue sur un tableau `records` (la sélection courante), pas un `record`
     # singulier. La vraie contrainte métier (répartition homogène) reste vérifiée côté serveur dans
     # align_bulk — cette condition n'est qu'un filtre d'affichage, pas l'autorité.
-    __actions__ = [
+    # Les actions du socle (« Réinitialiser depuis le MEF ») d'abord, puis l'alignement.
+    __actions__ = Service.__actions__ + [
         {
             "id": "align_bulk",
             "label": N_("Aligner"),
             "type": "bulk_api",
             "icon": "fa-link",
-            "condition": "records.length >= 2"
+            "condition": {"min_records": 2}
         },
         {
             "id": "unalign_bulk",
             "label": N_("Désaligner"),
             "type": "bulk_api",
             "icon": "fa-unlink",
-            "condition": "records.some(r => r.alignment_id)"
+            "condition": [["alignment_id", "!=", False]]
         }
     ]
     alignment_id = mapped_column(Integer, ForeignKey("alignments.id", ondelete="SET NULL"), nullable=True, info={"after": ["election_method_id", "discipline_id"], "label": N_("Alignement")})
@@ -612,7 +645,7 @@ class ServicePlanning(ModelExtension):
     def _check_alignment_repartition_match(self, db: Session):
         if not self.alignment_id:
             return
-        siblings = db.query(Service).filter(Service.alignment_id == self.alignment_id, Service.id != self.id).all()
+        siblings = db.query(_PlannedService).filter(_PlannedService.alignment_id == self.alignment_id, Service.id != self.id).all()
         for sibling in siblings:
             if _repartition_signature(sibling) != _repartition_signature(self):
                 raise ValueError(_("Tous les services d'un même alignement doivent partager le même modèle de répartition."))
@@ -624,12 +657,11 @@ class ServicePlanning(ModelExtension):
         # n'a lui-même changé sur ce Service précis.
         _sync_reduced_pool(db, self)
 
-    @exposed(info={"type": "duration", "readOnly": True, "after": "display_name"})
-    @property
+    # Même calcul en Python et en SQL (`hybrid_property`, architecture.md § 5.I).
+    @exposed(info={"label": N_("Durée hebdo totale"), "type": "duration", "readOnly": True, "after": "display_name", "aggregator": "sum"})
+    @hybrid_property
     def total_weekly_duration_minutes(self) -> int:
-        return (self.weekly_duration_full_class_minutes or 0) \
-            + (self.weekly_duration_reduced_minutes or 0) \
-            + (self.weekly_duration_split_minutes or 0)
+        return total_weekly_duration(self)
 
     @classmethod
     @requires_access("write")
@@ -684,3 +716,11 @@ class ServicePlanning(ModelExtension):
         _cleanup_orphaned_alignments(db, old_alignment_ids)
         return {"unaligned_count": len(services)}
 
+
+# Le service vu avec les champs que ce module lui ajoute, pour les fonctions de ce fichier, écrites
+# plus haut : pour mypy, l'extension ; à l'exécution, `Service` lui-même, qui porte ces champs dès
+# que le module est chargé (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _PlannedService = ServicePlanning
+else:
+    _PlannedService = Service

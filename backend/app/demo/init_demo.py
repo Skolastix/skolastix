@@ -1,8 +1,11 @@
 import argparse
 from datetime import date
 from pathlib import Path
+from typing import Optional
+
 from argon2 import PasswordHasher
 from sqlalchemy import text
+
 from backend.app.core.database import SessionLocal
 from backend.app.core.init_db import init_prod_data
 from backend.app.core.richtext import sanitize_richtext
@@ -66,9 +69,9 @@ def seed_demo_data():
     """
     init_prod_data()
     print("[SEED DEMO] Ajout du jeu d'essai de démonstration...")
-    from backend.app.modules.timetable_base.models.timeslot import Timeslot
     from backend.app.demo.emp_sts_courses import import_emp_sts
     from backend.app.demo.sts_imports import import_siecle, import_sts, upload
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
     # Mode système : script hors requête, la session n'est liée à aucun utilisateur.
     db = SessionLocal()
@@ -161,11 +164,19 @@ def seed_demo_data():
         db.execute(text(
             f"UPDATE subjects SET is_specialty = TRUE WHERE code_nomenclature IN ({', '.join(repr(c) for c in LYCEE_SPECIALTY_CODES)})"
         ))
+        # Seuils des groupes de spécialité (Pré-rentrée › 1. Besoins › Groupes de spécialité) : une
+        # ligne par spécialité demandée et par niveau, effectif max par défaut — l'action
+        # « Ajouter les spécialités demandées » de l'écran. Les groupes eux-mêmes viennent des flux.
+        from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
+        print(f"  {SpecialtyGroupConfig.add_requested_specialties(db)['created_count']} lignes de seuils de spécialité")
         # Matières enseignées et matière préférée (pré-saisie de l'assistant de décomposition de
-        # cours) : celles des cours de chaque enseignant, la plus lourde en préférée.
+        # cours) : celles des cours de chaque enseignant, la plus lourde en préférée. Ici comme
+        # pour les budgets et les besoins de salle ci-dessous, seuls les cours réels comptent : un
+        # cours composé (barrette, emp_sts_courses.py) reprend les ressources de ses enfants.
         rows = db.execute(text(
             "SELECT ct.teacher_id, c.subject_id, SUM(c.duration_minutes) FROM course_teachers ct "
-            "JOIN courses c ON c.id = ct.course_id GROUP BY ct.teacher_id, c.subject_id ORDER BY ct.teacher_id, 3 DESC"
+            "JOIN courses c ON c.id = ct.course_id WHERE c.is_composed = FALSE "
+            "GROUP BY ct.teacher_id, c.subject_id ORDER BY ct.teacher_id, 3 DESC"
         )).all()
         preferred = {}
         for teacher_id, subject_id, _minutes in rows:
@@ -176,12 +187,19 @@ def seed_demo_data():
         # Budgets TRMD : par établissement et discipline, les heures des cours, arrondies.
         budgets = db.execute(text(
             "SELECT c.school_id, sub.discipline_id, SUM(c.duration_minutes * CASE WHEN c.week_type = 'W' THEN 1.0 ELSE 0.5 END) / 60.0 "
-            "FROM courses c JOIN subjects sub ON sub.id = c.subject_id WHERE sub.discipline_id IS NOT NULL GROUP BY 1, 2"
+            "FROM courses c JOIN subjects sub ON sub.id = c.subject_id WHERE sub.discipline_id IS NOT NULL AND c.is_composed = FALSE GROUP BY 1, 2"
         )).all()
         for school_id, discipline_id, hours in budgets:
             db.execute(text(
                 "INSERT INTO trmd_budgets (school_id, discipline_id, allocated_hp, allocated_hsa, allocated_posts) VALUES (:s, :d, :hp, 2.0, :posts)"
             ), {"s": school_id, "d": discipline_id, "hp": round(float(hours)), "posts": round(float(hours) / 18, 1)})
+        # DHG de chaque établissement (écran « TRMD et dotation ») : la somme de sa ventilation par
+        # discipline (heures postes + HSA), dont HSA, et 10 h d'IMP.
+        db.execute(text(
+            "UPDATE schools SET dhg_total_minutes = COALESCE((SELECT ROUND(SUM(allocated_hp + allocated_hsa) * 60) FROM trmd_budgets b WHERE b.school_id = schools.id), 0), "
+            "dhg_hsa_minutes = COALESCE((SELECT ROUND(SUM(allocated_hsa) * 60) FROM trmd_budgets b WHERE b.school_id = schools.id), 0), "
+            "dhg_imp_minutes = 600"
+        ))
         db.commit()
 
         # Personnels non enseignants, quatre par établissement.
@@ -294,7 +312,7 @@ def seed_demo_data():
             db.execute(text(
                 "INSERT INTO course_classroom_requirements (course_id, classroom_id, quantity) "
                 "SELECT c.id, :g, 1 FROM courses c JOIN subjects s ON s.id = c.subject_id "
-                f"WHERE c.school_id = :school AND s.code_nomenclature {'NOT IN' if exclude else 'IN'} ({codes})"
+                f"WHERE c.school_id = :school AND c.is_composed = FALSE AND s.code_nomenclature {'NOT IN' if exclude else 'IN'} ({codes})"
             ), {"g": group_id, "school": school_id})
 
         # Collège. Ses groupes suivent l'emploi du temps placé du fichier emp_sts : jusqu'à 19 cours
@@ -355,6 +373,17 @@ def seed_demo_data():
             "INSERT INTO site_travel_times (from_site_id, to_site_id, duration_minutes, teacher_change_moment, division_change_moment) "
             "VALUES (:a, :b, 10, 'anytime', 'anytime')"
         ), {"a": min(clg_site_id, lyc_site_id), "b": max(clg_site_id, lyc_site_id)})
+        db.commit()
+
+        # 5 bis. Cours composés laissés non décomposés -------------------------------------------
+        # La moitié des barrettes de chaque établissement redevient un seul cours qui porte toutes
+        # les ressources de ses séances, sans séance (le « cours complexe non précisé » d'un import
+        # d'EDT) : la démonstration montre les deux états, et l'assistant « Décomposer le cours » a
+        # de quoi travailler. Après les étapes 4 et 5, qui lisent les cours réels (matières des
+        # enseignants, budgets TRMD, besoins de salle, sommés sur le cours non décomposé).
+        from backend.app.demo.emp_sts_courses import leave_half_undecomposed
+        for school_id, label in ((clg_id, "collège"), (lyc_id, "lycée")):
+            print(f"  {leave_half_undecomposed(db, school_id)} cours composés laissés non décomposés ({label})")
         db.commit()
 
         # 6. Élèves détachés et aménagements d'emploi du temps (spec.md, section du même nom) ------
@@ -418,7 +447,45 @@ def seed_demo_data():
         add_line(upe2a_student, class_french_course, "NOT_FOLLOWED", begin=SCHOOL_YEAR_START, comment="Remplacé par le FLS")
         db.commit()
 
-        # 7. Calendrier des semaines, contraintes entre matières -----------------------------------
+        # 7. Élèves à regrouper ou à séparer (Pré-rentrée › Élèves) --------------------------------
+        # Contraintes nominatives dures de l'assistant « Affecter les élèves aux classes ». Il ne
+        # place que les élèves sans classe, mais ceux déjà placés comptent dans les contraintes :
+        # aucune ne contredit donc la répartition importée. Six cas sur quatre niveaux, bâtis sur
+        # des élèves que le jeu met déjà en scène : en 6e, les jumeaux du flux SIECLE (même nom,
+        # même date de naissance, déjà en classes différentes), l'élève ULIS de 6E1 et les deux
+        # nouveaux inscrits — l'assistant met Tom NOUVEAU en 6E1 et Inès NOUVELLE hors de 6E2. Par
+        # l'ORM : la contrainte exige au moins deux élèves (StudentGroupingConstraint).
+        from backend.app.modules.timetable_preparation.models.student_grouping_constraint import (
+            StudentGroupingConstraint,
+        )
+
+        def student_id(first_name: str, last_name: str, div_code: Optional[str]) -> int:
+            return db.execute(text(
+                "SELECT s.id FROM students s LEFT JOIN divisions d ON d.id = s.division_id "
+                "WHERE s.first_name = :fn AND s.last_name = :ln AND COALESCE(d.code, '') = :code"
+            ), {"fn": first_name, "ln": last_name, "code": div_code or ""}).scalar_one()
+
+        for name, constraint_type, notes, members in (
+            ("Jumeaux LEROY", "separate", "Demande de la famille : classes différentes.",
+             (("Louise", "LEROY", "6E2"), ("Baptiste", "LEROY", "6E5"))),
+            ("Aide humaine mutualisée", "group", "Même AESH (Nora Benali) : notification MDPH en cours pour le nouvel inscrit.",
+             (ulis_student, ("Tom", "NOUVEAU", None))),
+            ("Conflit signalé par l'école", "separate", "Signalement de l'école élémentaire, suivi par la CPE.",
+             (("Inès", "NOUVELLE", None), ("Louise", "LEROY", "6E2"))),
+            ("Groupe à disperser", "separate", "Même classe de 6e l'an dernier, avis du conseil de classe : à ne pas remettre ensemble.",
+             (("Rose", "CHEVALIER", "5E1"), ("Ethan", "LEFEBVRE", "5E2"), ("Hugo", "MOREAU", "5E3"))),
+            ("Tutorat entre pairs", "group", "Élève tuteur et élève tutoré : même classe pour le tutorat.",
+             (("Nina", "PETIT", "4E3"), ("Noah", "NGUYEN", "4E3"))),
+            ("Sportifs de haut niveau", "group", "Pôle espoir natation : aménagement d'horaires commun, entraînements les mardis et jeudis après-midi.",
+             (("Louise", "HENRY", "1G1"), ("Hugo", "DAVID", "1G1"), ("Jules", "ROUX", "1G1"))),
+        ):
+            StudentGroupingConstraint.create(db, {
+                "name": name, "constraint_type": constraint_type, "notes": notes,
+                "student_ids": [member if isinstance(member, int) else student_id(*member) for member in members],
+            })
+        db.commit()
+
+        # 8. Calendrier des semaines, contraintes entre matières -----------------------------------
         # Calendrier : un lundi par semaine ouvrée, étiqueté A et B en alternance, vacances sautées.
         # Par l'ORM : la génération est un algorithme, ses contrôles (hors année, en vacances)
         # doivent s'appliquer.
@@ -459,7 +526,7 @@ def seed_demo_data():
             ), {"c": arts_techno_id, "code": division_code})
         db.commit()
 
-        # 8. Compte de connexion locale de démonstration (voir architecture.md, provider "local")
+        # 9. Compte de connexion locale de démonstration (voir architecture.md, provider "local")
         # — identifiants en clair UNIQUEMENT ici, dans un jeu de démo : le hash Argon2id est calculé
         # au moment du seed, jamais stocké en clair. Mot de passe conforme à la politique de
         # robustesse (UserIdentityProvider._validate_password_strength, models/user.py) : ce seed
@@ -486,10 +553,14 @@ def seed_demo_data():
         # Droits complets (groupes du socle « Export de données » et « Import de données », qu'Admin
         # implique — architecture.md § 29), puis identifiants externes des lignes insérées ci-dessus
         # en SQL brut, qui contourne leur attribution à la création.
-        from backend.app.core.modules.security import sync_rights
         from backend.app.core.data_exchange.external_ids import backfill_external_ids
+        from backend.app.core.models.stored import recompute_stored_fields
+        from backend.app.core.modules.security import sync_rights
         sync_rights(db)
         backfill_external_ids(db.connection())
+        # Champs calculés stockés (effectifs, heures des enseignants…, core/models/stored.py) : les
+        # insertions en SQL brut ci-dessus contournent l'ORM, qui les tient à jour d'ordinaire.
+        recompute_stored_fields(db)
         db.commit()
 
         counts = {table: db.execute(text(f"SELECT count(*) FROM {table}")).scalar()

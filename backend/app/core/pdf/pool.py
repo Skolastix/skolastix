@@ -50,13 +50,14 @@ import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 
+from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.i18n import N_, _
 from backend.app.core.pdf import worker
-from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)
 
 
-class PrintUnavailableError(Exception):
+class PrintUnavailableError(AppError):
     """Impression impossible pour une raison passagère ou de fonctionnement du serveur — jamais
     une erreur de la demande elle-même. Le message est déjà traduit (voir core/i18n)."""
 
@@ -64,15 +65,18 @@ class PrintUnavailableError(Exception):
 class PrintQueueFullError(PrintUnavailableError):
     """Trop d'impressions en attente (503) : SEUL cas passager, que l'interface présente comme une
     simple information (« réessayez dans un instant »)."""
+    code = declare_error_code("PRINT_QUEUE_FULL", 503, N_("Trop d'impressions en cours : réessayez dans un instant."))
 
 
 class PrintTimeoutError(PrintUnavailableError):
     """Conversion plus longue que `printing.timeout_seconds` (504) : la relancer échouerait de la
     même façon, ce n'est donc pas un 503."""
+    code = declare_error_code("PRINT_TIMEOUT", 504, N_("La génération du document a pris trop de temps."))
 
 
 class PrintEngineError(PrintUnavailableError):
     """Le processus d'impression a échoué deux fois de suite sur cette conversion (500)."""
+    code = declare_error_code("PRINT_ENGINE_ERROR", 500, N_("L'impression a échoué."))
 
 
 class PrintPool:

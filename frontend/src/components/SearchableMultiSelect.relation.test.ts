@@ -11,9 +11,9 @@ vi.mock('../services/screens', () => ({ loadScreens: vi.fn(async () => []), scre
 vi.mock('../services/api', () => ({
   fetchGenericList: vi.fn(),
   createGenericItem: vi.fn(),
-  apiFetch: vi.fn(async (url: string) => ({
+  apiFetch: vi.fn(async () => ({
     ok: true,
-    json: async () => (url.includes('/display_name') ? { display_name: 'Partie supprimée' } : { parts: { read: true, write: true, create: false, unlink: true } }),
+    json: async () => ({ parts: { read: true, write: true, create: false, unlink: true } }),
   })),
 }));
 
@@ -24,7 +24,7 @@ const OPTIONS = [
 ];
 
 let w: VueWrapper | null = null;
-function monter(props: Record<string, any> = {}) {
+function monter(props: Partial<InstanceType<typeof SearchableMultiSelect>['$props']> = {}) {
   w = mount(SearchableMultiSelect, {
     props: { modelValue: [1], options: OPTIONS, relation: { resource: 'parts' }, ariaLabel: 'Parties', ...props },
     global: { stubs: { GenericListModal: true } },
@@ -61,16 +61,15 @@ describe('SearchableMultiSelect — many2many', () => {
     expect(tag.attributes('style')).toContain('--tag-fg: #FFFFFF');
   });
 
-  it('affiche une valeur hors liste au lieu de la masquer', async () => {
-    vi.useFakeTimers();
-    monter({ modelValue: [1, 42] });
-    await vi.advanceTimersByTimeAsync(500);
-    vi.useRealTimers();
+  it('affiche une valeur hors liste au lieu de la masquer, avec le nom lu dans la ligne', async () => {
+    monter({ modelValue: [1, 42, 43], relation: { resource: 'parts', labels: { '42': 'Partie supprimée' } } });
     await flushPromises();
     const tags = w!.findAll('.tag-badge');
-    expect(tags).toHaveLength(2);
+    expect(tags).toHaveLength(3);
     expect(tags[1].text()).toContain('Partie supprimée');
     expect(tags[1].classes()).toContain('is-out-of-list');
+    // Sans nom connu : « Élément n° 43 », jamais « … » en attente d'une requête.
+    expect(tags[2].text()).toContain('Élément n° 43');
   });
 
   it('sans relation, garde le comportement d\'origine (cocher sans fermer)', async () => {

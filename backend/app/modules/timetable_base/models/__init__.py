@@ -1,3 +1,8 @@
+# ruff: noqa: I001
+# Ordre des imports voulu, à ne pas trier : c'est l'ordre d'enregistrement des modèles. Il fixe
+# l'ordre de définition des tables (`Base.metadata.tables`), que suit la suppression en cascade
+# (`_cascade_delete_dependents`, core/models/base.py), et l'ordre de déclaration des paramètres
+# système (`system_settings` avant `half_board` : ordre de la page Réglages).
 """
 Modèles du module `timetable_base`. Chaque fichier est importé explicitement — rien n'est découvert
 automatiquement (un test vérifie qu'aucun fichier qui définit un modèle, une extension, un

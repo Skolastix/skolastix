@@ -1,14 +1,28 @@
 import logging
 import sqlite3
 import threading
+import types
 import unicodedata
-from typing import Optional
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
-from sqlalchemy import DateTime, ForeignKey, String, event, select, func
-from sqlalchemy.engine import Engine
-from sqlalchemy.ext.hybrid import hybrid_property
+import weakref
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
-from backend.app.core.i18n import _, N_
+from typing import TYPE_CHECKING, Any, ClassVar, Iterator, Optional, Sequence, cast
+
+from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Table, UniqueConstraint, event, func, select
+from sqlalchemy import Enum as SqlEnum
+from sqlalchemy import inspect as _sa_inspect
+from sqlalchemy.engine import Connection, CursorResult, Engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.hybrid import hybrid_property
+from sqlalchemy.orm import DeclarativeBase, Mapped, Mapper, Session, declared_attr, mapped_column
+from sqlalchemy.sql import Executable, FromClause
+
+from backend.app.core.errors import ACCESS_DENIED, UNSUPPORTED_OPERATION, AppError, FieldValidationError
+from backend.app.core.i18n import N_, _
+from backend.app.core.images import binary_field_companions
+from backend.app.core.models.bounds import check_field_bounds
+from backend.app.core.models.stored import declare_stored_fields, is_stored, stored_fields
+from backend.app.core.models.unique import add_unique_table_args, register_unique_rules, unique_violation_error
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +33,49 @@ logger = logging.getLogger(__name__)
 # parce qu'une base créée en locale C trierait sinon octet par octet. Sous SQLite, une collation du
 # même nom est déclarée à chaque connexion (ci-dessous), pour que la même requête marche partout.
 UNACCENTED_COLLATION = "und-x-icu"
+
+
+def model_mapper(model: type) -> Mapper[Any]:
+    """
+    Mapper SQLAlchemy d'une classe de modèle : `sqlalchemy.inspect(model)`, typé. Les annotations
+    de SQLAlchemy rendent `Optional[Any]` pour une classe qui ne se déclare pas inspectable (un
+    `type` quelconque, `type[CRUDMixin]`) ; `raiseerr=True`, la valeur par défaut, écrit
+    explicitement, choisit la bonne surcharge — même appel, même exception
+    (`NoInspectionAvailable`) pour une classe non mappée.
+    """
+    return _sa_inspect(model, raiseerr=True)
+
+
+def sql_table(selectable: Optional[FromClause]) -> Table:
+    """
+    `Table` derrière une classe mappée (`Model.__table__`) ou une table d'association
+    (`relationship.secondary`). SQLAlchemy les annote `FromClause` (une classe peut être mappée sur
+    une jointure, une association passer par une requête), qui n'a ni `insert`, ni `update`, ni
+    `delete` ; ici, ce sont toujours des tables — vérifié plutôt que supposé.
+    """
+    assert isinstance(selectable, Table), f"table attendue, reçu {selectable!r}"
+    return selectable
+
+
+def string_length(column: Any) -> int:
+    """
+    Longueur `n` déclarée par une colonne `String(n)` (`Model.__table__.c.<nom>`). SQLAlchemy annote
+    le type d'une colonne `TypeEngine`, qui n'a pas de `length` ; ici, c'est toujours une chaîne de
+    longueur bornée — vérifié plutôt que supposé.
+    """
+    length = getattr(column.type, "length", None)
+    assert isinstance(length, int), f"colonne String(n) attendue, reçu {column!r}"
+    return length
+
+
+def execute_dml(db: Session | Connection, statement: Executable) -> CursorResult[Any]:
+    """
+    `db.execute` d'une instruction INSERT, UPDATE ou DELETE, dont on lit `rowcount` ou
+    `inserted_primary_key`. `Session.execute` est annoté `Result`, qui n'a ni l'un ni l'autre ;
+    pour une instruction DML, SQLAlchemy rend toujours un `CursorResult` (le `cast` ne fait que le
+    dire à mypy, aucun effet à l'exécution).
+    """
+    return cast(CursorResult[Any], db.execute(statement))
 
 
 def _unaccented_key(text: str) -> tuple[str, str]:
@@ -32,31 +89,156 @@ def _unaccented_compare(a: str, b: str) -> int:
     return (key_a > key_b) - (key_a < key_b)
 
 
+# Attente d'un verrou SQLite avant « database is locked » (audit d'architecture, BACK-7) : un import
+# ou l'enregistrement d'un résultat de calcul peut tenir le verrou d'écriture plusieurs secondes.
+SQLITE_BUSY_TIMEOUT_MS = 10_000
+
+
 @event.listens_for(Engine, "connect")
-def _register_sqlite_collation(dbapi_connection, _connection_record):
+def _configure_sqlite_connection(dbapi_connection, _connection_record):
+    """
+    Réglages de TOUTE connexion SQLite du processus (bases de l'instance, tests, fichiers inspectés
+    avant une restauration). Le journal WAL, lui, n'est posé que sur les bases de l'instance
+    (`use_sqlite_wal`, appelé par db_registry.engine_for) : c'est un état du fichier, pas de la
+    connexion, et un fichier seulement inspecté ne doit pas être modifié.
+    """
     if isinstance(dbapi_connection, sqlite3.Connection):
         dbapi_connection.create_collation(UNACCENTED_COLLATION, _unaccented_compare)
+        # Les objets du schéma (déclencheurs, vues, index sur expression, valeurs par défaut) ne
+        # peuvent appeler que des fonctions SQL « inoffensives » : précaution pour l'avenir, une base
+        # restaurée venant de l'utilisateur (audit d'architecture, SEC-3 ; voir core/restore_check.py).
+        # L'application n'enregistre aujourd'hui aucune fonction SQL ; une collation n'en est pas une.
+        dbapi_connection.execute("PRAGMA trusted_schema = OFF")
+        # BACK-7 : attendre un verrou au lieu d'échouer aussitôt (5 s par défaut chez le pilote
+        # Python) ; faire respecter les clés étrangères, que SQLite ignore par défaut — les
+        # `ON DELETE CASCADE` / `SET NULL` du schéma s'appliquent alors comme sous PostgreSQL, et une
+        # référence vers une ligne absente est refusée. Posé hors transaction (à la connexion) : dans
+        # une transaction, SQLite ignore `PRAGMA foreign_keys`. Les opérations qui recréent des
+        # tables les suspendent (`sqlite_foreign_keys_suspended`).
+        dbapi_connection.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_MS}")
+        dbapi_connection.execute("PRAGMA foreign_keys = ON")
 
 
-class UnsupportedOperationError(Exception):
+def use_sqlite_wal(engine: Engine) -> None:
+    """
+    Journal WAL et `synchronous = NORMAL` sur les connexions d'une base de l'instance (audit
+    d'architecture, BACK-7). En WAL, les lecteurs ne sont plus bloqués par une écriture en cours, et
+    une écriture n'attend plus la fin des lectures ; `NORMAL` est le réglage recommandé en WAL
+    (une transaction validée juste avant une coupure de courant peut être perdue, jamais la base
+    corrompue). Le mode WAL est enregistré dans le fichier : le poser à chaque connexion ne coûte
+    rien une fois fait. Il crée deux fichiers à côté de la base (`-wal`, `-shm`), effacés à la
+    fermeture de la dernière connexion ; il exige un disque local (pas de partage réseau).
+    """
+    if engine.dialect.name != "sqlite":
+        return
+
+    @event.listens_for(engine, "connect")
+    def _wal(dbapi_connection, _connection_record):
+        dbapi_connection.execute("PRAGMA journal_mode = WAL").fetchone()
+        dbapi_connection.execute("PRAGMA synchronous = NORMAL")
+
+
+@contextmanager
+def sqlite_foreign_keys_suspended(engine: Engine) -> Iterator[Connection]:
+    """
+    Connexion dont les clés étrangères ne sont PAS appliquées, pour les opérations qui recréent ou
+    suppriment des tables (mise à niveau des modules et ses scripts de migration, purge d'un
+    module). SQLite recrée une table en la copiant, puis en supprimant l'ancienne (`DROP TABLE`) :
+    avec les clés étrangères appliquées, ce `DROP TABLE` vide d'abord la table, et les
+    `ON DELETE CASCADE` des autres tables effaceraient leurs lignes (vérifié). C'est la procédure
+    documentée par SQLite (« Making Other Kinds Of Table Schema Changes ») : clés suspendues hors
+    transaction, puis rétablies avant de rendre la connexion au pool.
+
+    Sans effet sous PostgreSQL (la connexion est rendue telle quelle). L'appelant ouvre sa propre
+    transaction sur la connexion (ou une session liée : `sessionmaker(bind=connection)`).
+    """
+    with engine.connect() as connection:
+        sqlite = connection.dialect.name == "sqlite"
+        if sqlite:
+            connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
+            connection.commit()
+        try:
+            yield connection
+        finally:
+            if sqlite:
+                connection.rollback()
+                connection.exec_driver_sql("PRAGMA foreign_keys = ON")
+                connection.commit()
+
+
+def assert_sqlite_foreign_keys_suspended(connection: Connection) -> None:
+    """Garde-fou des fonctions qui recréent une table SQLite (core/modules/schema.py) : refus net
+    plutôt qu'une perte de données silencieuse (voir `sqlite_foreign_keys_suspended`)."""
+    if connection.dialect.name == "sqlite" and connection.exec_driver_sql("PRAGMA foreign_keys").scalar():
+        raise RuntimeError(
+            "Recréer une table SQLite avec les clés étrangères appliquées effacerait les lignes qui la "
+            "référencent (ON DELETE CASCADE) : passer par models.base.sqlite_foreign_keys_suspended()."
+        )
+
+
+# Index des clés étrangères (audit d'architecture, BACK-3) : toute colonne `ForeignKey` est indexée
+# par défaut. Sans index, chaque lecture « les lignes qui pointent vers X » (relation one2many,
+# composition des élèves d'un cours, cascade d'une suppression) parcourt toute la table : 74 ms par
+# appel sur `student_class_part_links`, 1 ms avec l'index. Une colonne s'en dispense par un
+# `index=False` explicite (ex. les traces d'audit `create_user_id`/`write_user_id`, jamais lues par
+# clé) ; `index=True`, `unique=True`, ou une colonne déjà en tête de la clé primaire ou d'un index,
+# n'en reçoivent pas d'autre. Nom : la convention de SQLAlchemy (`ix_<table>_<colonne>`, tronqué
+# sous PostgreSQL), le même que pour `index=True`. Les bases existantes reçoivent les index manquants
+# à leur mise à niveau (core/modules/schema.py, détectés comme un ajout du socle).
+_tables_with_fk_indexes: "weakref.WeakSet[Table]" = weakref.WeakSet()
+
+
+def _leads(column: Column, columns) -> bool:
+    columns = list(columns)
+    return bool(columns) and columns[0] is column
+
+
+def _index_foreign_key(table: Table, column: Column) -> None:
+    if not column.foreign_keys or column.index is not None or column.unique:
+        return
+    if _leads(column, table.primary_key.columns):
+        return
+    if any(_leads(column, index.columns) for index in table.indexes):
+        return
+    if any(isinstance(constraint, UniqueConstraint) and _leads(column, constraint.columns) for constraint in table.constraints):
+        return
+    Index(None, column)
+
+
+@event.listens_for(Table, "after_parent_attach")
+def _index_table_foreign_keys(table: Table, _metadata) -> None:
+    # Table complète (colonnes, clé primaire, index et contraintes de `__table_args__`).
+    for column in table.columns:
+        _index_foreign_key(table, column)
+    _tables_with_fk_indexes.add(table)
+
+
+@event.listens_for(Column, "after_parent_attach")
+def _index_added_foreign_key(column: Column, table) -> None:
+    # Colonne ajoutée à une table déjà complète (extension d'un modèle par un module) ; pendant la
+    # construction de la table, c'est l'écouteur ci-dessus qui décide, une fois tout connu.
+    if isinstance(table, Table) and table in _tables_with_fk_indexes:
+        _index_foreign_key(table, column)
+
+
+class UnsupportedOperationError(AppError):
     """
     Levée par une opération CRUD volontairement non supportée par un modèle (ex:
     TransientModel.create()/update()/delete() : une ressource virtuelle/calculée ne peut pas être
-    créée/modifiée/supprimée directement). Le moteur générique (generic.py) l'attrape
-    spécifiquement dans create_endpoint/update_endpoint/delete_endpoint pour répondre 405, plutôt
-    que le 400 générique réservé aux erreurs de validation métier (ValueError).
+    créée/modifiée/supprimée directement). Code `UNSUPPORTED_OPERATION` (405, core/errors.py),
+    plutôt que le 400 générique réservé aux erreurs de validation métier (ValueError).
     """
-    pass
+    code = UNSUPPORTED_OPERATION
 
 
-class AccessDeniedError(Exception):
+class AccessDeniedError(AppError):
     """
     Levée par le moteur de droits (core/access_control.py) quand l'utilisateur courant
     (db.skolastix_user_id) n'a pas le droit demandé sur un modèle, ou que l'enregistrement visé ne
-    satisfait pas le domaine restrictif applicable. Le moteur générique (generic.py) l'attrape pour
-    répondre 403, plutôt que le 400 générique réservé aux erreurs de validation métier (ValueError).
+    satisfait pas le domaine restrictif applicable. Code `ACCESS_DENIED` (403, core/errors.py),
+    plutôt que le 400 générique réservé aux erreurs de validation métier (ValueError).
     """
-    pass
+    code = ACCESS_DENIED
 
 
 def requires_access(operation: str):
@@ -95,7 +277,54 @@ def onchange(*args):
         return func
     return decorator
 
+def _active_constraint_methods(cls: type, inactive: frozenset):
+    """
+    Méthodes `@constrains` de `cls`, chacune prise dans la couche la plus haute de la chaîne des
+    classes qui n'appartient pas à un module inactif (voir `CRUDMixin._run_constraints`). Renvoie
+    les fonctions elles-mêmes, à lier à l'enregistrement : seules les fonctions sont examinées, et
+    jamais les propriétés ni les relations, qu'un `getattr` évaluerait.
+    """
+    from backend.app.core.modules.activation import class_module
+
+    for name in dir(cls):
+        for klass in cls.__mro__:
+            if name not in klass.__dict__:
+                continue
+            if inactive and class_module(klass) in inactive:
+                continue
+            value = klass.__dict__[name]
+            if isinstance(value, types.FunctionType) and hasattr(value, "_constrains"):
+                yield name, value
+            break
+
+
 class CRUDMixin:
+    # Règles d'unicité du modèle, façon `_sql_constraints` d'Odoo (audit GEN-6 point 2,
+    # core/models/unique.py, architecture.md § 5.I) : `[(nom, (colonnes…), N_(message)), …]`. Chacune
+    # devient une contrainte en base nommée ; sa violation, une `UniqueViolationError` portant le
+    # message traduit. Ne s'hérite pas : lue dans la classe qui a la table.
+    _unique: Sequence[tuple[str, tuple[str, ...], str]] = ()
+
+    if TYPE_CHECKING:
+        # Ce que les méthodes génériques lisent sur `cls`/`self` sans que le mixin le définisse :
+        # posé par SQLAlchemy sur chaque classe mappée (`__table__`, `__tablename__`, `id`, que
+        # déclarent `Base` et ses modèles), par `__init_subclass__` ci-dessous (`_fields`,
+        # `_extra_fields`) ou à l'exécution (cache, drapeaux des écouteurs before_insert/update/
+        # delete). Pour mypy seulement : ce bloc ne s'exécute pas, donc n'ajoute rien aux
+        # annotations que lit le déclaratif de SQLAlchemy. Mêmes types que `DeclarativeBase`.
+        __table__: ClassVar[FromClause]
+        __tablename__: Any
+        id: Mapped[int]
+        _fields: ClassVar[list[str]]
+        _extra_fields: ClassVar[list[str]]
+        _required_relation_keys_cache: ClassVar[list[str]]
+        _via_crud_mixin_create: bool
+        _via_crud_mixin_update: bool
+        _via_crud_mixin_delete: bool
+        # Actions de l'écran (boutons, impressions, actions groupées), architecture.md § 15.L :
+        # des dictionnaires de formes variées, qu'un module complète (`Service.__actions__ + […]`).
+        __actions__: ClassVar[list[dict[str, Any]]]
+
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         # Recherche et assigne automatiquement les champs 'related' du modèle
@@ -136,6 +365,30 @@ class CRUDMixin:
             return " — ".join(parts)
         return str(getattr(self, "id", "")) if getattr(self, "id", None) is not None else ""
 
+    # Relations que lit `display_name`, en chemins à points (« partition.division ») : le
+    # `@api.depends` du `_compute_display_name` d'Odoo. Elles sont préchargées en lot quand on nomme
+    # plusieurs enregistrements à la fois (noms des liens d'une liste, core/api/relation_names.py),
+    # au lieu d'une requête par enregistrement nommé. À déclarer par un modèle qui redéfinit
+    # `display_name` en suivant des relations ; None : déduit par `display_name_depends`.
+    _display_name_depends: Optional[tuple] = None
+
+    @classmethod
+    def display_name_depends(cls) -> tuple:
+        """
+        Relations lues par `display_name` (voir `_display_name_depends`). Sans déclaration : aucune
+        pour un nom redéfini (il est supposé ne lire que des colonnes) ou pour un modèle qui a un
+        champ `name` ; les relations obligatoires sinon, que lit le nom générique.
+        """
+        declared = getattr(cls, "_display_name_depends", None)
+        if declared is not None:
+            return tuple(declared)
+        if getattr(cls, "display_name", None) is not CRUDMixin.__dict__["display_name"]:
+            return ()
+        table = getattr(cls, "__table__", None)
+        if table is not None and "name" in table.columns:
+            return ()
+        return tuple(cls._required_relation_keys())
+
     # Profondeur de calcul des noms d'usage imbriqués (un nom fait de noms d'autres
     # enregistrements, eux-mêmes faits de noms…) : bornée, pour ne jamais tourner en rond.
     _display_name_depth = threading.local()
@@ -149,15 +402,19 @@ class CRUDMixin:
             return cached
         keys = []
         try:
-            from sqlalchemy import inspect as sa_inspect
-            mapper = sa_inspect(cls)
+            mapper = model_mapper(cls)
             table = cls.__table__
             column_order = list(table.columns.keys())
             found = []
+            from sqlalchemy.orm import MANYTOONE
             for rel in mapper.relationships:
-                if rel.uselist:
+                # Un vrai many2one seulement : une relation un-à-un « inverse » (`uselist=False`
+                # vers une ligne qui pointe sur nous, ex. `constraint_record`) a pour colonne locale
+                # la clé primaire, qui n'est pas un rattachement obligatoire.
+                if rel.uselist or rel.direction is not MANYTOONE:
                     continue
-                local = [column.key for column in rel.local_columns]
+                # Une colonne d'une table a toujours une clé ; le filtre ne sert qu'au typage.
+                local = [column.key for column in rel.local_columns if column.key is not None]
                 if not local or any(name not in table.columns for name in local):
                     continue
                 if any(name in ("create_user_id", "write_user_id") for name in local):
@@ -165,7 +422,7 @@ class CRUDMixin:
                 if all(not table.columns[name].nullable for name in local):
                     found.append((column_order.index(local[0]), rel.key))
             keys = [key for _, key in sorted(found)]
-        except Exception:
+        except Exception:  # noqa: BLE001 — introspection défensive : aucune relation obligatoire plutôt qu'une erreur
             keys = []
         cls._required_relation_keys_cache = keys
         return keys
@@ -209,11 +466,10 @@ class CRUDMixin:
     @classmethod
     def _coerce_values(cls, vals: dict):
         """Convertit les types basiques (str) en types complexes attendus par l'ORM (Enum Python)."""
-        from sqlalchemy import inspect
         if not hasattr(cls, "__mapper__"):
             return
             
-        mapper = inspect(cls)
+        mapper = model_mapper(cls)
         for key, value in list(vals.items()):
             if key in mapper.columns:
                 col = mapper.columns[key]
@@ -240,7 +496,6 @@ class CRUDMixin:
         jamais rattachée à une session ne se charge jamais (elle reste silencieusement vide), tout
         comme dans Odoo un `onchange` a accès à un environnement complet pour la même raison.
         """
-        from sqlalchemy import inspect
         import enum
 
         local_vals = vals.copy()
@@ -252,7 +507,7 @@ class CRUDMixin:
         if not hasattr(cls, "__mapper__"):
             return {}
 
-        mapper = inspect(cls)
+        mapper = model_mapper(cls)
 
         # Peuplement de l'instance
         for key, value in local_vals.items():
@@ -356,8 +611,13 @@ class CRUDMixin:
             # calculés en lecture seule (ex: MefDivision.computed_student_count, @exposed sans
             # setter : le constructeur planterait). Écartés ici, et eux seuls : les commandes
             # imbriquées de copy_data() (`<relation>_ids` d'un enfant) doivent passer telles quelles.
+            # Les champs d'audit (create_date…) aussi : la ligne relue les porte (en texte), le
+            # schéma de modification les écarte au premier niveau mais pas dans les lignes d'une
+            # liste intégrée — sans quoi « Erreur interne du serveur » (2026-12-31, fenêtre
+            # « Détail » d'un service : ses répartitions).
             child_vals = {k: v for k, v in cmd.items()
-                          if k != "id" and not CRUDMixin._is_read_only_computed(target_cls, k)}
+                          if k != "id" and k not in AUDIT_COLUMNS
+                          and not CRUDMixin._is_read_only_computed(target_cls, k)}
             if is_existing:
                 child = items_by_id[cmd_id]
                 kept_ids.add(cmd_id)
@@ -377,12 +637,14 @@ class CRUDMixin:
                     # contournement volontaire des before_update (_via_crud_mixin_update).
                     child_vals[fk_attr] = obj.id
                 if child_vals:
-                    child.update(db, child_vals)
+                    with _owned_row_errors(rel):
+                        child.update(db, child_vals)
                 ordered_items.append(child)
             else:
                 if fk_attr:
                     child_vals[fk_attr] = obj.id
-                ordered_items.append(target_cls.create(db, child_vals))
+                with _owned_row_errors(rel):
+                    ordered_items.append(target_cls.create(db, child_vals))
 
         for item in current_items:
             if item.id not in kept_ids:
@@ -407,7 +669,10 @@ class CRUDMixin:
 
     @staticmethod
     def _is_read_only_computed(cls, key: str) -> bool:
-        """Champ calculé exposé (`@exposed`, cls._extra_fields) sans setter : jamais écrivable."""
+        """Champ calculé exposé (`@exposed`, cls._extra_fields) sans setter, ou champ calculé stocké
+        (core/models/stored.py) : jamais écrivable."""
+        if is_stored(cls, key):
+            return True
         if key not in getattr(cls, "_extra_fields", []):
             return False
         import inspect as py_inspect
@@ -432,11 +697,10 @@ class CRUDMixin:
         d'un champ fourni ainsi n'est pas appelée.
         """
         import copy as copy_module
-        from sqlalchemy import inspect
 
         default = dict(default or {})
         cls = type(self)
-        mapper = inspect(cls)
+        mapper = model_mapper(cls)
         vals: dict = {}
         never_copied = {"id", EXTERNAL_ID_COLUMN, *AUDIT_COLUMNS}
         for column in cls.__table__.columns:
@@ -541,13 +805,14 @@ class CRUDMixin:
         Méthode de création standard surchargeable avec gestion des related_fields.
         """
         cls._check_class_access(db, "create")
+        # Bornes `min`/`max` déclarées des champs écrits, avant toute écriture (core/models/bounds.py).
+        check_field_bounds(cls, vals)
         try:
             original_vals_keys = set(vals.keys())
             # 1. Inspecter et extraire les relations de type collection (Many-to-Many / One-to-Many)
-            from sqlalchemy import inspect
             collection_updates = {}
             if hasattr(cls, "__mapper__"):
-                mapper = inspect(cls)
+                mapper = model_mapper(cls)
                 for rel in mapper.relationships:
                     if rel.uselist:
                         possible_keys = [f"{rel.key}_ids"]
@@ -564,7 +829,7 @@ class CRUDMixin:
                                 break
 
             # 2. Séparer les champs related des champs locaux
-            related_vals = {}
+            related_vals: dict[str, dict[str, Any]] = {}
             local_vals = {}
             for k, v in vals.items():
                 if k in getattr(cls, "_fields", []):
@@ -573,7 +838,7 @@ class CRUDMixin:
                     if relation_name not in related_vals:
                         related_vals[relation_name] = {}
                     related_vals[relation_name][k] = v
-                else:
+                elif not is_stored(cls, k):
                     local_vals[k] = v
 
             # 3. Créer l'enregistrement local principal
@@ -615,7 +880,7 @@ class CRUDMixin:
                     target_col = next((fk.parent for fk in rel.secondary.foreign_keys if fk.column.table == target_cls.__table__), None)
                     if local_col is not None and target_col is not None and order_col_name in rel.secondary.c:
                         for i, item in enumerate(ordered_items):
-                            db.execute(rel.secondary.update().where(
+                            db.execute(sql_table(rel.secondary).update().where(
                                 (local_col == instance.id) &
                                 (target_col == item.id)
                             ).values(**{order_col_name: i}))
@@ -636,6 +901,13 @@ class CRUDMixin:
             db.flush()
             instance._reload_after_write(db)
             return instance
+        except IntegrityError as e:
+            _rollback_unless_nested(db)
+            # Règle d'unicité (`_unique`, core/models/unique.py) : son message au lieu de l'erreur brute.
+            violation = unique_violation_error(e)
+            if violation is None:
+                raise
+            raise violation from e
         except Exception as e:
             _rollback_unless_nested(db)
             raise e
@@ -672,6 +944,7 @@ class CRUDMixin:
         if user_id is None:
             return query
         from sqlalchemy import false
+
         from backend.app.core.access_control import access_domain_clause, current_user
         user = current_user(db)
         has_access, clause = access_domain_clause(db, cls, user, "read")
@@ -685,14 +958,15 @@ class CRUDMixin:
     def parse_order(cls, order: Optional[str]) -> list[tuple[str, bool]]:
         """
         Clés d'un ordre de tri écrit comme le `_order` d'Odoo (`"name, start_date desc"`) :
-        liste de couples (colonne, décroissant). Chaque clé doit être une colonne du modèle (les
-        champs dérivés et les chemins `relation.champ` ne se trient pas en SQL) ; un sens autre que
-        `asc`/`desc` ou une clé inconnue lève ValueError (400 à travers l'API).
+        liste de couples (champ, décroissant). Chaque clé doit être un champ qui se trie en SQL : une
+        colonne du modèle, ou un champ calculé qui a une expression SQL (`field_sql_expression` :
+        champ lié, `hybrid_property`, champ stocké, `display_name` d'un modèle nommé par sa colonne `name`). Les
+        chemins `relation.champ` ne se trient pas. Un sens autre que `asc`/`desc` ou une clé inconnue
+        lève ValueError (400 à travers l'API).
         """
         if not order or not order.strip():
             return []
-        from sqlalchemy import inspect as sa_inspect
-        columns = set(sa_inspect(cls).column_attrs.keys())
+        columns = set(model_mapper(cls).column_attrs.keys())
         keys: list[tuple[str, bool]] = []
         for part in order.split(","):
             words = part.split()
@@ -701,7 +975,7 @@ class CRUDMixin:
             key, direction = words[0], (words[1].lower() if len(words) > 1 else "asc")
             if len(words) > 2 or direction not in ("asc", "desc"):
                 raise ValueError(_("Ordre de tri invalide : « {order} ».", order=order))
-            if key not in columns:
+            if key not in columns and field_sql_expression(cls, key) is None:
                 raise ValueError(_("Tri impossible sur « {key} » : ce n'est pas une colonne de {tablename}.", key=key, tablename=cls.__tablename__))
             keys.append((key, direction == "desc"))
         return keys
@@ -716,6 +990,9 @@ class CRUDMixin:
           `UNACCENTED_COLLATION`) : « Égypte » avant « Espagne », pas après « Zimbabwe ».
         - Les valeurs vides vont en dernier, dans les deux sens, comme dans les listes de
           l'interface (`utils/fieldExpressions.ts::compareValues`).
+        - Un lien (clé étrangère, ou champ lié qui désigne un enregistrement d'une ressource) se trie
+          sur le **nom** de l'enregistrement lié, comme le fait la liste du navigateur et comme Odoo
+          trie un many2one sur l'ordre de sa cible : voir `name_order_expressions`.
         - L'id départage toujours en dernier : sans lui, deux lignes de même nom pourraient
           changer de place d'une page à l'autre, et un chargement par paquets (`skip`/`limit`)
           sauter ou répéter une ligne.
@@ -725,15 +1002,13 @@ class CRUDMixin:
             keys.append(("id", False))
         clauses = []
         for key, desc in keys:
-            column = getattr(cls, key)
-            if isinstance(column.type, String):
-                column = column.collate(UNACCENTED_COLLATION)
-            clauses.append((column.desc() if desc else column.asc()).nulls_last())
+            for expression in sort_expressions(cls, key):
+                clauses.append((expression.desc() if desc else expression.asc()).nulls_last())
         return clauses
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None, order: Optional[str] = None,
-             options: tuple = ()):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None, order: Optional[str] = None,
+             options: tuple = (), where=None):
         """
         Lit des enregistrements à partir de la base de données.
         Retourne une liste d'instances Python du modèle.
@@ -743,12 +1018,17 @@ class CRUDMixin:
 
         `options` : options de chargement de SQLAlchemy ajoutées à la requête (`selectinload`…),
         ex. les collections que la liste générique va sérialiser.
+
+        `where` : condition SQL en plus de `domain`, ex. un domaine de recherche compilé par
+        `access_control.compile_search_domain` (liste générique, `?domain=`).
         """
         query = select(cls)
         if options:
             query = query.options(*options)
         if domain:
             query = cls._apply_domain(query, domain)
+        if where is not None:
+            query = query.where(where)
         query = cls._apply_access_read_filter(db, query)
         # Tri toujours explicite : sans lui, l'ordre de retour n'est garanti par aucun SGBD (il
         # « semble » suivre l'ordre d'insertion sur SQLite, mais c'est un hasard d'implémentation,
@@ -804,15 +1084,17 @@ class CRUDMixin:
         return [by_id[identifier] for identifier in ids]
 
     @classmethod
-    def count(cls, db: Session, domain: dict = None) -> int:
+    def count(cls, db: Session, domain: Optional[dict] = None, where=None) -> int:
         """
         Pendant de read() pour le total non paginé (utilisé par l'endpoint liste générique). Une
         méthode dédiée plutôt qu'un simple len(read(...)) : éviter de charger tous les
-        enregistrements juste pour les compter.
+        enregistrements juste pour les compter. `where` : comme pour read().
         """
         query = select(func.count()).select_from(cls)
         if domain:
             query = cls._apply_domain(query, domain)
+        if where is not None:
+            query = query.where(where)
         query = cls._apply_access_read_filter(db, query)
         return db.scalar(query)
 
@@ -852,10 +1134,11 @@ class CRUDMixin:
         frontend ne doit de toute façon jamais proposer d'effacer un champ non-nullable (voir
         `nullable` exposé par generic.py::make_pydantic_model).
         """
-        cleaned = {}
+        cleaned: dict[str, Any] = {}
         # `external_id` : jamais accepté d'un payload générique (seuls l'import et le chargeur des
         # données de modules le fixent, voir Base.external_id).
-        valid_keys = [c.name for c in cls.__table__.columns if c.name not in ("id", EXTERNAL_ID_COLUMN)]
+        # Un champ calculé stocké (core/models/stored.py) est une colonne, mais jamais une entrée.
+        valid_keys = [c.name for c in cls.__table__.columns if c.name not in ("id", EXTERNAL_ID_COLUMN) and not is_stored(cls, c.name)]
         # Nom trompeur historique (ce n'est PAS cls._extra_fields, où vivent les champs @exposed
         # calculés à la demande comme Course.student_ids) — ce sont uniquement les related_field
         # (property _is_related, ex: Service.division_id). L'exclusion de cls._extra_fields d'un
@@ -904,13 +1187,15 @@ class CRUDMixin:
         Méthode de mise à jour standard surchargeable avec gestion des related_fields.
         """
         self._check_instance_access(db, "write")
+        # Bornes des champs écrits dont la valeur change (core/models/bounds.py) : une valeur
+        # ancienne hors bornes n'empêche pas de modifier un autre champ de la ligne.
+        check_field_bounds(type(self), vals, self)
         try:
             original_vals_keys = set(vals.keys())
             # 1. Inspecter et extraire les relations de type collection (Many-to-Many / One-to-Many)
-            from sqlalchemy import inspect
             collection_updates = {}
             if hasattr(self, "__mapper__"):
-                mapper = inspect(self.__class__)
+                mapper = model_mapper(self.__class__)
                 for rel in mapper.relationships:
                     if rel.uselist:
                         possible_keys = [f"{rel.key}_ids"]
@@ -927,7 +1212,7 @@ class CRUDMixin:
                                 break
 
             # 2. Séparer les champs related des champs locaux
-            related_vals = {}
+            related_vals: dict[str, dict[str, Any]] = {}
             local_vals = {}
             for k, v in vals.items():
                 if k in getattr(self, "_fields", []):
@@ -936,7 +1221,7 @@ class CRUDMixin:
                     if relation_name not in related_vals:
                         related_vals[relation_name] = {}
                     related_vals[relation_name][k] = v
-                else:
+                elif not is_stored(type(self), k):
                     local_vals[k] = v
 
             # 3. Mettre à jour l'enregistrement principal
@@ -991,7 +1276,7 @@ class CRUDMixin:
                     target_col = next((fk.parent for fk in rel.secondary.foreign_keys if fk.column.table == target_cls.__table__), None)
                     if local_col is not None and target_col is not None and order_col_name in rel.secondary.c:
                         for i, item in enumerate(ordered_items):
-                            db.execute(rel.secondary.update().where(
+                            db.execute(sql_table(rel.secondary).update().where(
                                 (local_col == self.id) &
                                 (target_col == item.id)
                             ).values(**{order_col_name: i}))
@@ -1004,6 +1289,13 @@ class CRUDMixin:
             db.flush()
             self._reload_after_write(db)
             return self
+        except IntegrityError as e:
+            _rollback_unless_nested(db)
+            # Règle d'unicité (`_unique`, core/models/unique.py) : son message au lieu de l'erreur brute.
+            violation = unique_violation_error(e)
+            if violation is None:
+                raise
+            raise violation from e
         except Exception as e:
             _rollback_unless_nested(db)
             raise e
@@ -1018,18 +1310,25 @@ class CRUDMixin:
         le droit d'écrire lui-même. Pour un utilisateur restreint, les contrôles tournent sur la
         copie de l'enregistrement dans la seconde session ; sinon sur l'enregistrement lui-même,
         utilisateur suspendu le temps de la boucle.
+
+        Les contrôles d'un module **désactivé dans cette base** ne s'exécutent pas (audit
+        d'architecture, MOD-1) : une méthode est cherchée couche par couche dans la chaîne des
+        classes, et une couche ajoutée par un module inactif est sautée — la définition du dessous,
+        s'il y en a une, reprend sa place, comme pour `activation.active_attribute`. Sans cela,
+        désactiver `base_school_french` interdisait encore de créer un établissement sans code UAI,
+        champ pourtant retiré des écrans.
         """
+        from backend.app.core.modules.activation import inactive_modules
         from backend.app.core.system_mode import sudo, system_copy
 
+        inactive = inactive_modules(db)
         with sudo(db) as sdb:  # mode système délibéré : contrôles d'intégrité et cascades
             target = system_copy(sdb, self)
             target._via_crud_mixin_update = True
-            for attr_name in dir(target):
-                method = getattr(target, attr_name)
-                if callable(method) and hasattr(method, "_constrains"):
-                    constrained_fields = getattr(method, "_constrains")
-                    if not constrained_fields or any(f in changed_keys for f in constrained_fields):
-                        method(sdb)
+            for attr_name, function in _active_constraint_methods(type(target), inactive):
+                constrained_fields = getattr(function, "_constrains")
+                if not constrained_fields or any(f in changed_keys for f in constrained_fields):
+                    function.__get__(target, type(target))(sdb)
 
     def _reload_after_write(self, db: Session):
         """
@@ -1077,7 +1376,6 @@ class CRUDMixin:
         """
         if not hasattr(self, "__mapper__"):
             return
-        from sqlalchemy import inspect
         from sqlalchemy.orm import class_mapper
 
         table = self.__class__.__table__
@@ -1102,6 +1400,19 @@ class CRUDMixin:
                 elif db.query(child_cls).filter(getattr(child_cls, fk_attr) == self.id).first():
                     raise ValueError(_("Impossible de supprimer : au moins un enregistrement dans « {name} » y fait encore référence.", name=other_table.name))
 
+    def delete_confirmations(self, db: Session, **kwargs) -> Optional[dict]:
+        """
+        Confirmation à la suppression (architecture.md, « Confirmation à l'enregistrement ») : un
+        module dont la suppression de cet enregistrement entraîne des effets ailleurs (des cours
+        retirés de la grille, par exemple) les annonce ici, au format de `save_confirmations` —
+        `{"title", "message", "items": [{"key", "label", "detail", "choices"}], "confirmLabel",
+        "danger"}`. L'appel générique de suppression répond alors 409 `confirmation_required`
+        tant que l'utilisateur n'a pas confirmé ; l'effet lui-même est appliqué par `delete()`,
+        dans la même transaction que la suppression (audit d'architecture, SEP-4). Une surcharge
+        complète le résultat de `super()` (`merge_confirmations`). None : rien à confirmer.
+        """
+        return None
+
     def delete(self, db: Session):
         """
         Marque l'objet pour suppression. Le commit est géré par l'endpoint.
@@ -1123,6 +1434,27 @@ class CRUDMixin:
         except Exception as e:
             _rollback_unless_nested(db)
             raise e
+
+def merge_confirmations(*specs: Optional[dict]) -> Optional[dict]:
+    """
+    Fusionne des demandes de confirmation (`save_confirmations`, `delete_confirmations`) : titre,
+    message et bouton de la première qui en a, effets mis bout à bout sans doublon (même `key`).
+    None si aucune n'annonce d'effet.
+    """
+    merged: Optional[dict] = None
+    seen: set = set()
+    for spec in specs:
+        if not spec or not spec.get("items"):
+            continue
+        if merged is None:
+            merged = {key: value for key, value in spec.items() if key != "items"}
+            merged["items"] = []
+        for item in spec["items"]:
+            if item.get("key") not in seen:
+                seen.add(item.get("key"))
+                merged["items"].append(item)
+    return merged
+
 
 def _rollback_unless_nested(db: Session) -> None:
     """
@@ -1215,6 +1547,24 @@ class Base(DeclarativeBase, CRUDMixin):
     déclarative de plus.
     """
 
+    def __init_subclass__(cls, **kwargs):
+        # Champs binaires (core/images.py, audit FRONT-7) : colonne chargée à la demande, et pour
+        # une image, ses colonnes compagnes (vignette, empreinte) — posées AVANT la mise en
+        # correspondance déclarative (`DeclarativeBase.__init_subclass__`), qui les mappe comme
+        # toute autre colonne du modèle.
+        for name, value in list(cls.__dict__.items()):
+            for companion_name, companion in binary_field_companions(name, value).items():
+                setattr(cls, companion_name, companion)
+        # Champs calculés stockés (`@exposed(store=True)`, core/models/stored.py) : la propriété
+        # devient une colonne, mappée comme les autres.
+        declare_stored_fields(cls)
+        # Règles d'unicité (`_unique`, core/models/unique.py) : contraintes ajoutées au
+        # `__table_args__` avant la construction de la table, inscrites une fois la table construite.
+        add_unique_table_args(cls)
+        super().__init_subclass__(**kwargs)
+        if "__table__" in cls.__dict__:
+            register_unique_rules(cls)
+
     @declared_attr
     def create_user_id(cls) -> Mapped[Optional[int]]:
         # ondelete="SET NULL" : la suppression d'un compte ne doit ni être bloquée par les traces
@@ -1224,13 +1574,17 @@ class Base(DeclarativeBase, CRUDMixin):
         # légitimement aucun utilisateur à désigner.
         return mapped_column(
             ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+            # Pas d'index (exception à BACK-3, voir `_index_foreign_key`) : deux index de plus sur
+            # chaque table, mis à jour à chaque écriture, pour une trace jamais lue par clé ; seule
+            # la suppression d'un compte, rare, parcourt les tables pour les remettre à NULL.
+            index=False,
             info={"label": N_("Créé par"), "readOnly": True},
         )
 
     @declared_attr
     def write_user_id(cls) -> Mapped[Optional[int]]:
         return mapped_column(
-            ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+            ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=False,
             info={"label": N_("Dernière modification par"), "readOnly": True},
         )
 
@@ -1263,7 +1617,8 @@ class Base(DeclarativeBase, CRUDMixin):
             info={"label": N_("Identifiant externe"), "readOnly": True},
         )
 
-def exposed(attr=None, *, info=None):
+def exposed(attr=None, *, info=None, depends=None, batch=None, store=False, depends_models=None,
+            search=None, search_operators=None):
     """
     Décorateur pour exposer un champ virtuel (@property ou @hybrid_property) dans la
     sérialisation automatique du CRUDMixin / API générique. Utilisable nu (@exposed) ou avec
@@ -1271,17 +1626,73 @@ def exposed(attr=None, *, info=None):
     Column(info=...)/related_field(info=...), lue par generic.py via le même mécanisme de
     passthrough générique déjà en place pour les champs virtuels (descriptor.info, voir
     make_pydantic_model, branche _extra_fields) : aucun changement requis côté generic.py.
+
+    Règle (audit d'architecture BACK-2, architecture.md § 5.H) : **une propriété exposée ne fait
+    pas de requête**. Elle lit des relations, que SQLAlchemy garde en mémoire et charge en lot, ou
+    elle passe par une méthode « par lot ». Deux déclarations le permettent :
+
+    - `depends=("courses.children", "courses.periods")` : chemins des relations que la propriété
+      lit (le `@api.depends` d'Odoo). Une liste les charge en lot pour toute la page
+      (`selectinload`), avant de sérialiser ; la propriété ne déclenche plus aucun chargement.
+    - `batch="_compute_rosters"` : nom d'une méthode de CLASSE `(cls, db, records, fields)` qui
+      calcule le champ pour TOUTES les lignes d'une page et renvoie `{champ: {id: valeur}}` (une
+      même méthode peut servir plusieurs champs, calculés à partir du même résultat : `fields` dit
+      lesquels sont demandés). La sérialisation l'appelle une fois par page ; la propriété, elle,
+      l'appelle pour son seul enregistrement (`batch_value`).
+
+    Recherche au serveur (audit SEP-5 temps 2, architecture.md § 5.I) : un champ calculé ne se
+    trie, ne se filtre et ne se regroupe au serveur que s'il a une expression SQL. Deux façons d'en
+    avoir une, **sans jamais écrire le calcul deux fois** (décision du 2026-12-30) :
+
+    - une `hybrid_property` dont le corps vaut en Python comme en SQL (arithmétique sur les colonnes
+      de la ligne ; `zero_if_null` pour une valeur vide) ;
+    - `store=True` : un champ calculé **stocké**, le `store=True` d'Odoo (core/models/stored.py).
+      La propriété devient une colonne de la table, du type de son annotation de retour ; sa
+      valeur, calculée par la propriété (ou par la méthode `batch`), est réécrite chaque fois
+      qu'une écriture de l'ORM touche une de ses dépendances : `depends` (chemins pointés de
+      relations, terminés au besoin par une colonne : `courses.duration_minutes`) et
+      `depends_models` (noms de classes de modèles dont toute écriture recalcule tous les
+      enregistrements, pour une dépendance qui n'est pas un chemin : réglages de la grille…).
+
+    Un champ qui ne peut être ni l'un ni l'autre (il dépend du jour, de tout l'emploi du temps…)
+    peut encore être **filtrable** : `search="_search_x"`, le `search=` d'Odoo
+    (core/models/computed_search.py, architecture.md § 5.I point 6). Méthode de CLASSE
+    `(cls, db, operator, value)` qui calcule en Python, par lot, les enregistrements qui vérifient
+    la condition et rend leurs identifiants (ou un domaine) ; le domaine de recherche la remplace
+    par `id in (…)`. Ni triable, ni regroupable, ni agrégeable. `search_operators` : les opérateurs
+    acceptés (par défaut les comparaisons, `computed_search.DEFAULT_SEARCH_OPERATORS`) ; tout
+    autre est refusé (400).
     """
+    meta = {
+        "depends": tuple(depends or ()), "batch": batch, "store": bool(store),
+        "depends_models": tuple(depends_models or ()), "search": search,
+        "search_operators": tuple(search_operators) if search_operators is not None else None,
+    }
+    if store and depends is None and depends_models is None:
+        raise TypeError("@exposed(store=True) : déclarer `depends` (ou `depends_models`) — sans eux, rien ne recalculerait le champ.")
+    if search is not None and store:
+        raise TypeError("@exposed(search=…) : un champ stocké se filtre déjà comme une colonne.")
+    if search_operators is not None and search is None:
+        raise TypeError("@exposed(search_operators=…) sans `search` : aucune méthode de recherche à qui les appliquer.")
     if attr is not None:
-        return _exposed_impl(attr, info)
+        return _exposed_impl(attr, info, meta)
 
     def decorator(inner_attr):
-        return _exposed_impl(inner_attr, info)
+        return _exposed_impl(inner_attr, info, meta)
     return decorator
 
 
-def _exposed_impl(attr, info):
+_META_KEYS = ("depends", "batch", "store", "depends_models", "search", "search_operators")
+
+
+def _exposed_impl(attr, info, meta=None):
     from sqlalchemy.ext.hybrid import hybrid_property
+
+    meta = meta or {"depends": (), "batch": None, "store": False, "depends_models": (), "search": None, "search_operators": None}
+
+    def put_meta(target):
+        for key in _META_KEYS:
+            setattr(target, key, meta[key])
 
     # 1. Si c'est un property natif (qui n'autorise pas les attributs dynamiques en C)
     if isinstance(attr, property) and not type(attr).__name__.endswith("exposed_property"):
@@ -1289,10 +1700,15 @@ def _exposed_impl(attr, info):
             _is_exposed = True
         result = custom_exposed_property(attr.fget, attr.fset, attr.fdel, attr.__doc__)
         result.info = info or {}
+        put_meta(result)
         return result
 
-    # 2. Si c'est une hybrid_property
+    # 2. Si c'est une hybrid_property (jamais stockée : elle a déjà son expression SQL)
     if isinstance(attr, hybrid_property):
+        if meta["store"]:
+            raise TypeError("@exposed(store=True) s'applique à une propriété, pas à une hybrid_property.")
+        if meta["search"]:
+            raise TypeError("@exposed(search=…) s'applique à une propriété, pas à une hybrid_property (elle se filtre déjà en SQL).")
         try:
             attr._is_exposed = True
             attr.info = info or {}
@@ -1309,6 +1725,7 @@ def _exposed_impl(attr, info):
     if callable(attr):
         attr._is_exposed = True
         attr.info = info or {}
+        put_meta(attr)
         return attr
 
     # 4. Par défaut, on tente de poser l'attribut
@@ -1318,6 +1735,280 @@ def _exposed_impl(attr, info):
     except AttributeError:
         pass
     return attr
+
+
+def zero_if_null(value):
+    """
+    0 pour une valeur vide, dans le corps d'une `hybrid_property` qui doit valoir en Python comme
+    en SQL (architecture.md § 5.I) : `coalesce(x, 0)` sur une expression SQL (la propriété lue sur
+    la classe), `x or 0` sur une valeur Python (lue sur un enregistrement).
+    """
+    from sqlalchemy.sql.operators import ColumnOperators
+
+    if isinstance(value, ColumnOperators):
+        return func.coalesce(value, 0)
+    return value or 0
+
+
+def field_declaration(model: type, name: str, key: str):
+    """
+    Déclaration `key` (`depends`, `batch`, `store`, `depends_models`, `search`, `search_operators`) d'un champ dérivé de `model` : portée par le descripteur
+    (`@exposed` au-dessus de `@property`) ou par sa fonction de lecture (`@exposed` en dessous).
+    Lue sur la classe, sans jamais exécuter le champ.
+    """
+    descriptor = getattr(model, name, None)
+    if isinstance(descriptor, property) or hasattr(descriptor, "fget"):
+        value = getattr(descriptor, key, None)
+        if value is None:
+            value = getattr(getattr(descriptor, "fget", None), key, None)
+        return value
+    return None
+
+
+def field_depends(model: type, name: str) -> tuple:
+    """
+    Relations lues par le champ `name` de `model`, en chemins à points : `depends` d'un champ
+    exposé, la relation d'un champ lié (`related_field`), `display_name_depends` pour le nom.
+    Une liste les précharge en lot (generic.py) ; un chemin qui ne désigne pas une relation est
+    ignoré au chargement.
+    """
+    if name == "display_name":
+        return tuple(model.display_name_depends()) if hasattr(model, "display_name_depends") else ()
+    descriptor = getattr(model, name, None)
+    if isinstance(descriptor, related_field):
+        return (descriptor.relation_name,)
+    return tuple(field_declaration(model, name, "depends") or ())
+
+
+_BATCH_METHODS: "weakref.WeakKeyDictionary[type, dict]" = weakref.WeakKeyDictionary()
+
+
+def batch_fields(model: type) -> dict:
+    """
+    `{méthode: (champs…)}` : les champs calculés « par lot » de `model` (`@exposed(batch=…)`),
+    regroupés par méthode — calculé une fois par modèle, une fois tous les modules chargés.
+    """
+    cached = _BATCH_METHODS.get(model)
+    if cached is not None:
+        return cached
+    found: dict = {}
+    for name in getattr(model, "_extra_fields", []) or []:
+        method = field_declaration(model, name, "batch")
+        if method:
+            if not callable(getattr(model, method, None)):
+                raise TypeError(f"{model.__name__}.{name} : méthode par lot « {method} » introuvable.")
+            found.setdefault(method, []).append(name)
+    result = {method: tuple(names) for method, names in found.items()}
+    _BATCH_METHODS[model] = result
+    return result
+
+
+def compute_batch(model: type, db: Session, records: list, fields) -> dict:
+    """
+    Valeurs des champs « par lot » de `fields` pour `records` (tous de `model`, enregistrés) :
+    `{champ: {id: valeur}}`, une seule exécution de chaque méthode concernée pour toute la liste.
+    """
+    wanted = set(fields)
+    values: dict = {}
+    for method, names in batch_fields(model).items():
+        asked = wanted.intersection(names)
+        if asked:
+            values.update(getattr(model, method)(db, records, asked))
+    return values
+
+
+def batch_value(record, field: str, default=None):
+    """
+    Valeur d'un champ « par lot » pour UN enregistrement (la propriété d'un enregistrement isolé :
+    une fiche, un appel interne) : la même méthode, appelée pour ce seul enregistrement — une
+    seule implémentation du calcul. Sans session ou sans identifiant : `default`.
+    """
+    from sqlalchemy.orm import object_session
+
+    session = object_session(record)
+    if session is None or getattr(record, "id", None) is None:
+        return default
+    stored = stored_fields(type(record)).get(field)
+    if stored is not None and stored.batch:
+        # Champ stocké calculé par lot (core/models/stored.py) : la même méthode, hors du
+        # registre des champs calculés à la lecture.
+        return getattr(type(record), stored.batch)(session, [record], {field}).get(field, {}).get(record.id, default)
+    values = compute_batch(type(record), session, [record], (field,))
+    return values.get(field, {}).get(record.id, default)
+
+
+def _static_descriptor(model: type, name: str):
+    """Ce que la classe déclare sous `name` (sans exécuter de propriété ni de descripteur)."""
+    import inspect as py_inspect
+
+    return py_inspect.getattr_static(model, name, None)
+
+
+def field_sql_expression(model: Any, name: str):
+    """
+    Expression SQL qui vaut le champ `name` de `model`, ou None s'il n'en a pas — la question que
+    se pose la recherche au serveur (audit SEP-5 temps 2, architecture.md § 5.I) : seul un champ qui
+    en a une se trie, se filtre et se regroupe dans une requête.
+
+    - une colonne : elle-même ;
+    - un champ lié (`related_field`) : la valeur de sa cible, en sous-requête corrélée
+      (`related_field.sql_expression`), lue sans les droits comme le champ lui-même (D11, § 18.M) ;
+    - un champ calculé stocké (`@exposed(store=True)`, core/models/stored.py) : c'est une colonne ;
+    - une `hybrid_property` : son expression (`@x.expression`), ou à défaut son corps évalué sur la
+      classe — le même calcul en Python et en SQL (arithmétique sur les colonnes de la ligne) ; un
+      corps qui ne donne pas d'expression SQL sur la classe n'en a pas ;
+    - `display_name` d'un modèle qui garde le nom générique et a une colonne `name` : `name` ;
+    - tout autre champ calculé : None (calculé en Python, comme un champ non stocké d'Odoo).
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    mapper: Any = sa_inspect(model, raiseerr=False)
+    if mapper is None or not hasattr(mapper, "column_attrs"):
+        return None
+    if name in mapper.column_attrs:
+        return getattr(model, name)
+    descriptor = _static_descriptor(model, name)
+    if isinstance(descriptor, related_field):
+        return descriptor.sql_expression(model)
+    if name == "display_name":
+        if descriptor is CRUDMixin.__dict__["display_name"] and "name" in mapper.column_attrs:
+            return getattr(model, "name")
+        return None
+    if isinstance(descriptor, hybrid_property):
+        return _hybrid_sql_expression(model, name)
+    return None
+
+
+def _hybrid_sql_expression(model: Any, name: str):
+    """L'expression SQL d'une `hybrid_property` lue sur la classe, ou None si son corps n'en
+    produit pas (il lit une session, une relation…) : jamais d'erreur, le champ reste alors
+    calculé en Python, sans capacité au serveur."""
+    from sqlalchemy.sql.elements import ColumnElement
+
+    try:
+        expression = getattr(model, name)
+    except Exception:  # noqa: BLE001 — un corps écrit pour Python seul échoue sur la classe
+        return None
+    clause = getattr(expression, "__clause_element__", None)
+    try:
+        element = clause() if callable(clause) else expression
+    except Exception:  # noqa: BLE001 — même cas : l'expression ne se construit pas sur la classe
+        return None
+    return expression if isinstance(element, ColumnElement) else None
+
+
+def name_order_keys(model: Any) -> list[str]:
+    """
+    Colonnes sur lesquelles se trie un enregistrement de `model` désigné par un lien : son ordre
+    naturel déclaré (`__default_order__`, le `_order` d'Odoo, ex. « sequence, name » d'un niveau),
+    sinon son **nom** (son `display_name`, calculé en Python) — `name` pour un modèle qui garde le
+    nom générique, sinon les colonnes directes de `_rec_names_search` (« last_name, first_name »
+    d'un professeur) —, sinon rien (l'appelant départage par l'id).
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    columns: set[str] = set(sa_inspect(model).column_attrs.keys())
+    declared = [key for key, _desc in model.parse_order(getattr(model, "__default_order__", None))]
+    if declared and all(key in columns for key in declared):
+        return declared
+    if getattr(model, "display_name", None) is CRUDMixin.__dict__["display_name"] and "name" in columns:
+        return ["name"]
+    searched = list(getattr(model, "_rec_names_search", None) or [])
+    if searched and all(path in columns for path in searched):
+        return searched
+    return [key for key, _desc in model.parse_order(getattr(model, "__default_order__", None))]
+
+
+def _collated(expression):
+    """Le texte se trie sans accents ni casse (`UNACCENTED_COLLATION`, voir order_clauses). Pas une
+    énumération : sous PostgreSQL, un type énuméré natif n'accepte pas de collation (et se trie dans
+    l'ordre de ses valeurs)."""
+    column_type = getattr(expression, "type", None)
+    if isinstance(column_type, String) and not isinstance(column_type, SqlEnum):
+        return expression.collate(UNACCENTED_COLLATION)
+    return expression
+
+
+def name_order_expressions(target: Any, id_expression) -> list:
+    """
+    Expressions de tri d'un lien vers `target` dont la valeur (l'identifiant lié) est
+    `id_expression` : le nom de l'enregistrement lié (`name_order_keys`), lu en sous-requête
+    corrélée, puis l'identifiant (deux cibles de même nom restent groupées). Le tri d'un many2one
+    d'Odoo sur l'ordre de sa cible, appliqué à son nom : l'ordre que montre la liste.
+
+    La cible est lue sur un alias de sa TABLE, pas de son modèle : les règles de lecture de l'ORM
+    (`system_mode`) ne s'y appliquent pas, comme le nom d'un enregistrement lié reste visible dans
+    une ligne (§ 18.D) — sans quoi un utilisateur qui ne lit pas la cible verrait les noms, mais
+    triés dans l'ordre des identifiants.
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    alias = target.__table__.alias()
+    attributes: Any = sa_inspect(target).column_attrs
+    expressions = [
+        _collated(
+            select(alias.corresponding_column(attributes[key].columns[0]))
+            .where(alias.c.id == id_expression).correlate_except(alias).scalar_subquery()
+        )
+        for key in name_order_keys(target)
+    ]
+    return expressions + [id_expression]
+
+
+def link_target(model: Any, name: str) -> Optional[type]:
+    """
+    Modèle désigné par le champ `name` de `model` quand sa valeur est l'identifiant d'un
+    enregistrement (clé étrangère, ou champ lié qui recopie une clé étrangère et publie sa
+    `resource`) ; None sinon. Sert au tri sur le nom et au regroupement « avec nom ».
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    mapper: Any = sa_inspect(model, raiseerr=False)
+    if mapper is None or not hasattr(mapper, "column_attrs"):
+        return None
+    table = getattr(model, "__table__", None)
+    column = table.columns.get(name) if table is not None else None
+    target_table = None
+    if column is not None:
+        foreign_keys = list(column.foreign_keys)
+        target_table = foreign_keys[0].column.table if foreign_keys else None
+    else:
+        descriptor = _static_descriptor(model, name)
+        if isinstance(descriptor, related_field):
+            target_column = descriptor.target_column(model)
+            foreign_keys = list(target_column.foreign_keys) if target_column is not None else []
+            target_table = foreign_keys[0].column.table if foreign_keys else None
+    if target_table is None:
+        return None
+    for candidate in mapper.registry.mappers:
+        if getattr(candidate.class_, "__table__", None) is target_table:
+            return candidate.class_
+    return None
+
+
+def sort_expressions(model: Any, key: str) -> list:
+    """Expressions ORDER BY du champ `key` (déjà validé par parse_order) : voir order_clauses."""
+    expression = field_sql_expression(model, key)
+    target = link_target(model, key)
+    if target is not None:
+        return name_order_expressions(target, expression)
+    return [_collated(expression)]
+
+
+@contextmanager
+def _owned_row_errors(rel) -> Iterator[None]:
+    """
+    Une ligne d'une liste intégrée (one2many possédé) refusée champ par champ (bornes déclarées,
+    core/models/bounds.py) : le refus est rapporté au champ de la liste dans le parent, comme le
+    premier segment du `loc` de Pydantic, et non à un champ du parent qui porterait le même nom
+    que celui de la ligne.
+    """
+    try:
+        yield
+    except FieldValidationError as error:
+        from backend.app.core.api.generic import _collection_field_name
+        raise error.within(_collection_field_name(rel.key)) from error
+
 
 def _write_related_values(db: Session, related_obj, values: dict) -> None:
     """
@@ -1385,10 +2076,10 @@ class related_field(property):
         résolution des champs `related` d'Odoo, faite à froid sur les classes, sans requête :
 
         - une vraie relation SQLAlchemy : son modèle cible, lu dans le mapper ;
-        - une propriété Python (lien sans clé étrangère, ex. `Teacher.constraint_record`, qui
-          cherche la `ResourceConstraint` par type et identifiant de ressource) : l'annotation de
-          son type de retour, `Optional["ResourceConstraint"]` compris. Sans annotation, la cible
-          reste inconnue — on n'exécute jamais la propriété pour la deviner.
+        - une propriété Python : l'annotation de son type de retour, `Optional["Cible"]` compris.
+          Sans annotation, la cible reste inconnue — on n'exécute jamais la propriété pour la
+          deviner. (`Teacher.constraint_record`, lien sans clé étrangère, était une telle propriété ;
+          c'est devenu une relation filtrée par `HasResourceConstraint`, audit GEN-6.)
         """
         from sqlalchemy import inspect as sa_inspect
         from sqlalchemy.exc import NoInspectionAvailable
@@ -1408,10 +2099,49 @@ class related_field(property):
         mapped = {m.class_.__name__: m.class_ for m in mapper.registry.mappers}
         try:
             returned = typing.get_type_hints(fget, localns=mapped).get("return")
-        except Exception:  # annotation illisible : cible inconnue plutôt qu'un schéma cassé
+        except Exception:  # noqa: BLE001 — annotation illisible : cible inconnue plutôt qu'un schéma cassé
             return None
         candidates = typing.get_args(returned) or (returned,)
         return next((c for c in candidates if isinstance(c, type) and c in mapped.values()), None)
+
+    def sql_expression(self, owner):
+        """
+        Expression SQL de ce champ sur le modèle `owner` (voir `field_sql_expression`) : la valeur
+        de la cible, en sous-requête scalaire corrélée sur la relation (`SELECT cible.champ FROM
+        cible WHERE <jointure de la relation>`), sa valeur par défaut quand il n'y a pas de cible.
+        La jointure est celle de la relation, critères compris (la ligne de contraintes d'une
+        ressource se rejoint sur son type ET son identifiant). La cible est lue sous un alias de sa
+        TABLE : jamais corrélée par erreur à la même table d'une requête englobante, et lue sans les
+        règles de lecture de l'ORM, comme le champ lié lui-même (D11). None : relation multiple,
+        propriété Python, relation sur le modèle lui-même, ou cible sans expression SQL.
+        """
+        from sqlalchemy import inspect as sa_inspect
+        from sqlalchemy.sql.util import ClauseAdapter
+
+        mapper = sa_inspect(owner, raiseerr=False)
+        relationships = getattr(mapper, "relationships", None)
+        rel = relationships.get(self.relation_name) if relationships is not None else None
+        if rel is None or rel.uselist:
+            return None
+        target = rel.mapper.class_
+        if target is owner or rel.mapper.local_table is mapper.local_table:
+            return None
+        inner = field_sql_expression(target, self.target_field)
+        if inner is None:
+            return None
+        if hasattr(inner, "__clause_element__"):
+            inner = inner.__clause_element__()
+        alias = rel.mapper.local_table.alias()
+        adapter = ClauseAdapter(alias)
+        expression = (
+            select(adapter.traverse(inner))
+            .where(adapter.traverse(rel.primaryjoin))
+            .correlate_except(alias)
+            .scalar_subquery()
+        )
+        if self.default is not None:
+            expression = func.coalesce(expression, self.default)
+        return expression
 
     def target_column(self, owner):
         """Colonne SQL recopiée par ce champ (voir target_model), ou None si elle n'en est pas une.
@@ -1433,8 +2163,8 @@ class TransientModel:
     Ces objets ne sont pas stockés en base de données physique
     mais exposent l'interface standard CRUDMixin pour l'API générique.
     """
-    __tablename__ = None
-    _fields = []
+    __tablename__: Optional[str] = None
+    _fields: list[str] = []
     # Une ressource transitoire n'a rien à recopier (architecture.md § 15.AM).
     __copyable__ = False
     # Métadonnées par champ (label/type/readOnly/...), pendant de column.info pour un modèle SQL
@@ -1444,11 +2174,11 @@ class TransientModel:
     _field_info: dict = {}
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         raise NotImplementedError("Les modèles transitoires doivent implémenter la méthode read().")
 
     @classmethod
-    def count(cls, db: Session, domain: dict = None) -> int:
+    def count(cls, db: Session, domain: Optional[dict] = None) -> int:
         """
         Pas de requête dédiée possible (pas de table) : read() porte déjà tout le calcul, donc
         count() se contente d'en mesurer le résultat non paginé. Les sous-classes coûteuses à
@@ -1474,6 +2204,7 @@ class TransientModel:
 from sqlalchemy import event
 from sqlalchemy.orm import object_session
 
+
 @event.listens_for(Base, 'before_insert', propagate=True)
 def receive_before_insert(mapper, connection, target):
     if not getattr(target, '_via_crud_mixin_create', False):
@@ -1486,8 +2217,8 @@ def receive_before_update(mapper, connection, target):
         return
     if not getattr(target, '_via_crud_mixin_update', False):
         obj_id = getattr(target, 'id', 'Unknown')
-        from sqlalchemy.orm.attributes import get_history
         from sqlalchemy import inspect
+        from sqlalchemy.orm.attributes import get_history
         insp = inspect(target)
         modified = [c.key for c in insp.mapper.column_attrs if get_history(target, c.key).has_changes()]
         logger.warning("Mise à jour directe interdite pour %s (ID: %s), attributs modifiés : %s", target.__class__.__name__, obj_id, modified)

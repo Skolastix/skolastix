@@ -1,10 +1,12 @@
 import re
 import unicodedata
 from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, Session
+
 from sqlalchemy import Integer, String
-from backend.app.core.models.base import Base, mark_as_copy
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
 
 
 def normalize_country_name(name: Optional[str]) -> str:
@@ -27,7 +29,7 @@ class RefCountry(Base):
     # (import SIECLE, saisie) garde un petit id, mais pas la tête de liste.
     __default_order__ = "name"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Code ISO 3166-1 alpha-2 (FR, BE…), facultatif : SIECLE ne donne que le libellé du pays
     # (LL_PAYS), et l'import crée le pays par son nom (eleves_import.py::_find_or_create_country).
     code: Mapped[Optional[str]] = mapped_column(String(3), nullable=True, unique=True, info={"copy": False, "label": N_("Code"), "placeholder": N_("ex: FR"), "help": N_("Code ISO 3166-1 du pays, en deux lettres.")})

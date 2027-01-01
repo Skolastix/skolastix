@@ -18,9 +18,11 @@ Usage : skolastix <commande> [arguments]
 
   serve              Lance le serveur web (API et interface). Ce que lance skolastix.service.
                      Variables : SKOLASTIX_HOST (127.0.0.1), SKOLASTIX_PORT (8000),
-                     SKOLASTIX_WORKERS (1 ; plus seulement avec server_executor: separate).
-  solver             Lance l'exécuteur des calculs à part (server_executor: separate).
-                     Ce que lance skolastix-solver.service.
+                     SKOLASTIX_WORKERS (par défaut : nombre de cœurs, 4 au plus, avec
+                     server_executor: separate ; 1 avec in_web).
+  solver [--check]   Lance l'exécuteur des calculs à part (server_executor: separate).
+                     Ce que lance skolastix-solver.service. --check : rien n'est lancé, sortie 0
+                     si la configuration demande l'exécuteur à part, 1 sinon.
   init-db [--force]  Crée la base par défaut, vide (schéma, réglages, droits).
   init-demo [--force]
                      Crée la base par défaut avec le jeu de démonstration.
@@ -64,6 +66,21 @@ export HOME="$STATE_DIR"
 unset PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE
 cd "$STATE_DIR"
 
+# Nombre de workers du site, quand SKOLASTIX_WORKERS n'est pas posé (audit d'architecture, BACK-8) :
+# avec l'exécuteur des calculs à part, un par cœur (nproc tient compte de CPUAffinity), 4 au plus ;
+# avec in_web, un seul, sans quoi le deuxième worker refuserait de démarrer. La configuration est
+# lue par l'application elle-même (même lecture que le service de calcul, ExecCondition=).
+default_workers() {
+  if "$PYTHON" -m backend.app.modules.timetable_solver.executor --check >/dev/null 2>&1; then
+    cores="$(nproc 2>/dev/null || echo 1)"
+    [ "$cores" -gt 4 ] && cores=4
+    [ "$cores" -lt 1 ] && cores=1
+    echo "$cores"
+  else
+    echo 1
+  fi
+}
+
 # init-db et init-demo commencent par supprimer toutes les tables : refus si la base par défaut
 # existe déjà (SQLite), sauf --force. Sous PostgreSQL, l'existence n'est pas vérifiée ici.
 guard_default_database() {
@@ -84,9 +101,15 @@ if settings.database.backend == DatabaseBackend.SQLITE:
 shift
 case "$command" in
   serve)
+    if [ -n "${SKOLASTIX_WORKERS:-}" ]; then
+      workers="$SKOLASTIX_WORKERS"; origin="SKOLASTIX_WORKERS"
+    else
+      workers="$(default_workers)"; origin="défaut : un par cœur, 4 au plus, ou 1 avec server_executor: in_web"
+    fi
+    echo "skolastix serve : $workers worker(s) ($origin)." >&2
     exec "$PYTHON" -m uvicorn backend.app.main:app \
       --host "${SKOLASTIX_HOST:-127.0.0.1}" --port "${SKOLASTIX_PORT:-8000}" \
-      --workers "${SKOLASTIX_WORKERS:-1}" \
+      --workers "$workers" \
       --proxy-headers --forwarded-allow-ips 127.0.0.1 "$@" ;;
   solver)
     exec "$PYTHON" -m backend.app.modules.timetable_solver.executor "$@" ;;

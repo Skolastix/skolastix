@@ -9,15 +9,16 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef, ListConfig } from '../types/ui';
 
-async function headers(listConfig: any): Promise<string[]> {
+async function headers(listConfig: ListConfig): Promise<string[]> {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
     props: {
@@ -27,7 +28,7 @@ async function headers(listConfig: any): Promise<string[]> {
         { key: 'code', label: 'Code', type: 'text' },
         { key: 'name', label: 'Libellé', type: 'text' },
         { key: 'course_ids', label: 'Cours', type: 'multiselect', resource: 'courses' },
-      ] as any,
+      ] as FieldDef[],
       items: [{ id: 1, code: 'CG', name: 'Cours général', course_ids: [] }],
       listConfig,
     },

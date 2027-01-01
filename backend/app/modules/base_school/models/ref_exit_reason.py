@@ -1,7 +1,8 @@
-from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Integer, String
-from backend.app.core.models.base import Base, mark_as_copy
+from sqlalchemy.orm import Mapped, mapped_column
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
 
 
 class RefExitReason(Base):
@@ -11,6 +12,6 @@ class RefExitReason(Base):
 
     __tablename__ = "ref_exit_reasons"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Motif de sortie")})

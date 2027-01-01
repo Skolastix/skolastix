@@ -4,14 +4,26 @@ besoins (MefService/Service/ServiceRepartition) et des moyens (Teacher) par Disc
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
+
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Discipline, Subject, Mef, MefDivision, Division, Teacher, TeacherDiscipline,
-    TeacherAra, RefAra, TeacherOtherSchool, RefExternalSchool, TeacherParticularMission,
-    RefParticularMission, SystemSetting, Service, ServiceRepartition, RefGrade,
-    RefWeightingCoefficient,
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
+from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
+from backend.app.modules.timetable_preparation.models.ref_ara import RefAra
+from backend.app.modules.timetable_preparation.models.ref_particular_mission import RefParticularMission
+from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
+from backend.app.modules.timetable_preparation.models.teacher import (
+    TeacherAra,
+    TeacherOtherSchool,
+    TeacherParticularMission,
 )
-from backend.app.modules.base_school.models.mef import MefService
 from backend.app.modules.timetable_preparation.models.trmd_synthesis import TrmdLine
 from backend.tests.db_test_utils import make_test_engine
 
@@ -213,3 +225,101 @@ class TestTrmdLineDashboardFields:
         budget.update(db_session, {"allocated_hsa": 2.0})
         line = next(l for l in TrmdLine.read(db_session) if l.discipline_id == discipline.id)
         assert line.hsa_over_budget is False
+
+
+def _second_school(db, discipline, code="LYC"):
+    """Un second établissement avec son MEF, sa classe et un service de 2 h de la même discipline."""
+    other = School.create(db, {"uai": "7654321B", "name": "Lycée Test"})
+    subject = db.query(Subject).filter(Subject.discipline_id == discipline.id).first()
+    ref_grade = RefGrade.create(db, {"name": f"NIVEAU_{code}"})
+    mef = Mef.create(db, {"school_id": other.id, "code_national": "20010012110", "name": "2NDE", "ref_grade_id": ref_grade.id, "max_students_per_class": 30, "forecast_student_count": 30})
+    division = Division.create(db, {"school_id": other.id, "code": "2A", "name": "2nde A"})
+    mef_division = MefDivision.create(db, {"mef_id": mef.id, "division_id": division.id, "forecast_student_count": 30})
+    mef_service = MefService.create(db, {"mef_id": mef.id, "subject_id": subject.id, "discipline_id": discipline.id})
+    service = db.query(Service).filter(Service.mef_service_id == mef_service.id, Service.mef_division_id == mef_division.id).one()
+    service.update(db, {"weighting_coefficient_id": _weighting_id(db, 1.0), "weekly_duration_full_class_minutes": 120})
+    return other
+
+
+class TestTrmdBySchool:
+    """Lot 6 de proposition_pre_rentree.md (C11) : le TRMD se calcule établissement par établissement."""
+
+    def test_one_line_per_school_and_discipline(self, db_session):
+        school, discipline, subject, mef, division, mef_division, mef_service, service = _base_setup(db_session)
+        service.update(db_session, {"weighting_coefficient_id": _weighting_id(db_session, 1.0), "weekly_duration_full_class_minutes": 60})
+        _make_teacher(db_session, school, "T1", discipline, discipline_minutes=60)
+        other = _second_school(db_session, discipline)
+
+        lines = {line.school_id: line for line in TrmdLine.read(db_session) if line.discipline_id == discipline.id}
+        assert set(lines) == {school.id, other.id}
+        assert lines[school.id].total_needs == 60 and lines[school.id].def_teacher_count == 1
+        assert lines[other.id].total_needs == 120 and lines[other.id].def_teacher_count == 0
+        assert lines[other.id].total_hsa_duration_minutes == 120
+
+    def test_filters_and_stable_ids(self, db_session):
+        school, discipline, *_rest = _base_setup(db_session)
+        other = _second_school(db_session, discipline)
+        assert {line.school_id for line in TrmdLine.read(db_session, {"school_id": str(other.id)})} == {other.id}
+        line = TrmdLine.read(db_session, {"school_id": other.id})[0]
+        assert [l.id for l in TrmdLine.read(db_session, {"id": line.id})] == [line.id]
+
+    def test_discipline_without_need_teacher_or_ventilation_is_left_out(self, db_session):
+        school, discipline, *_rest = _base_setup(db_session)
+        empty = Discipline.create(db_session, {"code": "VIDE", "name": "Vide"})
+        assert empty.id not in {line.discipline_id for line in TrmdLine.read(db_session)}
+
+    def test_ventilation_read_from_the_same_school(self, db_session):
+        from backend.app.modules.timetable_preparation.models.trmd_budget import TrmdBudget
+        school, discipline, *_rest = _base_setup(db_session)
+        other = _second_school(db_session, discipline)
+        TrmdBudget.create(db_session, {"school_id": other.id, "discipline_id": discipline.id, "allocated_hsa": 2.0})
+        lines = {line.school_id: line for line in TrmdLine.read(db_session)}
+        assert lines[other.id].allocated_hsa_duration_minutes == 120
+        # Le premier établissement (aucun besoin chiffré, aucun enseignant) n'a pas de ligne : la
+        # ventilation du second ne le fait pas apparaître.
+        assert school.id not in lines
+
+
+class TestTrmdDotation:
+    """Synthèse de la dotation (décisions 9 et 10) : 3 valeurs saisies sur l'établissement, 9 calculées."""
+
+    def test_dotation_needs_and_gap(self, db_session):
+        from backend.app.modules.timetable_preparation.models.trmd_dotation import TrmdDotation
+        school, discipline, subject, mef, division, mef_division, mef_service, service = _base_setup(db_session)
+        service.update(db_session, {"weighting_coefficient_id": _weighting_id(db_session, 1.0), "weekly_duration_full_class_minutes": 180})
+        _make_teacher(db_session, school, "T1", discipline, discipline_minutes=60)
+        school.update(db_session, {"dhg_total_minutes": 300, "dhg_hsa_minutes": 60, "dhg_imp_minutes": 30})
+
+        dotation = TrmdDotation.read(db_session, {"id": school.id})[0]
+        # La grille parle en heures décimales, comme EDT ; le tableau de bord lit les minutes.
+        assert (dotation.dotation_total, dotation.dotation_hp, dotation.dotation_hsa, dotation.dotation_imp) == (5, 4, 1, 0.5)
+        assert (dotation.need_total, dotation.need_hp, dotation.need_hsa, dotation.need_imp) == (3, 1, 2, 0)
+        assert (dotation.gap_total, dotation.gap_hp, dotation.gap_hsa, dotation.gap_imp) == (2, 3, -1, 0.5)
+        assert (dotation.need_hsa_minutes, dotation.dotation_hsa_minutes) == (120, 60)
+        assert dotation.hsa_over_dhg is True
+        assert dotation.covered_duration_minutes == 60 and dotation.display_name == "Collège Test"
+
+    def test_one_line_per_school_with_its_own_needs(self, db_session):
+        from backend.app.modules.timetable_preparation.models.trmd_dotation import TrmdDotation
+        school, discipline, *_rest = _base_setup(db_session)
+        other = _second_school(db_session, discipline)
+        dotations = {d.school_id: d for d in TrmdDotation.read(db_session)}
+        assert set(dotations) == {school.id, other.id}
+        assert dotations[other.id].need_total == 2
+        assert [d.id for d in TrmdDotation.read(db_session, {"school_id": str(other.id)})] == [other.id]
+
+    def test_update_writes_the_three_values_on_the_school(self, db_session):
+        from backend.app.modules.timetable_preparation.models.trmd_dotation import TrmdDotation
+        school, *_rest = _base_setup(db_session)
+        dotation = TrmdDotation.read(db_session, {"id": school.id})[0]
+
+        updated = dotation.update(db_session, {"dotation_total": 10, "dotation_hsa": 2, "dotation_imp": 1.5, "need_total": 999})
+
+        db_session.refresh(school)
+        assert (school.dhg_total_minutes, school.dhg_hsa_minutes, school.dhg_imp_minutes) == (600, 120, 90)
+        assert updated.dotation_hp == 8
+        with pytest.raises(ValueError, match="ne peuvent pas la dépasser"):
+            updated.update(db_session, {"dotation_hsa": 12})
+        with pytest.raises(ValueError, match="négative"):
+            updated.update(db_session, {"dotation_imp": -1})
+

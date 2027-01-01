@@ -1,4 +1,7 @@
-// Heatmap locale (mode client, WASM) — plan_migration_multi_solver.md §5.4. Le calcul lui-même
+// Heatmap et score locaux (mode client, WASM) — plan_migration_multi_solver.md §5.4 ;
+// architecture.md § 26.I. Le score détaillé (`course_placement_score`, audit d'architecture BACK-1)
+// passe par le même Worker et le même cache que la heatmap : un dépôt de cours ne coûte alors plus
+// aucun calcul au serveur, en dehors de l'écriture du déplacement. Le calcul lui-même
 // (`course_placement_heatmap`, un appel WASM synchrone) tourne dans `heatmap.worker.js`, PAS sur
 // le thread principal — mesuré à ~1-2,5s pour une école réaliste (plan, annexe), un appel
 // synchrone de cette durée gèlerait tout l'onglet (aucun repaint, aucun minuteur) si on
@@ -23,6 +26,9 @@
 //   serveur). Le coût (un rebuild complet) est déjà celui payé par CHAQUE clic côté serveur
 //   aujourd'hui — jamais une régression.
 import * as api from './api';
+import type { TimetableScore } from '../registry';
+import { timetableScoreFromDetail, type ScoreDetail } from './scoreDetail';
+import { createEngineWorker } from './wasmModule';
 
 interface CourseOverride {
   course_id: number;
@@ -37,49 +43,65 @@ interface HeatmapEntry {
   reasons: { name: string; impact_hard: number; impact_medium: number; impact_soft: number }[];
 }
 
-export function useLocalHeatmap() {
-  let worker: Worker | null = null;
-  let nextRequestId = 0;
-  const pending = new Map<number, { resolve: (heatmapJson: string) => void; reject: (error: Error) => void }>();
+// Message envoyé au Worker : `heatmap` d'un cours, ou `score` de tout l'emploi du temps.
+type WorkerRequest = { type: 'heatmap'; courseId: number } | { type: 'score' };
 
-  function ensureWorker(): Worker {
-    if (worker) return worker;
-    worker = new Worker(new URL('./workers/heatmap.worker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = (event: MessageEvent) => {
-      const { id, type, heatmap, error } = event.data;
-      const request = pending.get(id);
-      if (!request) return; // Réponse d'une requête déjà périmée (voir callWorker) — ignorée.
-      pending.delete(id);
-      if (type === 'error') {
-        request.reject(new Error(error));
-      } else {
-        request.resolve(heatmap);
-      }
-    };
-    worker.onerror = (event: ErrorEvent) => {
-      // Un onerror de Worker n'est pas corrélé à une requête précise — rejette tout ce qui est en
-      // attente plutôt que de laisser des promesses jamais résolues.
-      const error = new Error(event.message || 'Erreur du Worker heatmap');
-      for (const request of pending.values()) request.reject(error);
-      pending.clear();
-    };
-    return worker;
+export function useLocalHeatmap() {
+  let nextRequestId = 0;
+  const pending = new Map<number, { resolve: (resultJson: string) => void; reject: (error: Error) => void }>();
+
+  // Créé une fois, au premier besoin, avec le moteur compilé une seule fois pour la page
+  // (wasmModule.ts, audit d'architecture FRONT-6 point 5) : le même que celui des Workers de calcul.
+  let workerReady: Promise<Worker> | null = null;
+
+  function ensureWorker(): Promise<Worker> {
+    workerReady ??= createEngineWorker(() => new Worker(new URL('./workers/heatmap.worker.js', import.meta.url), { type: 'module' }))
+      .then((created) => {
+        created.onmessage = (event: MessageEvent) => {
+          const { id, type, result, error } = event.data;
+          const request = pending.get(id);
+          if (!request) return; // Réponse d'une requête déjà périmée (voir callWorker) — ignorée.
+          pending.delete(id);
+          if (type === 'error') {
+            request.reject(new Error(error));
+          } else {
+            request.resolve(result);
+          }
+        };
+        created.onerror = (event: ErrorEvent) => {
+          // Un onerror de Worker n'est pas corrélé à une requête précise — rejette tout ce qui est en
+          // attente plutôt que de laisser des promesses jamais résolues.
+          const error = new Error(event.message || 'Erreur du Worker heatmap');
+          for (const request of pending.values()) request.reject(error);
+          pending.clear();
+        };
+        return created;
+      });
+    return workerReady;
   }
 
-  function callWorker(rawScheduleJson: string | undefined, courseId: number, overridesJson: string): Promise<string> {
+  // `cacheSchedule` : le Worker garde `rawScheduleJson` (converti) pour les appels suivants ; faux
+  // pour un problème devenu périmé pendant sa requête, qui ne sert qu'à cet appel.
+  function callWorker(request: WorkerRequest, rawScheduleJson: string | undefined, cacheSchedule: boolean, overridesJson: string): Promise<string> {
     const id = nextRequestId++;
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject });
-      ensureWorker().postMessage({ id, rawScheduleJson, courseId, overridesJson });
+      void ensureWorker().then((ready) => ready.postMessage({ id, ...request, rawScheduleJson, cacheSchedule, overridesJson }));
     });
   }
 
   let scheduleReady = false;
+  // Incrémenté à chaque `invalidate` : un problème demandé AVANT une invalidation (requête encore en
+  // vol pendant qu'une autre action modifie les données) ne doit pas être pris pour le problème à
+  // jour — il servirait au calcul en cours, mais le suivant le redemandera.
+  let generation = 0;
+  let problemRequest: { generation: number; promise: ReturnType<typeof api.fetchSolverProblem> } | null = null;
   let idByIndex: number[] | null = null;
   let indexById: Map<number, number> | null = null;
   const overrides = new Map<number, CourseOverride>();
 
   function invalidate() {
+    generation++;
     scheduleReady = false;
     idByIndex = null;
     indexById = null;
@@ -97,30 +119,70 @@ export function useLocalHeatmap() {
     overrides.set(courseId, { course_id: courseId, timeslot_idx: timeslotIdx, week_type: weekType });
   }
 
-  async function getHeatmap(courseId: number): Promise<Record<string, HeatmapEntry>> {
+  // Appel au Worker sur le problème en cache ; au premier appel (ou après une invalidation), le
+  // problème est demandé au serveur et envoyé au Worker avec la requête.
+  async function run(request: WorkerRequest): Promise<{ resultJson: string; idByIndex: number[] }> {
     let rawScheduleJson: string | undefined;
-    if (!scheduleReady) {
-      // `schoolId` jamais transmis ici — même gap préexistant que `useClientSolve.ts::
-      // fetchAndSolve` (plan_migration_multi_solver.md, annexe points 24/25), pas quelque chose à
-      // résoudre pour cette seule fonctionnalité.
-      const problem = await api.fetchSolverProblem('COURSE_PLACEMENT', null);
-      idByIndex = problem.id_by_index;
-      indexById = new Map(problem.id_by_index.map((id, idx) => [id, idx]));
-      rawScheduleJson = JSON.stringify(problem.schedule);
-      scheduleReady = true;
+    let cacheSchedule = false;
+    let ids = idByIndex;
+    if (!scheduleReady || !ids) {
+      const requestedGeneration = generation;
+      // Une seule requête du problème à la fois (le score au chargement de la grille et une
+      // heatmap demandée aussitôt la partagent) : elle coûte cher au serveur.
+      if (!problemRequest || problemRequest.generation !== generation) {
+        // `schoolId` jamais transmis ici — même gap préexistant que `useClientSolve.ts::
+        // fetchAndSolve` (plan_migration_multi_solver.md, annexe points 24/25), pas quelque chose
+        // à résoudre pour cette seule fonctionnalité. `preview` : lecture sans bail (rien n'est
+        // enregistré d'après ce problème), contrairement au problème d'un calcul (useClientSolve.ts).
+        problemRequest = {
+          generation,
+          promise: api.fetchSolverProblem('COURSE_PLACEMENT', null, undefined, undefined, undefined, undefined, undefined, { preview: true }),
+        };
+      }
+      const shared = problemRequest;
+      let problem: Awaited<ReturnType<typeof api.fetchSolverProblem>>;
+      try {
+        problem = await shared.promise;
+      } finally {
+        if (problemRequest === shared) problemRequest = null;
+      }
+      if (requestedGeneration === generation && scheduleReady && idByIndex) {
+        // Déjà envoyé au Worker par l'appel qui partageait la requête (messages traités dans
+        // l'ordre) : le cache suffit.
+        ids = idByIndex;
+      } else {
+        ids = problem.id_by_index;
+        rawScheduleJson = JSON.stringify(problem.schedule);
+        if (requestedGeneration === generation) {
+          idByIndex = ids;
+          indexById = new Map(ids.map((id, idx) => [id, idx]));
+          scheduleReady = true;
+          cacheSchedule = true;
+        }
+      }
     }
-
     const overridesJson = JSON.stringify(Array.from(overrides.values()));
-    const raw = await callWorker(rawScheduleJson, courseId, overridesJson);
-    const entries: { timeslot_idx: number; hard: number; medium: number; soft: number; reasons: HeatmapEntry['reasons'] }[] = JSON.parse(raw);
+    const resultJson = await callWorker(request, rawScheduleJson, cacheSchedule, overridesJson);
+    return { resultJson, idByIndex: ids };
+  }
+
+  async function getHeatmap(courseId: number): Promise<Record<string, HeatmapEntry>> {
+    const { resultJson, idByIndex: ids } = await run({ type: 'heatmap', courseId });
+    const entries: { timeslot_idx: number; hard: number; medium: number; soft: number; reasons: HeatmapEntry['reasons'] }[] = JSON.parse(resultJson);
 
     const heatmap: Record<string, HeatmapEntry> = {};
     for (const entry of entries) {
-      const realTimeslotId = idByIndex![entry.timeslot_idx];
+      const realTimeslotId = ids[entry.timeslot_idx];
       heatmap[String(realTimeslotId)] = { hard: entry.hard, medium: entry.medium, soft: entry.soft, reasons: entry.reasons };
     }
     return heatmap;
   }
 
-  return { getHeatmap, invalidate, recordOverride };
+  // Score détaillé, dans la forme de `GET /api/solver/score` (voir scoreDetail.ts).
+  async function getScore(): Promise<TimetableScore> {
+    const { resultJson } = await run({ type: 'score' });
+    return timetableScoreFromDetail(JSON.parse(resultJson) as ScoreDetail);
+  }
+
+  return { getHeatmap, getScore, invalidate, recordOverride };
 }

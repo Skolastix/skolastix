@@ -12,9 +12,9 @@
       :divisions="divisions"
       :classrooms="classrooms"
       :subjects="subjectsList"
-      :schools="host.schools.value"
+      :schools="schoolsList"
       v-model:placementAssistantActive="placementAssistantActive"
-      :periodTypes="host.periodTypes.value"
+      :periodTypes="periodTypesList"
       :periods="periodsList"
       :loading="host.loading.value"
       :scoreData="scoreData"
@@ -33,15 +33,6 @@
       @clearSelection="clearCourseSelection"
       @reset="onReset"
     />
-    <PlacementConflictDialog
-      :conflict="pendingConflict"
-      :courses="courses"
-      :timeslots="timeslots"
-      :canReplace="placementAvailable()"
-      @cancel="cancelConflict"
-      @swap="resolveConflictBySwap"
-      @displace="resolveConflictByDisplacing"
-    />
     <QuickCourseDialog
       :creation="pendingCreation"
       :timeslots="timeslots"
@@ -57,35 +48,33 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, watch } from 'vue';
-import type { Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { getAppHost } from '../registry';
-import { useGridStore } from '../../stores/grid';
-import type { GridLayoutMode } from '../../stores/grid';
+import { useGridStore } from './stores/grid';
+import type { GridLayoutMode } from './stores/grid';
 import {
-  courses, timeslots, teachers, nonTeachingStaffs, divisions, classrooms, subjectsList, periodsList,
+  courses, timeslots, teachers, nonTeachingStaffs, divisions, classrooms, subjectsList, periodsList, schoolsList, periodTypesList,
   schoolId, selectedTeacherIds, selectedNonTeachingStaffIds, selectedDivisionIds, selectedClassroomIds,
   weekType, periodTypeId, periodIds, scoreData, scoreAvailable, heatmapProvider,
   onMoveCourse, onUnassignCourse, onTogglePinCourse, toggleCourseSelection, clearCourseSelection, onReset,
   placeCourses, placementAvailable, unassignToPanel,
-  pendingConflict, cancelConflict, resolveConflictBySwap, resolveConflictByDisplacing, onResizeCourse,
+  onResizeCourse,
   resourceOrder, setResourceFilter, replaceResource, addResource, removeResource, bringResourceTo,
   students, selectedStudentIds, studentCourses, studentTimetables,
   pendingCreation, startCourseCreation, cancelCourseCreation, createAndPlaceCourse, openFullCourseCreation,
   undoLast,
 } from './timetable';
 import { useTimetableLists } from './useTimetableLists';
-import { useFormResourceSelection } from './formResourceSelection';
+import { useFormResourceSelection, type ModulePanel } from './formResourceSelection';
 import { useStudentTimetables } from './studentTimetables';
 
-const props = defineProps<{ panel: any }>();
+const props = defineProps<{ panel: ModulePanel }>();
 
 const TimetableGrid = defineAsyncComponent(() => import('./components/TimetableGrid.vue'));
-const PlacementConflictDialog = defineAsyncComponent(() => import('./components/PlacementConflictDialog.vue'));
 const QuickCourseDialog = defineAsyncComponent(() => import('./components/QuickCourseDialog.vue'));
 
 const host = getAppHost();
-const { autoTarget, layoutMode, placementAssistantActive, selectedCourseIds } = storeToRefs(useGridStore());
+const { autoTarget, layoutMode, placementAssistantActive, selectedCourseIds, hiddenDays } = storeToRefs(useGridStore());
 const showScore = computed(() => scoreAvailable());
 const fetchHeatmap = computed(() => heatmapProvider());
 
@@ -125,6 +114,7 @@ function sharedBindings() {
     'onUpdate:autoTarget': (value: boolean) => { autoTarget.value = value; },
     layoutMode: layoutMode.value,
     'onUpdate:layoutMode': (value: string) => { layoutMode.value = value as GridLayoutMode; },
+    hiddenDays: hiddenDays.value,
   };
 }
 
@@ -133,7 +123,7 @@ function sharedBindings() {
 // une fiche ne change pas le visualiseur). Les données et les gestes restent ceux du module.
 const embedded = !!props.panel?.context;
 const formSelection = useFormResourceSelection(computed(() => props.panel?.context));
-const formStudents: { studentTimetables: Ref<Record<number, any>>; studentCourses: Ref<any[]> } | null = embedded
+const formStudents: ReturnType<typeof useStudentTimetables> | null = embedded
   ? useStudentTimetables(formSelection.student, courses, (message) => host.notify('error', message))
   : null;
 
@@ -155,6 +145,7 @@ function formBindings() {
     periodIds: [],
     autoTarget: false,
     layoutMode: 'merged' as const,
+    hiddenDays: [],
     hideFilterBar: true,
     limitPanelToSelection: true,
   };

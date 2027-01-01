@@ -10,10 +10,13 @@ const CODE = 'E2E_IMPORT';
 const SCHOOL = 'Collège Claude Bernard';
 const HEADERS = { 'X-Skolastix-Database': DEMO_DB };
 
-async function teachersWithCode(page: Page): Promise<any[]> {
+// Ligne renvoyée par l'API générique (champs lus tels quels).
+type ApiItem = Record<string, unknown> & { id: number };
+
+async function teachersWithCode(page: Page): Promise<ApiItem[]> {
   const response = await page.request.get(`/api/generic/teachers?limit=1000`, { headers: HEADERS });
-  const data = await response.json();
-  return data.items.filter((t: any) => String(t.code || '').startsWith(CODE));
+  const data: { items: ApiItem[] } = await response.json();
+  return data.items.filter((t) => String(t.code || '').startsWith(CODE));
 }
 
 async function cleanUp(page: Page) {

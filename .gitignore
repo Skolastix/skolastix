@@ -242,6 +242,9 @@ frontend/playwright/.cache/
 # Local databases
 *.db
 *.db-journal
+# Fichiers de travail de SQLite en mode WAL (journal_mode=WAL, audit BACK-7) : temporaires.
+*.db-shm
+*.db-wal
 *.sqlite
 # timetable.db n'est PLUS versionnée (l'exception `!timetable.db` a été retirée) : c'est une base
 # de démonstration, mais elle contient des empreintes de mots de passe et sert de modèle mental à
@@ -256,3 +259,11 @@ logs/
 
 # Fichiers de fonctionnement d'une instance (verrous, canal local) : backend/app/core/runtime_files.py
 /run/
+
+# Vidéo de démonstration (user_doc/demo_video/generate_demo_edgetts.py) : la capture brute, l'état
+# de la dernière capture et la vidéo finale se régénèrent par le script. La vidéo finale se publie
+# hors du dépôt, en pièce jointe d'une version GitHub (audit d'architecture, TRANS-2 point 2) :
+# un binaire versionné reste dans l'historique pour toujours, et tout clone le télécharge.
+user_doc/demo_video/temp_video/
+user_doc/demo_video/last_meta_edgetts.json
+user_doc/demo_video/DEMO_*.mp4

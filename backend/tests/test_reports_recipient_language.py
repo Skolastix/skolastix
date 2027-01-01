@@ -6,14 +6,13 @@ choix à faire au moment d'imprimer : chaque personne porte une « Langue pour l
 rapport déclare où la trouver (`ReportDef.language_field`). Sans langue, ou pour un rapport qui n'en
 déclare pas, c'est celle de l'utilisateur qui imprime ; et rien ne change alors dans le document.
 """
-import re
 
 import pytest
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.i18n import use_language
-from backend.app.core.modules import ModuleError
 from backend.app.core.models.base import Base
+from backend.app.core.modules import ModuleError
 from backend.app.core.reports import get_report
 from backend.app.core.reports.base import ReportDef, recipient_language, render_html
 from backend.tests.db_test_utils import make_test_engine
@@ -26,7 +25,8 @@ TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_eng
 
 @pytest.fixture
 def db_session():
-    from backend.app.core.models import GridDaySettings, SystemSetting
+    from backend.app.core.models import SystemSetting
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     Base.metadata.create_all(bind=test_engine)
     db = TestSessionLocal()
@@ -47,7 +47,8 @@ def db_session():
 
 
 def _teacher(db, code: str, last_name: str, language=None):
-    from backend.app.core.models import School, Teacher
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.teacher import Teacher
 
     school = db.query(School).first() or School.create(db, {"name": "Collège", "uai": "1234567A"})
     return Teacher.create(db, {
@@ -89,7 +90,7 @@ class TestRecipientLanguage:
         assert "Timetable — Teacher" in html and 'data-label="Printed on' in html
 
     def test_reports_without_language_field_stay_in_the_printer_language(self, db_session):
-        from backend.app.core.models import Classroom
+        from backend.app.modules.timetable_base.models.classroom import Classroom
 
         teacher = _teacher(db_session, "T1", "Smith", "en")
         room = Classroom.create(db_session, {"code": "S1", "name": "Salle 1", "school_id": teacher.school_id})
@@ -124,8 +125,8 @@ class TestLanguageField:
         assert recipient_language("person.document_language", type("Empty", (), {"person": None})()) is None
 
     def test_paths_are_checked(self):
-        from backend.app.core.models import Teacher
         from backend.app.core.reports import _check_language_field
+        from backend.app.modules.base_school.models.teacher import Teacher
 
         def report(field):
             return ReportDef(name="x", label="x", model=Teacher, template="x", get_values=None, filename=None, language_field=field)

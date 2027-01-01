@@ -80,10 +80,11 @@ def load_records(db, model, ids: Optional[list[int]], domain: Optional[dict], pa
         loader = None
         current = model
         for step in field_path.steps:
-            attribute = getattr(current, step.relation)
+            attribute = getattr(current, step.relation_key)
             loader = selectinload(attribute) if loader is None else loader.selectinload(attribute)
             current = step.target
-        options.append(loader)
+        if loader is not None:  # toujours : le chemin a au moins une étape (voir plus haut)
+            options.append(loader)
     if options and records:
         db.scalars(select(model).where(model.id.in_([r.id for r in records])).options(*options)).all()
     return records
@@ -91,10 +92,10 @@ def load_records(db, model, ids: Optional[list[int]], domain: Optional[dict], pa
 
 def _follow(objects: list, step: ExchangeField) -> list:
     """Objets atteints en suivant `step` depuis `objects` (une cible illisible est ignorée)."""
-    reached = []
+    reached: list[Any] = []
     for obj in objects:
         try:
-            value = getattr(obj, step.relation)
+            value = getattr(obj, step.relation_key)
         except AccessDeniedError:
             continue
         if value is None:
@@ -126,7 +127,8 @@ def _leaf_values(db, objects: list, field_path: FieldPath, names: _Names, import
         mapping = _external_ids(db, model, [o.id for o in objects])
         return [mapping.get(o.id) for o in objects]
 
-    values = []
+    assert leaf is not None  # seul « champ/id » (external_id, ci-dessus) n'a pas de feuille
+    values: list[Any] = []
     for obj in objects:
         try:
             if leaf.kind == "many2one":
@@ -138,7 +140,7 @@ def _leaf_values(db, objects: list, field_path: FieldPath, names: _Names, import
                 else:
                     values.append(names.of(leaf.target, [target_id]).get(target_id) if leaf.target else target_id)
             elif leaf.kind in ("many2many", "one2many"):
-                related = getattr(obj, leaf.relation) or []
+                related = getattr(obj, leaf.relation_key) or []
                 if import_compatible:
                     mapping = _external_ids(db, leaf.target, [r.id for r in related])
                     items = [mapping.get(r.id) for r in related]
@@ -249,12 +251,12 @@ def _child_rows(db, record, resolved: list[FieldPath], names: _Names) -> list[li
     """Un enregistrement et ses enfants one2many : une ligne par enfant (format relu par l'import)."""
     child_step = next(fp.steps[0] for fp in resolved if _is_child_path(fp))
     try:
-        children = list(getattr(record, child_step.relation) or [])
+        children = list(getattr(record, child_step.relation_key) or [])
     except AccessDeniedError:
         children = []
     rows = []
     for index in range(max(1, len(children))):
-        row = []
+        row: list[Any] = []
         for field_path in resolved:
             if _is_child_path(field_path):
                 if index >= len(children):

@@ -4,14 +4,17 @@ Conformité à la nomenclature officielle STS-web des modalités de cours et des
 sts_compliance.py), qui protège les modes d'élection : la valeur n'est écrite que par les données
 livrées (data/), jamais par l'API.
 """
-from sqlalchemy import Boolean, false as sa_false
+from typing import TYPE_CHECKING
+
+from sqlalchemy import Boolean
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import mapped_column
 
+from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
+from backend.app.modules.base_school_french.models.sts_compliance import StsComplianceMixin
 from backend.app.modules.timetable_base.models.modality import Modality
 from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
-from backend.app.modules.base_school_french.models.sts_compliance import StsComplianceMixin
-from backend.app.core.i18n import N_
 
 
 def _compliance_column(after: str):
@@ -21,7 +24,15 @@ def _compliance_column(after: str):
     )
 
 
-class ModalitySts(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _ModalityExtension = Modality
+else:
+    _ModalityExtension = ModelExtension
+
+
+class ModalitySts(_ModalityExtension):
     __extends__ = Modality
 
     # Vrai pour les 9 modalités de la nomenclature nationale (data/modalities.json). Un cours
@@ -42,7 +53,14 @@ class ModalitySts(ModelExtension):
         return super().delete(db, **kwargs)
 
 
-class RefWeightingCoefficientSts(ModelExtension):
+# Idem (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _RefWeightingCoefficientExtension = RefWeightingCoefficient
+else:
+    _RefWeightingCoefficientExtension = ModelExtension
+
+
+class RefWeightingCoefficientSts(_RefWeightingCoefficientExtension):
     __extends__ = RefWeightingCoefficient
 
     # Vrai pour les valeurs de la nomenclature (data/ref_weighting_coefficients.json).

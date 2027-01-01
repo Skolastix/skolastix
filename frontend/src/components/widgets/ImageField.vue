@@ -114,13 +114,15 @@ import {
 import WebcamCaptureModal from './WebcamCaptureModal.vue';
 import { ID_PHOTO_OUTPUT_WIDTH, ID_PHOTO_RATIO } from './photoCrop';
 import { $gettext } from '../../i18n';
+import type { RelationWidgetParams } from '../../utils/relationColumns';
+import type { WidgetField } from './fields/fieldWidget';
 
 const props = defineProps<{
   modelValue?: BinaryValue | null;
-  field?: any;
-  widgetParams?: any;
+  field?: WidgetField;
+  widgetParams?: RelationWidgetParams;
   disabled?: boolean;
-  parentRecord?: any;
+  parentRecord?: Record<string, unknown>;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
   labelId?: string;
@@ -171,7 +173,7 @@ function onPreviewLoad(event: Event) {
 const photoAlt = computed(() => {
   const record = props.parentRecord || {};
   const name = record.display_name || [record.first_name, record.last_name].filter(Boolean).join(' ') || record.name;
-  return name ? $gettext('Photo de %{name}', { name }) : $gettext('Photo');
+  return name ? $gettext('Photo de %{name}', { name: String(name) }) : $gettext('Photo');
 });
 
 function setValue(value: BinaryValue | null) {
