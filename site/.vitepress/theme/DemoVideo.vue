@@ -14,9 +14,10 @@ const available = ref(true)
 const player = ref<HTMLVideoElement | null>(null)
 
 // The server-rendered player may fail before hydration attaches @error: check once mounted too.
+// Only `error` counts: a player created on the client (dev server, or arriving on the page by a
+// link inside the site) is briefly in NETWORK_NO_SOURCE while it starts loading, which is not a failure.
 onMounted(() => {
-  const video = player.value
-  if (video && (video.error || video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE)) available.value = false
+  if (player.value?.error) available.value = false
 })
 </script>
 
