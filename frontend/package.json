@@ -23,7 +23,7 @@
     "@tiptap/pm": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/vue-3": "^3.35.3",
-    "pinia": "^3.0.4",
+    "pinia": "^4.1.1",
     "vue": "^3.5.48",
     "vue-router": "^4.6.4",
     "vue3-gettext": "^4.0.1"
