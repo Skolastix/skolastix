@@ -242,6 +242,9 @@ frontend/playwright/.cache/
 # Local databases
 *.db
 *.db-journal
+# Fichiers de travail de SQLite en mode WAL (journal_mode=WAL, audit BACK-7) : temporaires.
+*.db-shm
+*.db-wal
 *.sqlite
 # timetable.db n'est PLUS versionnée (l'exception `!timetable.db` a été retirée) : c'est une base
 # de démonstration, mais elle contient des empreintes de mots de passe et sert de modèle mental à
