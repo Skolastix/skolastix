@@ -296,7 +296,7 @@ Deux conséquences pour les propositions :
 - **« les unes en dessous des autres » (P2)** : comme le calcul ne voit que le parent, un professeur qui n'assure
   que la première heure d'un bloc de deux heures reste **réservé pendant la seconde**. Le mode
   « succession » est juste pour l'affichage, pas pour le placement, tant que le calcul ne lit pas les
-  enfants — **décidé (D3) : le calcul lira les séances** (lot 3 bis). **Les statistiques de trous** (`timetable_quality.py`, `course_placement_quality`) lisent le
+  enfants — **décidé (D3) : le calcul lira les séances** (lot 3 bis ; D3 à revoir depuis le découpage du lot en trois étapes : l'étape 1 corrige déjà les trous). **Les statistiques de trous** (`timetable_quality.py`, `course_placement_quality`) lisent le
   même problème que le calcul : cette heure-là n'y est pas un trou, ni pour le professeur ni pour les
   élèves du groupe. Les modes 1 à 5 occupent chaque ressource sur toute la durée et toutes les
   semaines du parent (en mode 3, chaque professeur fait les deux moitiés ; en modes 2 et 5, chaque
@@ -366,7 +366,7 @@ se placent-elles ? »**
 | Choix (cases cochables, combinables) | Résultat | Mode équivalent |
 |---|---|---|
 | ☑ **Côte à côte** (en même temps) | une séance par ligne, en parallèle, sur toute la durée | 1 |
-| ☑ **Les unes en dessous des autres** (à la suite) | la durée est partagée, chaque séance commence après la précédente | — (nouveau, « succession » : décalages et durées ; seule, après le calcul par séance, D3, lot 3 bis) |
+| ☑ **Les unes en dessous des autres** (à la suite) | la durée est partagée, chaque séance commence après la précédente | — (nouveau, « succession » : décalages et durées ; seule : dès l'étape 1 du lot 3 bis ou après l'étape 3, selon D3, à revoir) |
 | ☑ Côte à côte + ☑ Les unes en dessous des autres (2 × 2) | deux séances en parallèle, qui échangent leurs groupes à mi-cours | 3 |
 | + ☑ **Une semaine sur deux** | chaque séance en semaine A ou B (en parallèle : 2 ; en 2 × 2 : 4) | 2, 4 |
 
@@ -647,7 +647,7 @@ propositions dans un `list_preview` avec une case par ligne ; chaque proposition
 |---|---|---|---|
 | D1 | Les listes de l'étape 1 : seulement les ressources du cours, ou toutes avec celles du cours en premier ? | seulement celles du cours | **décidé le 31 déc. : seulement celles du cours** |
 | D2 | Mode simplifié par défaut (2 à 4 séances), mode complet replié ? | oui | **décidé le 31 déc. : oui** (mode complet ouvert d'office au-delà de 4 séances ou pour un mode 5 à 9) |
-| D3 | Ajouter l'organisation « les unes en dessous des autres » seule (succession), absente des 9 modes d'EDT ? | oui | **décidé le 31 déc. : oui, avec un calcul par séance** (le moteur réserve chaque ressource pendant sa séance seulement : décalage, durée, semaine, périodes ; corrige aussi le mode 6 et les modes par période) |
+| D3 | Ajouter l'organisation « les unes en dessous des autres » seule (succession), absente des 9 modes d'EDT ? | oui | **décidé le 31 déc. : oui, avec un calcul par séance** (le moteur réserve chaque ressource pendant sa séance seulement : décalage, durée, semaine, périodes ; corrige aussi le mode 6 et les modes par période) — **à revoir (1er janv.)** : le lot 3 bis est découpé en trois étapes ; la succession seule peut s'ouvrir dès l'étape 1 (trous justes, ressources réservées sur tout le bloc, avertissement dans l'assistant) ou attendre l'étape 3 (réservation par séance) |
 | D4 | Barre des périodes : seulement dans l'assistant, ou aussi dans la fiche du cours, et plus tard dans le visualiseur (Fiche T, filtre des périodes) ? | assistant et fiche du cours d'abord (widget de champ) ; visualiseur ensuite | **décidé le 31 déc. : l'assistant seulement** (fiche du cours et visualiseur : pas prévus) |
 | D5 | Décomposer un cours déjà placé ? Et le dissocier ? | oui pour décomposer : le modèle le fait déjà, il suffit de lever la condition de l'action ; dissocier aussi, au même lot | **décidé le 31 déc. : oui, les deux** |
 | D6 | Mise en évidence : colonne + décoration de ligne, bouton dans la fiche, signal sur la grille — tout ou partie ? | les trois | **décidé le 31 déc. : les quatre** (liste, fiche, grille, et l'action « Décomposer » sur l'anomalie du tableau de bord) |
@@ -670,88 +670,96 @@ Autres choix faits le 31 décembre, hors tableau :
 | 1 | **Fait le 31 déc.** — P1 : mapping depuis les enfants existants, listes limitées au cours, aide et texte de liste vide, vocabulaire, modes en cartes radio | petit |
 | 2 | **Fait le 31 déc.** — P5 (D6) : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, pastille sur la carte et bouton « Décomposer… » dans la Fiche T, action sur l'anomalie du tableau de bord ; D9 : cours composé partiel en un bloc dans la vue détaillée | moyen |
 | 3 | **Fait le 31 déc.** — P2 + P3 : mode simplifié (cases à cocher ; « Les unes en dessous des autres » d'abord avec « Côte à côte » seulement ; création des parties et groupes pré-remplie, D10), mini-grille au glisser-déposer, Fiches T en mode brouillon | moyen à gros |
-| 3 bis | **Pas fait (31 déc.) : mesures « avant » prises, conception ci-dessous ; découpage en trois étapes proposé le 1er janv., à décider (figure 8)** — D3 : **calcul par séance** — le moteur (SolverForge, Timefold), les statistiques de qualité et la carte de chaleur réservent chaque ressource pendant sa séance seulement (décalage, durée, semaine, périodes) ; puis « Les unes en dessous des autres » seule dans le mode simplifié. Corrige aussi le mode 6 et les modes par période (C5). **Mesures de performance avant / après obligatoires** (ci-dessous) | gros |
+| 3 bis | **Pas fait. Premier plan (calcul par séance complet d'emblée) arrêté le 31 déc. au soir ; découpage en trois étapes proposé le 1er janv., à décider (figure 8) ; mesures « avant » prises, carte de chaleur corrigée (§26.O)** — D3 (à revoir) : **calcul par séance** — le moteur (SolverForge, Timefold), les statistiques de qualité et la carte de chaleur réservent chaque ressource pendant sa séance seulement (décalage, durée, semaine, périodes) ; puis « Les unes en dessous des autres » seule dans le mode simplifié. Corrige aussi le mode 6 et les modes par période (C5). **Mesures de performance avant / après obligatoires** (ci-dessous) | gros |
 | 4 | **Fait le 31 déc.** — P4 (D4) : barre des périodes (widget de champ), dans l'assistant seulement | petit à moyen |
 | 5 | **Fait le 31 déc.** — P6 (D5) : décomposer et dissocier un cours placé ; D7 : champ calculé « à décomposer », signal des cours simples à plusieurs professeurs | petit à moyen |
 | 6 | *Plus tard, pas décidé* — P7 : proposer des barrettes (action groupée), les cours composés d'abord au placement, taux d'occupation | moyen |
 
+### Lot 3 bis : état au 1er janvier
+
+**Pas implémenté.** Le premier plan — passer d'emblée au calcul par séance complet, conflits compris,
+dans les deux moteurs — a été **arrêté le 31 décembre au soir** : il touchait d'un coup les règles de
+conflit des deux moteurs et le contrôle d'intégrité, pour un gain mal établi, et il retirait à
+l'utilisateur la possibilité de réorganiser les séances d'un cours placé. Il est remplacé par un
+**découpage en trois étapes**, proposé le 1er janvier et **pas encore décidé** (section « trois
+étapes » ci-dessous, figure 8) : d'abord des trous justes sans toucher aux réservations, puis le choix
+de l'ordre des séances par le calcul, et seulement ensuite, si les mesures le justifient, le calcul par
+séance complet.
+
+Fait à ce jour :
+
+- le **banc de mesure** (`backend/tools/bench_per_session_occupancy.py`) et les **mesures « avant »**
+  (ci-dessous), refaites le 1er janvier avec un protocole réaliste ;
+- la **correction de la carte de chaleur** (`architecture.md` §26.O) : 8,1 s → 0,73 s par cours sur la
+  démonstration, cartes identiques. Elle devait passer avant le lot : le seuil de la carte n'était pas
+  tenu avant même d'avoir touché aux moteurs.
+
+« Les unes en dessous des autres » seule reste fermée (`CompositionModes.SUCCESSION_MODE = None`), et
+la décision **D3 est à revoir** : elle liait la succession seule au calcul par séance complet, alors
+que l'étape 1 suffit peut-être à l'ouvrir (voir la section 4).
+
 ### Lot 3 bis : mesures de performance avant / après (obligatoires)
 
-Le calcul par séance touche le cœur des deux moteurs. Un cours composé de n séances devient n
-occupations au lieu d'une ; les contraintes de chevauchement (comparaisons deux à deux), le calcul
-des trous et la carte de chaleur ont plus à comparer. **Avant d'écrire la moindre ligne du lot, on
-mesure l'état actuel ; après, on refait exactement les mêmes mesures** et on compare. Le lot ne se
-termine pas sans ce tableau.
+Chaque étape touche le cœur des deux moteurs : **avant d'écrire la moindre ligne d'une étape, on
+mesure l'état actuel ; après, on refait exactement les mêmes mesures** et on compare. Une étape ne se
+termine pas sans ce tableau. Ce qui peut coûter, selon l'étape : plus de lignes dans les règles de trous
+(étape 1), un espace de recherche plus grand (étape 2), plus de comparaisons deux à deux dans les
+règles de conflit (étape 3).
 
-**Jeux d'essai**, identiques avant et après (mêmes graines, même machine, rien d'autre de lourd en
-parallèle sur la VM) :
+**Outil** : `backend/tools/bench_per_session_occupancy.py`, sur des copies jetables des bases (il vide
+la grille pour le scénario « à partir de rien »). Pour chaque moteur (SolverForge, Timefold) :
 
-- la **démonstration** (`compare_solver_engines.py --real-demo-data` : 869 cours, dont 42 cours
-  composés, 22 placés au collège et 20 à placer au lycée) ;
-- les jeux **synthétiques** de `bench_construction_order.py` (petit, moyen, gros), qui n'ont **aucun**
-  cours composé : ils montrent ce que le changement coûte à un établissement qui n'en a pas ;
-- un jeu **riche en cours composés**, à ajouter à `bench_construction_order.py` : barrettes en mode 1
-  et 3, mode 6, séances « les unes en dessous des autres », séances par période ; c'est celui où le
-  changement pèse le plus.
-
-**Mesures**, sur **Timefold et SolverForge** (serveur, et calcul dans le navigateur en WebAssembly),
-trois répétitions au moins, médiane retenue :
-
-| Mesure | Outil |
+| Mesure | Scénario |
 |---|---|
-| temps jusqu'à la première solution faisable (placement automatique) | `bench_construction_order.py`, politique « faisable » |
-| cours non placés et score à budget fixe (15 s et 90 s) | `bench_construction_order.py`, politique « qualité » ; `compare_solver_engines.py` |
-| vitesse de calcul du score (mouvements évalués par seconde) | journal des moteurs |
-| mémoire maximale du calcul | mesure du processus |
-| temps de la carte de chaleur d'un cours (`GET /courses/{id}/heatmap`) et de l'aide au placement dans le navigateur (`useLocalHeatmap.ts`) | chronométrage de la requête et du Worker |
-| temps des statistiques de qualité (`timetable_quality.py`) | chronométrage de la lecture |
+| temps jusqu'à la première solution faisable, cours non placés, score des objectifs | « existant » : la base telle qu'elle est, comme le placement automatique de l'application, plafond réel de 300 s ; « à partir de rien » : grille vidée, même arrêt, même plafond (60 s pour les jeux synthétiques) |
+| cours non placés et score à budget fixe | « qualité » : à partir de rien, 20 s, sans arrêt à la première solution faisable (jeux synthétiques) |
+| temps de la carte de chaleur d'un cours au serveur (`calculate_course_heatmap`) | sur la base telle qu'elle est, 20 cours |
+| temps des statistiques de qualité (`TimetableQualityLine.read`) | sur la base telle qu'elle est |
+| mémoire maximale du processus | tout le banc |
 
-**Seuils d'acceptation**, à confirmer avant le lot :
+Médiane de 3 calculs. **Pas encore mesurés** : le calcul et l'aide au placement dans le navigateur
+(aucun banc pour le binaire WebAssembly) — à ajouter avant l'étape 2, qui change le format du résultat
+renvoyé par le navigateur.
+
+**Protocole**, à reprendre à l'identique pour les mesures « après » :
+
+- **machine au repos** : chaque base attend que la charge retombe avant de commencer ; le banc note le
+  processeur pris par les autres programmes pendant chaque mesure et le compare à celui du repos (sur
+  la machine de développement, un économiseur d'écran animé et l'affichage prennent déjà 0,8 cœur sur
+  4) ; il signale un résultat à refaire au-delà d'un demi-cœur de plus. La charge moyenne du système ne
+  convient pas : elle compte les fils du banc lui-même, plusieurs pour Timefold ;
+- **mêmes copies de bases**, même machine, rien d'autre de lourd en parallèle.
+
+**Jeux d'essai**, identiques avant et après :
+
+- la **démonstration** (copie de la base de développement) : 710 cours de premier niveau, dont 42
+  composés ; 467 placés au collège (l'emploi du temps importé), 243 à placer au lycée ;
+- les jeux **synthétiques** petit (126 cours) et moyen (252 cours) de `bench_construction_order.py
+  generate`, qui n'ont **aucun** cours composé : ils montrent ce que le changement coûte à un
+  établissement qui n'en a pas ;
+- un jeu **riche en cours composés** (barrettes en modes 1 et 3, mode 6, séances « les unes en dessous
+  des autres », séances par période), à ajouter à `bench_construction_order.py` : c'est là que le
+  changement pèse le plus. En attendant, la démonstration et ses 42 cours composés en tiennent lieu.
+
+**Seuils d'acceptation**, à confirmer avant chaque étape :
 
 - **sans cours composé** (jeux synthétiques) : pas de dégradation mesurable (écart dans le bruit des
-  répétitions, quelques pour cent) — un cours sans enfant doit rester une seule occupation ;
-- **avec cours composés** : au plus 20 % de vitesse de score en moins, et pas plus de cours non placés
-  à budget égal ;
-- **carte de chaleur et contrôle au dépôt** : ils restent instantanés pour l'utilisateur (moins de
-  200 ms par cours).
+  répétitions, quelques pour cent) — un cours sans séance doit rester une seule occupation ;
+- **avec cours composés** : au plus 20 % de temps en plus jusqu'à la première solution faisable, et pas
+  plus de cours non placés ; aux étapes 1 et 2, dont c'est le but, un nombre d'heures de trou égal ou
+  plus bas ;
+- **carte de chaleur et statistiques** : au plus 20 % au-dessus de la référence (0,73 s et 0,8 s par
+  appel sur la démonstration). Le seuil d'origine, « moins de 200 ms par cours », n'est pas atteignable
+  tant que le serveur relit la base à chaque appel (≈ 0,45 s sur les 0,73 s).
 
 **Si c'est trop lent** : ne découper en séances que là où c'est utile. Un cours dont chaque ressource
 est occupée sur toute sa durée et toutes ses semaines (modes 1 à 5, le cas le plus courant) garde une
-seule occupation, comme aujourd'hui ; seuls la succession, le mode 6, les séances par période et les
-décalages ou durées retouchés passent par séance.
+seule occupation, comme aujourd'hui.
 
-Les résultats rejoignent `architecture.md` § 26, à côté des mesures du tri de construction
-(§ 26.K, même présentation).
-
-### Lot 3 bis : état au 31 décembre — mesures « avant », conception, pas encore de code
-
-**Pas implémenté.** Le changement touche les deux moteurs en profondeur : dans le moteur Rust
-(serveur et navigateur), les six règles de conflit (`teacher_conflict`, `non_teaching_staff_conflict`,
-`detached_student_conflict`, `division_conflict`, `leaf_classroom_conflict`, `class_part_conflict`),
-les trous (enseignants, classes, profils d'élèves), les statistiques de qualité (`quality.rs`) et la
-carte de chaleur (`heatmap.rs`) ; leurs miroirs Timefold (`timefold_engine/constraints.py`, où les
-filtres passent par la traduction en bytecode Java) ; les tests qui comparent les deux moteurs règle
-par règle (`test_rules_enforced_by_both_engines.py`, `test_wasm_score_parity.py`) ; puis la
-recompilation du module serveur et du binaire WebAssembly. Fait à moitié, il donnerait deux scores
-différents selon le moteur. « Les unes en dessous des autres » seule reste donc fermée
-(`CompositionModes.SUCCESSION_MODE = None`).
-
-**Mesures « avant »** (`backend/tools/bench_per_session_occupancy.py`, nuit du 31 décembre au
-1er janvier, médianes de 3 calculs, copies jetables des bases). Une première série, prise le 31 au
-soir, était faussée et a été refaite : la machine était chargée par d'autres tâches, et chaque
-calcul repartait d'une grille vide avec 30 s seulement, loin du placement automatique réel. Le
-protocole retenu, à reprendre à l'identique pour les mesures « après » :
-
-- **machine au repos** : chaque base attend que la charge retombe avant de commencer ; le banc
-  note le processeur pris par les autres programmes pendant chaque mesure et le compare à celui du
-  repos (sur la machine de développement, un économiseur d'écran animé et l'affichage prennent
-  déjà 0,8 cœur sur 4), et signale un résultat à refaire au-delà d'un demi-cœur de plus ;
-- **démonstration, scénario « existant »** : le placement automatique tel que l'application le
-  lance, à partir de la base telle qu'elle est (467 cours placés au collège servent de solution de
-  départ, 243 à placer au lycée), arrêt à la première solution faisable, **plafond réel de 300 s** ;
-- **scénario « à partir de rien »** : la grille vidée, même arrêt, même plafond (60 s pour les jeux
-  synthétiques, qui n'ont aucun cours placé) ;
-- **scénario « qualité »**, pour les jeux synthétiques : à partir de rien, budget fixe de 20 s.
+**Référence « avant »** (nuit du 31 décembre au 1er janvier ; carte de chaleur remesurée le 1er janvier
+après sa correction). Une première série, prise le 31 au soir, était faussée et a été refaite : la
+machine était chargée par d'autres tâches, et chaque calcul repartait d'une grille vide avec 30 s
+seulement.
 
 | Base | Cours (composés) | Scénario | Moteur | Faisable | Temps jusqu'à faisable | Non placés à la fin | Score des objectifs |
 |---|---|---|---|---|---|---|---|
@@ -770,65 +778,85 @@ protocole retenu, à reprendre à l'identique pour les mesures « après » :
 
 | Base | Carte de chaleur d'un cours, serveur (médiane, max) | Statistiques de qualité | Mémoire max du banc |
 |---|---|---|---|
-| démonstration | 8 054 ms, 8 249 ms | 801 ms | 1 287 Mo |
-| petit | 64 ms, 145 ms | 26 ms | 794 Mo |
-| moyen | 115 ms, 196 ms | 46 ms | 723 Mo |
+| démonstration | **730 ms, 830 ms** (28 cours, après la correction ; 8 054 ms avant) | 801 ms | 1 287 Mo |
+| petit | 64 ms, 145 ms (avant la correction, à remesurer) | 26 ms | 794 Mo |
+| moyen | 115 ms, 196 ms (avant la correction, à remesurer) | 46 ms | 723 Mo |
 
 Lecture :
 
-- **SolverForge** place tous les cours partout, avec des temps très réguliers d'un calcul à
-  l'autre (25,25 s, 25,48 s et 25,72 s sur la démonstration, même score) : la machine était stable.
-  Le score des objectifs du scénario « existant » est bien moins bon que « à partir de rien » : le
-  calcul s'arrête dès qu'il est faisable, et garde les placements importés du collège tels quels.
+- **SolverForge** place tous les cours partout, avec des temps très réguliers d'un calcul à l'autre
+  (25,25 s, 25,48 s et 25,72 s sur la démonstration, même score) : la machine était stable. Le score des
+  objectifs du scénario « existant » est bien moins bon que « à partir de rien » : le calcul s'arrête
+  dès qu'il est faisable, et garde les placements importés du collège tels quels.
 - **Timefold** n'atteint pas de solution faisable en 300 s sur la démonstration, dans aucun des deux
   scénarios ; sur les jeux synthétiques, il y arrive 20 à 25 fois plus lentement que SolverForge, et
   pas en 20 s.
-- **La charge notée pendant cette série** était la charge moyenne du système, qui compte les fils
-  du banc lui-même (plusieurs pour Timefold) : elle a signalé à tort une machine chargée. Le banc
-  mesure depuis le processeur pris par les autres programmes seulement ; la régularité des calculs
-  SolverForge montre que la série est bonne.
-- **La carte de chaleur du serveur prend 8 s sur la démonstration**, et ce n'était pas la charge de
-  la machine (corrigé : on l'avait cru le 31 décembre, à partir d'une copie dont la grille avait été
-  vidée, où elle prend 1,2 s). Le temps croît avec le nombre de cours placés : sur la base de
-  développement, 7,6 s dans le moteur Rust (`score_course_placement_heatmap`) et 2 s pour
-  rassembler les données en Python, dont 1,4 s pour les sites (`gather_sites_data`). Le seuil du lot
-  (« moins de 200 ms ») n'est donc **déjà pas tenu aujourd'hui** sur une vraie base : c'est un défaut
-  à traiter à part, avant ou indépendamment du lot 3 bis. **Corrigé le 1er janvier**
-  (`architecture.md` §26.O) : 0,73 s par cours au lieu de 8,1 s, mêmes cartes ; c'est ce chiffre
-  qui sert désormais de référence « avant » pour le lot 3 bis. En mode client, l'aide au placement est
-  calculée dans le navigateur, non mesurée ici (pas de banc pour le binaire WebAssembly).
-- Jeu « riche en cours composés » : pas encore ajouté à `bench_construction_order.py` ; la
-  démonstration et ses 42 cours composés en tiennent lieu pour l'instant.
+- **La charge notée pendant cette série** était encore la charge moyenne du système : elle a signalé à
+  tort une machine chargée. Le banc mesure depuis le processeur pris par les autres programmes ; la
+  régularité des calculs SolverForge montre que la série est bonne.
+- **La carte de chaleur** prenait 8 s sur la démonstration, pour une raison sans lien avec le lot : les
+  raisons de chaque créneau étaient recalculées à partir de rien. Corrigé le 1er janvier (§26.O) ; la
+  correction ne touche pas le calcul, dont les chiffres ci-dessus restent la référence.
 
 Détail des calculs : fichiers JSON produits par le banc (non versionnés).
 
-**Conception retenue** (le modèle des présences par site, `site_segments`, BR-007, déjà transmis aux
-deux moteurs) :
+### Lot 3 bis : conception, étape par étape
 
-1. **Côté Python** (`course_placement_common.py`) : pour chaque cours composé, une liste
-   `occupancy_segments` — `(type de ressource, id, début relatif en minutes, durée, semaine, masque
-   de périodes)` — **seulement pour les ressources qui ne sont pas occupées sur tout le bloc, toutes
-   ses semaines et toutes ses périodes** (le repli « découper seulement là où c'est utile ») : un
-   cours simple, et un cours composé en modes 1 à 5, n'en ont aucune et restent une seule
-   occupation. Calculée à partir des séances (`parent_timeslot_offset` × pas de la grille,
-   `duration_minutes`, `week_type`, `period_ids`).
-2. **Conflits** : le filtre « chevauchement horaire puis partage de la ressource » devient « pour
-   chaque ressource partagée, ses plages dans l'un et dans l'autre cours se chevauchent (temps,
-   semaine, période) » — une ressource sans segment garde la plage du cours entier. Mêmes noms de
-   règles, mêmes pénalités : un emploi du temps sans cours découpé garde exactement le même score.
-3. **Trous et statistiques** : les lignes `(début, fin, jour, semaine)` d'une ressource viennent de
-   ses segments au lieu du bloc entier.
-4. **Règles de charge** (heures par jour, par demi-journée, amplitude, présence) : inchangées au
-   premier pas — elles comptent le bloc entier, ce qui ne laisse jamais passer un emploi du temps
-   illégal (elles surestiment la charge).
-5. **Ouvrir la succession** : `SUCCESSION_MODE` reçoit un numéro de mode, et `CompositionModes`
-   l'organisation correspondante (durée partagée, chaque séance à la suite de la précédente).
-6. **Mesures « après »** : le même banc, sur les mêmes copies, comparées aux seuils du lot.
+Le modèle commun aux trois étapes est celui des présences par site (`site_segments`, BR-007), déjà
+transmis aux deux moteurs. L'impact détaillé sur chaque moteur est dans la section « trois étapes »
+ci-dessous (« Impact sur les moteurs, étape par étape ») ; ici, l'essentiel.
+
+**Commun — les plages de chaque ressource.** Côté Python (`course_placement_common.py`), pour chaque
+cours composé, une liste de plages — (type de ressource, id, début relatif en minutes, durée, semaine,
+masque de périodes) — **seulement pour les ressources qui n'occupent pas tout le bloc, toutes ses
+semaines et toutes ses périodes** : un cours simple, et un cours composé en modes 1 à 5, n'en ont
+aucune. Calculées à partir des séances (`parent_timeslot_offset` × pas de la grille,
+`duration_minutes`, `week_type`, `period_ids`). Une ressource qu'aucune séance ne porte garde le bloc
+entier.
+
+**Étape 1 — trous justes, réservation inchangée.**
+
+1. Trous et statistiques : les lignes (jour, début, durée, semaine) d'une ressource viennent de ses
+   plages au lieu du bloc entier — quatre règles de trous dans chaque moteur, et `quality.rs`.
+2. Conflits, règles de charge, contrôle d'intégrité, écriture du résultat : **inchangés**. Aucun emploi
+   du temps illégal ne peut passer, et réorganiser les séances après placement reste toujours
+   possible.
+3. Ouvrir la succession (selon D3, à revoir) : `SUCCESSION_MODE` reçoit un numéro de mode, et
+   `CompositionModes` l'organisation correspondante (durée partagée, chaque séance à la suite de la
+   précédente) ; l'assistant avertit que les ressources restent réservées sur tout le bloc.
+4. Mesures « après » : le même banc, sur les mêmes copies, comparées aux seuils.
+
+**Étape 2 — le calcul choisit l'ordre des séances.**
+
+1. Une variable de décision par cours composé non verrouillé (`lock_structure` décoché) : l'indice de
+   la variante retenue parmi une petite liste (ordre des séances, semaines A et B échangées), comme
+   `week_type_choice_idx` ; un cours verrouillé ou figé n'a qu'une variante. Les règles de trous lisent
+   les plages de la variante choisie.
+2. Écriture du résultat : la variante devient un décalage et une semaine pour chaque séance. En mode
+   client, le navigateur renvoie au serveur, en plus du créneau et de la semaine de chaque cours, la
+   variante choisie pour chaque cours composé : sans elle, le serveur ne saurait pas dans quel ordre
+   réécrire les séances. Format du résultat et version des règles changent donc.
+3. À trancher : changer l'ordre compte-t-il comme « déranger » l'emploi du temps (règle de stabilité) ?
+4. Mesures « après », dont celles du navigateur (banc à ajouter).
+
+**Étape 3 — calcul par séance complet** (seulement si les mesures montrent que les heures réservées
+pour rien empêchent vraiment de placer des cours).
+
+1. Conflits : le filtre « chevauchement horaire puis partage de la ressource » devient « pour chaque
+   ressource partagée, ses plages dans l'un et dans l'autre cours se chevauchent (temps, semaine,
+   période) » ; une ressource sans plage garde le bloc entier. Mêmes noms de règles, mêmes pénalités :
+   un emploi du temps sans cours découpé garde exactement le même score.
+2. Contrôle d'intégrité en base (`validate_placement_conflicts`) et contrôles de l'interface (dépôt
+   dans la grille, mini-grille de l'assistant) : même logique exactement.
+3. Règles de charge (heures par jour, par demi-journée, amplitude, présence) : inchangées au premier
+   pas — elles comptent le bloc entier, ce qui ne laisse jamais passer un emploi du temps illégal
+   (elles surestiment la charge).
+4. Mesures « après ».
 
 ### Lot 3 bis : trois étapes plutôt qu'une (proposition du 1er janvier, à décider) — *figure 8*
 
-La conception ci-dessus va droit au calcul par séance complet. Une remarque de l'utilisateur en
-montre le prix : **tant que le cours réserve toutes ses ressources sur tout son bloc, on peut
+Le premier plan du lot (arrêté le 31 décembre au soir) allait droit au calcul par séance complet. Une
+remarque de l'utilisateur en montre le prix : **tant que le cours réserve toutes ses ressources sur tout son bloc, on peut
 réorganiser ses séances à l'intérieur après placement** (inverser deux séances, changer une durée)
 sans jamais créer de conflit, puisque personne d'autre ne peut avoir pris la place. Le vrai défaut du
 comportement actuel est ailleurs : **les trous des statistiques sont faux**. On sépare donc deux
@@ -860,7 +888,7 @@ bloc, mais le moteur les réserve tous les deux pour les deux heures.
   essaie les deux ordres et garde le meilleur. Ici, A puis B : l'heure réservée de Mme Martin passe en
   fin de matinée, celle de M. Durand en début de bloc, plus aucun trou. C'est l'option « Verrouiller
   les séances » d'EDT, décochée. Les réservations ne changent pas : rien ne peut devenir impossible.
-- **Étape 3 : calcul par séance complet** (la conception ci-dessus). On ne réserve plus que les heures
+- **Étape 3 : calcul par séance complet** (le premier plan, devenu l'étape 3 de la conception ci-dessus). On ne réserve plus que les heures
   de séance : Mme Martin est libre à 10 h, le calcul peut y placer un autre cours (4E3). C'est le seul
   gain propre à cette étape — des heures d'enseignant rendues utilisables. En contrepartie, inverser A
   et B devient un déplacement comme un autre, qui peut être refusé : Mme Martin aurait deux cours à 10 h.
@@ -926,7 +954,9 @@ Les deux moteurs — SolverForge (Rust, au serveur et dans le navigateur en WebA
 - *Écriture du résultat* (`course_placement_common.py`) : la variante retenue devient un décalage et
   une semaine pour chaque séance enfant, réécrite. Les séances restent dans le bloc : le contrôle
   d'intégrité n'est pas concerné.
-- *Calcul dans le navigateur* : le résultat renvoyé au serveur porte la variante choisie ; le format
+- *Calcul dans le navigateur* : le navigateur renvoie aujourd'hui, pour chaque cours, le créneau et
+  la semaine trouvés ; il devra aussi renvoyer la variante choisie pour chaque cours composé, sans
+  quoi le serveur ne saurait pas dans quel ordre réécrire les séances ; le format
   change, et la version des règles aussi (un navigateur resté sur l'ancien binaire serait refusé, ce
   qui est voulu).
 - *Carte de chaleur* : soit la variante actuelle (simple), soit toutes les variantes pour chaque
@@ -964,7 +994,7 @@ Les deux moteurs — SolverForge (Rust, au serveur et dans le navigateur en WebA
 | Timefold | 4 règles de trous | + une variable, ses mouvements | ~7 règles de conflit |
 | Contrôle d'intégrité en base | inchangé | inchangé | à réécrire, même logique que les moteurs |
 | Carte de chaleur | automatique | variante actuelle, ou essai de chaque variante | automatique |
-| Format du résultat navigateur → serveur | inchangé | + la variante choisie | inchangé |
+| Format du résultat navigateur → serveur (mode client) | inchangé | + l'ordre des séances choisi pour chaque cours composé | inchangé |
 | Peut laisser passer un emploi du temps illégal | non | non | oui, si les trois vérifications divergent |
 | Mesures avant / après | oui | oui, coût de la recherche | oui, coût des conflits |
 
