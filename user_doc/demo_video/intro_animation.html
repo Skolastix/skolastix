@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skolastix — animation de la vidéo de présentation</title>
+<!--
+  Animation de la vidéo de présentation (scénario : scenario.md, même dossier). Page autonome :
+  elle se joue seule au chargement, et generate_demo_edgetts.py la capture avec Playwright à
+  1440 × 900, comme la capture de l'application.
+
+  Deux modes :
+    (par défaut)   l'ouverture, scènes 0 à 8 ;
+    ?mode=outro    la carte de fin, jouée à part en fin de vidéo ;
+    ?mode=short    version courte : scènes 0 à 7, puis la carte de fin.
+  ?forum=0 retire l'adresse du forum de la carte de fin.
+  Paramètres d'adresse :
+    ?durations=3.5,7,8,11,8,9,9.5,10,2.5   durée de chaque scène en secondes (calée sur la narration :
+                                       le script de montage passe les durées des segments audio) ;
+    ?from=3                            démarre à la scène 3 (aperçu).
+  Touche R : rejouer. À la fin, <body data-done="1"> (Playwright l'attend).
+
+  Chaque scène est une frise d'étapes datées en millisecondes ; toutes les dates sont étirées ou
+  resserrées au prorata de la durée demandée, et la scène nettoie ce qu'elle a montré.
+
+  Couleurs : primitives de frontend/src/assets/tokens.css. Police : Inter, hébergée avec
+  l'application (aucun appel réseau).
+-->
+<style>
+  @font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 100 900;
+    src: url('../../frontend/src/assets/fonts/inter-roman-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+  @font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 100 900;
+    src: url('../../frontend/src/assets/fonts/inter-roman-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+
+  :root {
+    --mist-25:#F6F9F8; --mist-50:#F2F6F5; --mist-75:#EAF1EF; --mist-100:#E1EAE8; --mist-200:#CBD8D5;
+    --mist-300:#A9B7B4; --mist-450:#7A8B86; --mist-500:#5B6E6B; --mist-700:#34474A; --mist-900:#11201E;
+    --teal-80:#DDF0EC; --teal-150:#CFE8E4; --teal-200:#A7D8D1; --teal-700:#0F766E; --teal-800:#115E59;
+    --amber-700:#B45309; --amber-50:#FFFBEB; --amber-200:#FDE68A;
+    --red-700:#B91C1C; --red-50:#FEF2F2; --red-200:#FECACA;
+    --green-700:#15803D; --green-50:#F0FDF4; --green-200:#BBF7D0;
+    --ink: var(--mist-900); --ink-2: var(--mist-700); --ink-3: var(--mist-500);
+    --accent: var(--teal-700);
+    --shadow: 0 18px 40px rgba(17,32,30,0.12);
+    --shadow-sm: 0 8px 20px rgba(17,32,30,0.08);
+    --ease-out: cubic-bezier(.2,.8,.2,1);
+    --ease-pop: cubic-bezier(.2,.9,.25,1.25);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--mist-50); font-family: 'Inter', system-ui, sans-serif; color: var(--ink);
+    overflow: hidden; -webkit-font-smoothing: antialiased; }
+
+  /* Scène de 1440 × 900 (taille de la capture), mise à l'échelle pour l'aperçu. */
+  #stage { position: absolute; left: 50%; top: 50%; width: 1440px; height: 900px; transform-origin: 0 0; overflow: hidden;
+    background:
+      radial-gradient(900px 600px at 12% -8%, rgba(15,118,110,0.07), transparent 60%),
+      radial-gradient(800px 560px at 105% 108%, rgba(15,118,110,0.06), transparent 60%),
+      var(--mist-50); }
+
+  .abs { position: absolute; }
+  /* Éléments animés : invisibles tant qu'ils n'ont pas la classe .on */
+  .fx { opacity: 0; transition: opacity .6s ease, transform .7s var(--ease-out); }
+  .fx.on { opacity: 1; }
+  .fx.pop { transform: translate(-50%,-50%) scale(.88); }
+  .fx.pop.on { transform: translate(-50%,-50%) scale(1); transition: opacity .5s ease, transform .7s var(--ease-pop); }
+  .fx.rise { transform: translateY(18px); }
+  .fx.rise.on { transform: none; }
+  .fx.risec { transform: translate(-50%, 18px); }
+  .fx.risec.on { transform: translate(-50%, 0); }
+  .center { transform: translate(-50%,-50%); }
+  .ico { stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  #headline { position: absolute; top: 62px; left: 0; right: 0; text-align: center; padding: 0 120px;
+    font-size: 38px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.25; text-wrap: balance;
+    opacity: 0; transform: translateY(8px); transition: opacity .45s ease, transform .45s var(--ease-out); z-index: 30; }
+  #headline.on { opacity: 1; transform: none; }
+  #headline em { font-style: normal; color: var(--accent); }
+
+  .card { background: #fff; border: 1px solid var(--mist-100); border-radius: 20px; box-shadow: var(--shadow); }
+  .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; color: var(--ink-2);
+    background: var(--mist-75); border: 1px solid var(--mist-100); border-radius: 999px; padding: 6px 14px; white-space: nowrap; }
+  .tag.accent { color: var(--teal-800); background: var(--teal-80); border-color: var(--teal-200); }
+  .tag.warn { color: var(--amber-700); background: var(--amber-50); border-color: var(--amber-200); }
+  .tag.danger { color: var(--red-700); background: var(--red-50); border-color: var(--red-200); }
+  .tag.ok { color: var(--green-700); background: var(--green-50); border-color: var(--green-200); }
+  .tag svg { width: 16px; height: 16px; }
+  .pops > * { opacity: 0; transform: scale(.7); transition: opacity .35s ease, transform .5s var(--ease-pop); }
+  .pops > .on { opacity: 1; transform: scale(1); }
+
+  /* Petite grille d'emploi du temps (scènes 1 et 3) */
+  .mgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .mgrid i { height: 22px; border-radius: 4px; background: var(--mist-50); position: relative; }
+  .mgrid i.ab::after { content: 'A'; position: absolute; right: 3px; top: 2px; font-size: 10px; font-weight: 700; font-style: normal; color: var(--ink-2); }
+  .mgrid i.ab.b::after { content: 'B'; }
+
+  /* ---------- Scène 0 : page de garde (et carte de fin) ---------- */
+  .brand { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; }
+  .brand .logo { width: 132px; height: 132px; margin-bottom: 34px; transform: scale(.8); transition: transform .9s var(--ease-pop); }
+  .brand.on .logo { transform: scale(1); }
+  .brand h1 { margin: 0; font-size: 76px; font-weight: 800; letter-spacing: -0.025em; }
+  .brand .bar { width: 0; height: 5px; border-radius: 3px; background: var(--accent); margin: 30px 0 26px; transition: width 1.1s var(--ease-out) .35s; }
+  .brand.on .bar { width: 300px; }
+  .brand .sub { font-size: 30px; font-weight: 500; color: var(--ink-2); }
+  .brand .links { margin-top: 46px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .brand .links > div { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 600; color: var(--ink-2); }
+  .brand .links svg { width: 26px; height: 26px; color: var(--accent); }
+
+  /* ---------- Scène 1 : deux établissements ---------- */
+  .school { width: 560px; min-height: 390px; padding: 28px 30px 30px; display: flex; flex-direction: column; gap: 20px; }
+  .school .head { display: flex; align-items: center; gap: 16px; }
+  .school .head .icon { width: 58px; height: 58px; border-radius: 16px; background: var(--teal-80); color: var(--teal-800);
+    display: flex; align-items: center; justify-content: center; flex: none; }
+  .school .head .icon svg { width: 32px; height: 32px; }
+  .school .head .name { font-size: 26px; font-weight: 700; }
+  .school .head .meta { font-size: 17px; color: var(--ink-3); margin-top: 3px; }
+  .school .tags { display: flex; flex-wrap: wrap; gap: 10px; min-height: 92px; align-content: flex-start; }
+
+  /* ---------- Scène 2 : le dilemme ---------- */
+  .choice { width: 500px; min-height: 470px; padding: 30px; display: flex; flex-direction: column; gap: 18px; }
+  .choice .title { font-size: 27px; font-weight: 700; }
+  .choice .title span { color: var(--ink-3); font-weight: 600; }
+  .choice .rows { display: flex; flex-direction: column; gap: 9px; }
+  .choice .row { height: 40px; border-radius: 9px; background: var(--mist-50); display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    font-size: 17px; font-weight: 500; color: var(--ink-2); }
+  .choice .row svg { width: 18px; height: 18px; flex: none; }
+  .choice .row.no { background: var(--red-50); color: var(--red-700); }
+  .choice .dense .row { height: 22px; padding: 0; background: var(--mist-75); }
+  .choice .dense .row:nth-child(3n) { width: 80%; } .choice .dense .row:nth-child(4n) { width: 65%; }
+  #s2Merge { transition: opacity .5s ease, transform .8s var(--ease-out); }
+
+  /* ---------- Scène 3 : Skolastix s'adapte ---------- */
+  .win { width: 600px; height: 470px; border-radius: 16px; overflow: hidden; background: #fff; border: 1px solid var(--mist-200);
+    box-shadow: 0 24px 56px rgba(17,32,30,0.14); display: flex; flex-direction: column; }
+  .win .bar { height: 42px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--mist-75); border-bottom: 1px solid var(--mist-100); }
+  .win .bar .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mist-200); }
+  .win .bar .label { margin-left: 10px; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+  .win .body { flex: 1; display: flex; min-height: 0; }
+  .win .menu { width: 230px; flex: none; border-right: 1px solid var(--mist-100); padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .win .menu .brandline { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; margin: 0 4px 12px; }
+  .win .menu .brandline svg { width: 24px; height: 24px; }
+  .win .menu .it { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+  .win .menu .it.active { background: var(--teal-80); color: var(--teal-800); font-weight: 600; }
+  .win .menu .it .b { width: 7px; height: 7px; border-radius: 50%; background: var(--mist-300); flex: none; }
+  .win .menu .it.adv .b { background: var(--accent); }
+  .win .menu .grp { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; margin-top: 8px; font-size: 13px; font-weight: 700;
+    letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+  .win .menu .grp .chev { display: inline-block; transition: transform .4s var(--ease-out); }
+  .win .menu .grp.open .chev { transform: rotate(90deg); }
+  .win .menu .adv { max-height: 0; opacity: 0; overflow: hidden; transition: max-height .45s var(--ease-out), opacity .4s ease; }
+  .win .menu .adv.on { max-height: 34px; opacity: 1; }
+  .win .main { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .win .main .t { font-size: 15px; font-weight: 700; }
+  .win .main .mgrid i { height: 30px; }
+  .caption { font-size: 21px; font-weight: 600; color: var(--ink-2); text-align: center; white-space: nowrap; }
+  .caption em { font-style: normal; color: var(--accent); }
+
+  /* ---------- Scène 4 : les trois piliers ---------- */
+  .pillar { width: 360px; padding: 36px 30px 34px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+    transition: opacity .5s ease, transform .7s var(--ease-pop), box-shadow .5s, border-color .5s; }
+  .pillar .icon { width: 84px; height: 84px; border-radius: 24px; background: var(--mist-75); color: var(--ink-3);
+    display: flex; align-items: center; justify-content: center; transition: background .5s, color .5s; }
+  .pillar .icon svg { width: 44px; height: 44px; }
+  .pillar .word { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink-3); transition: color .5s; }
+  .pillar .line { font-size: 22px; font-weight: 500; color: var(--ink-3); line-height: 1.35; transition: color .5s; }
+  .pillar.lit { border-color: var(--teal-200); box-shadow: 0 22px 50px rgba(15,118,110,0.18); }
+  .pillar.lit .icon { background: var(--accent); color: #fff; }
+  .pillar.lit .word { color: var(--ink); }
+  .pillar.lit .line { color: var(--ink-2); }
+
+  /* ---------- Scène 4 bis : les grandes étapes (d'après le tableau de bord) ---------- */
+  #steps { position: absolute; left: 70px; right: 70px; top: 360px; display: flex; justify-content: space-between; }
+  #stepsTrack { position: absolute; left: 168px; right: 168px; top: 402px; height: 6px; border-radius: 3px; background: var(--mist-100); }
+  #stepsFill { height: 100%; width: 0; border-radius: 3px; background: var(--accent); transition: width 4.2s linear; }
+  .step { width: 196px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+    opacity: 0; transform: translateY(16px); transition: opacity .5s ease, transform .6s var(--ease-out); }
+  .step.on { opacity: 1; transform: none; }
+  .step .dot { width: 90px; height: 90px; border-radius: 50%; background: #fff; border: 3px solid var(--mist-200);
+    display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; color: var(--ink-3);
+    box-shadow: var(--shadow-sm); transition: background .4s, border-color .4s, color .4s; position: relative; z-index: 1; }
+  .step .dot svg { width: 40px; height: 40px; display: none; }
+  .step.done .dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .step.done .dot span { display: none; }
+  .step.done .dot svg { display: block; }
+  .step .t { font-size: 22px; font-weight: 700; line-height: 1.25; min-height: 55px; }
+  .step .d { font-size: 16px; color: var(--ink-3); line-height: 1.4; min-height: 45px; }
+  .step .xp { font-size: 14px; padding: 4px 12px; margin-top: -4px; }
+  #stepsNote { position: absolute; left: 0; right: 0; top: 680px; text-align: center; font-size: 21px; color: var(--ink-2); }
+
+  /* ---------- Scène 5 : le calcul, puis la main ---------- */
+  #browser { position: absolute; left: 720px; top: 505px; width: 1100px; height: 640px; transform: translate(-50%,-50%) scale(.94); opacity: 0;
+    border-radius: 16px; overflow: hidden; background: #fff; border: 1px solid var(--mist-200); box-shadow: 0 30px 70px rgba(17,32,30,0.18);
+    transition: opacity .6s ease, transform .8s var(--ease-out); }
+  #browser.on { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  #browser .chrome { height: 50px; display: flex; align-items: center; gap: 9px; padding: 0 16px; background: var(--mist-75); border-bottom: 1px solid var(--mist-100); }
+  #browser .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--mist-200); }
+  #browser .url { flex: 1; margin-left: 16px; height: 30px; border-radius: 15px; background: #fff; border: 1px solid var(--mist-100);
+    display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 16px; color: var(--ink-2); }
+  #browser .url svg { width: 15px; height: 15px; color: var(--ink-3); }
+  #browser .page { position: absolute; left: 0; right: 0; top: 50px; bottom: 0; background: var(--mist-50); display: flex; }
+  #browser .side { width: 190px; background: #fff; border-right: 1px solid var(--mist-100); padding: 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+  #browser .side .brandline { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; margin-bottom: 12px; }
+  #browser .side .brandline svg { width: 24px; height: 24px; }
+  #browser .side .item { height: 28px; border-radius: 7px; background: var(--mist-50); }
+  #browser .side .item.active { background: var(--teal-80); }
+  #browser .main { flex: 1; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; position: relative; }
+  #browser .title { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; }
+  #browser .title .tag { font-size: 13px; padding: 3px 10px; }
+  .tt { flex: 1; display: grid; grid-template-columns: 52px repeat(5, 1fr); grid-template-rows: 28px repeat(8, 1fr);
+    background: #fff; border: 1px solid var(--mist-100); border-radius: 10px; overflow: hidden; position: relative; }
+  .tt .h { font-size: 13px; font-weight: 600; color: var(--ink-2); display: flex; align-items: center; justify-content: center; background: var(--mist-25); border-bottom: 1px solid var(--mist-100); }
+  .tt .hr { font-size: 12px; color: var(--ink-3); display: flex; justify-content: center; padding-top: 4px; border-right: 1px solid var(--mist-100); }
+  .tt .cell { border-bottom: 1px solid var(--mist-75); border-right: 1px solid var(--mist-75); transition: background .35s ease; }
+  .tt .cell.heat-ok { background: #DCFCE7; } .tt .cell.heat-mid { background: #FEF3C7; } .tt .cell.heat-no { background: #FEE2E2; }
+  .course { position: absolute; border-radius: 6px; padding: 5px 8px; font-size: 12.5px; line-height: 1.25; overflow: hidden; z-index: 2;
+    opacity: 0; transform: translateY(-10px) scale(.96);
+    transition: opacity .35s ease, transform .45s var(--ease-pop), left .9s var(--ease-out), top .9s var(--ease-out), box-shadow .3s; }
+  .course.on { opacity: 1; transform: none; }
+  .course.lift { transform: scale(1.05); box-shadow: 0 14px 30px rgba(17,32,30,0.25); z-index: 5; }
+  .course b { display: block; font-size: 13px; }
+  #calcCard { position: absolute; left: 50%; top: 50%; width: 420px; transform: translate(-50%,-50%); z-index: 8; padding: 24px 26px;
+    display: flex; flex-direction: column; gap: 14px; opacity: 0; transition: opacity .4s ease; }
+  #calcCard.on { opacity: 1; }
+  #calcCard .t { font-size: 19px; font-weight: 700; }
+  #calcCard .track { height: 10px; border-radius: 5px; background: var(--mist-75); overflow: hidden; }
+  #calcCard .fill { height: 100%; width: 0; background: var(--accent); border-radius: 5px; transition: width 2.6s linear; }
+  #calcCard .sub { font-size: 15px; color: var(--ink-3); }
+  #noOverlap { position: absolute; right: 26px; top: 14px; z-index: 9; }
+  #cursor { position: absolute; width: 28px; height: 28px; z-index: 20; opacity: 0; transition: opacity .3s, left .9s var(--ease-out), top .9s var(--ease-out); pointer-events: none; }
+  #cursor.on { opacity: 1; }
+
+  /* ---------- Scène 6 : navigateur, open-source, suite ---------- */
+  .point { width: 390px; min-height: 272px; padding: 30px 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+  .point .icon { width: 64px; height: 64px; border-radius: 18px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; }
+  .point .icon svg { width: 34px; height: 34px; }
+  .point .t { font-size: 27px; font-weight: 700; letter-spacing: -0.01em; }
+  .point .d { font-size: 19px; color: var(--ink-2); line-height: 1.4; }
+  .suite-row { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+  .suite-row .lead { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; margin-right: 6px; }
+  .suite-row .lead svg { width: 30px; height: 30px; }
+  .suite-row .tag { font-size: 16px; }
+  .suite-row .tag.soon { color: var(--ink-3); background: #fff; border-style: dashed; }
+  .suite-row.small .lead { font-size: 17px; font-weight: 600; color: var(--ink-3); }
+  .suite-row.small .tag { font-size: 14px; padding: 4px 12px; }
+  #suiteCaption { font-size: 19px; color: var(--ink-3); text-align: center; width: 1100px; }
+
+  /* ---------- Scène 7 : transition ---------- */
+  #outroLine { position: absolute; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center;
+    font-size: 48px; font-weight: 700; letter-spacing: -0.015em; background: var(--mist-50); }
+  #whiteout { position: absolute; inset: 0; background: #fff; z-index: 50; opacity: 0; transition: opacity .9s ease; pointer-events: none; }
+  #whiteout.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="i-logo" viewBox="0 0 24 24">
+        <rect width="24" height="24" rx="5" fill="#0F766E"/>
+        <path d="M6 5h12L6 19h12Z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M9 18.6h6L12 15Z" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-school" viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M10 21v-5h4v5M9 11h.01M12 11h.01M15 11h.01"/></symbol>
+      <symbol id="i-campus" viewBox="0 0 24 24"><path d="M2 21h20M3 21V10l5-3.5L13 10v11M13 21v-8l4.5-3L22 13v8"/><path d="M6 13h.01M9 13h.01M6 16h.01M9 16h.01M17 16h1"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L20 7"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-feather" viewBox="0 0 24 24"><path d="M20 4c-6 0-12 4-13 12l-3 4M7 16h7c3-2 5-6 6-12"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5z"/><path d="M2 13l10 5 10-5M2 17.5l10 5 10-5"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+      <symbol id="i-browser" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M2.5 9h19M6 6.5h.01M8.5 6.5h.01"/></symbol>
+      <symbol id="i-open" viewBox="0 0 24 24"><path d="M8 7 3 12l5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+      <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2c2.9.3 5 2.4 5 5.8"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+      <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z" fill="#fff" stroke="#11201E" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    </defs>
+  </svg>
+
+  <div id="headline">&nbsp;</div>
+
+  <!-- ===== Scène 0 : page de garde ===== -->
+  <div id="brand" class="brand fx">
+    <svg class="logo"><use href="#i-logo"/></svg>
+    <h1>Skolastix</h1>
+    <div class="bar"></div>
+    <div class="sub">La suite open-source qui s'adapte à votre établissement</div>
+  </div>
+
+  <!-- ===== Carte de fin (?mode=outro) ===== -->
+  <div id="endcard" class="brand fx">
+    <svg class="logo"><use href="#i-logo"/></svg>
+    <h1>Skolastix</h1>
+    <div class="bar"></div>
+    <div class="sub">La suite open-source qui s'adapte à votre établissement</div>
+    <div class="links">
+      <div><svg class="ico"><use href="#i-globe"/></svg>skolastix.app</div>
+      <div><svg class="ico"><use href="#i-open"/></svg>Open-source · GNU AGPL v3</div>
+      <div id="endForum"><svg class="ico"><use href="#i-chat"/></svg>Forum : skolastix.discourse.group</div>
+    </div>
+  </div>
+
+  <!-- ===== Scène 1 : deux établissements, deux besoins ===== -->
+  <div id="s1A" class="abs fx pop" style="left:390px; top:500px;">
+    <div class="card school">
+      <div class="head"><div class="icon"><svg class="ico"><use href="#i-school"/></svg></div>
+        <div><div class="name">Un collège</div><div class="meta">12 classes · un seul site</div></div></div>
+      <div class="mgrid" data-fill="simple"></div>
+      <div class="tags pops" id="s1ATags">
+        <span class="tag">Classes entières</span><span class="tag">Une grille horaire</span>
+      </div>
+    </div>
+  </div>
+  <div id="s1B" class="abs fx pop" style="left:1050px; top:500px;">
+    <div class="card school">
+      <div class="head"><div class="icon"><svg class="ico"><use href="#i-campus"/></svg></div>
+        <div><div class="name">Une cité scolaire</div><div class="meta">48 classes · deux sites</div></div></div>
+      <div class="mgrid" data-fill="complex"></div>
+      <div class="tags pops" id="s1BTags">
+        <span class="tag accent">Options</span><span class="tag accent">Spécialités</span><span class="tag accent">Dédoublements</span>
+        <span class="tag accent">Semaines A et B</span><span class="tag accent">Demi-pension</span><span class="tag accent">Deux sites · 10 min de trajet</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Scène 2 : le dilemme ===== -->
+  <div id="s2A" class="abs fx pop" style="left:430px; top:510px;">
+    <div class="card choice">
+      <div class="title">Un outil simple<br><span>mais vite limité</span></div>
+      <div class="rows">
+        <div class="row"><svg class="ico"><use href="#i-check"/></svg>Classes et enseignants</div>
+        <div class="row"><svg class="ico"><use href="#i-check"/></svg>Placement des cours</div>
+        <div class="row no fx" id="s2ANo1"><svg class="ico"><use href="#i-x"/></svg>Semaines A et B : non prévu</div>
+        <div class="row no fx" id="s2ANo2"><svg class="ico"><use href="#i-x"/></svg>Deux sites : non prévu</div>
+      </div>
+    </div>
+  </div>
+  <div id="s2B" class="abs fx pop" style="left:1010px; top:510px;">
+    <div class="card choice">
+      <div class="title">Un outil complet<br><span>mais long à maîtriser</span></div>
+      <div class="rows dense">
+        <div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div>
+        <div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div>
+      </div>
+      <span class="tag warn fx" id="s2BTag" style="align-self:flex-start; margin-top:auto"><svg class="ico"><use href="#i-clock"/></svg>Des semaines de prise en main</span>
+    </div>
+  </div>
+
+  <!-- ===== Scène 3 : Skolastix s'adapte ===== -->
+  <div id="s3A" class="abs fx pop" style="left:390px; top:470px;">
+    <div class="win">
+      <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="label">Le collège</span></div>
+      <div class="body">
+        <div class="menu">
+          <div class="brandline"><svg><use href="#i-logo"/></svg>Skolastix</div>
+          <div class="it"><span class="b"></span>Classes</div><div class="it"><span class="b"></span>Enseignants</div>
+          <div class="it"><span class="b"></span>Salles</div><div class="it active"><span class="b"></span>Emploi du temps</div>
+          <div class="grp"><span class="chev">›</span>Fonctions avancées</div>
+        </div>
+        <div class="main"><div class="t">Emploi du temps · 5E2</div><div class="mgrid" data-fill="simple-lg"></div></div>
+      </div>
+    </div>
+  </div>
+  <div id="s3B" class="abs fx pop" style="left:1050px; top:470px;">
+    <div class="win">
+      <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="label">La cité scolaire</span></div>
+      <div class="body">
+        <div class="menu">
+          <div class="brandline"><svg><use href="#i-logo"/></svg>Skolastix</div>
+          <div class="it"><span class="b"></span>Classes</div><div class="it"><span class="b"></span>Enseignants</div>
+          <div class="it"><span class="b"></span>Salles</div><div class="it active"><span class="b"></span>Emploi du temps</div>
+          <div class="grp" id="s3Grp"><span class="chev">›</span>Fonctions avancées</div>
+          <div class="it adv" id="s3Adv1"><span class="b"></span>Groupes de spécialité</div>
+          <div class="it adv" id="s3Adv2"><span class="b"></span>Semaines A et B</div>
+          <div class="it adv" id="s3Adv3"><span class="b"></span>Sites et temps de trajet</div>
+          <div class="it adv" id="s3Adv4"><span class="b"></span>Demi-pension</div>
+          <div class="it adv" id="s3Adv5"><span class="b"></span>TRMD</div>
+        </div>
+        <div class="main"><div class="t">Emploi du temps · 1ÈRE 4</div><div class="mgrid" data-fill="complex-lg"></div></div>
+      </div>
+    </div>
+  </div>
+  <div id="s3CapA" class="abs fx risec caption" style="left:390px; top:730px;">L'essentiel, <em>rien de plus</em></div>
+  <div id="s3CapB" class="abs fx risec caption" style="left:1050px; top:730px;">Les fonctions avancées, <em>quand il le faut</em></div>
+
+  <!-- ===== Scène 4 : les trois piliers ===== -->
+  <div id="s4P1" class="abs fx pop" style="left:320px; top:470px;">
+    <div class="card pillar" id="s4L1"><div class="icon"><svg class="ico"><use href="#i-feather"/></svg></div>
+      <div class="word">Simple</div><div class="line">quand vos besoins<br>sont simples</div></div>
+  </div>
+  <div id="s4P2" class="abs fx pop" style="left:720px; top:470px;">
+    <div class="card pillar" id="s4L2"><div class="icon"><svg class="ico"><use href="#i-layers"/></svg></div>
+      <div class="word">Complet</div><div class="line">quand ils<br>ne le sont pas</div></div>
+  </div>
+  <div id="s4P3" class="abs fx pop" style="left:1120px; top:470px;">
+    <div class="card pillar" id="s4L3"><div class="icon"><svg class="ico"><use href="#i-bolt"/></svg></div>
+      <div class="word">Efficace</div><div class="line">dans les<br>deux cas</div></div>
+  </div>
+
+  <!-- ===== Scène 4 bis : les grandes étapes (simplifiées du tableau de bord) ===== -->
+  <div id="stepsTrack" class="fx"><div id="stepsFill"></div></div>
+  <div id="steps">
+    <div class="step" id="st1"><div class="dot"><span>1</span><svg class="ico"><use href="#i-check"/></svg></div><div class="t">Vos données</div><div class="d">Import STS-web</div><span class="tag warn xp">Expérimental</span></div>
+    <div class="step" id="st2"><div class="dot"><span>2</span><svg class="ico"><use href="#i-check"/></svg></div><div class="t">Besoins et services</div><div class="d">MEF, services, TRMD</div></div>
+    <div class="step" id="st3"><div class="dot"><span>3</span><svg class="ico"><use href="#i-check"/></svg></div><div class="t">Élèves et groupes</div><div class="d">Classes, options, spécialités</div></div>
+    <div class="step" id="st4"><div class="dot"><span>4</span><svg class="ico"><use href="#i-check"/></svg></div><div class="t">Les cours</div><div class="d">Générés automatiquement</div></div>
+    <div class="step" id="st5"><div class="dot"><span>5</span><svg class="ico"><use href="#i-check"/></svg></div><div class="t">Placement et salles</div><div class="d">Le calcul, puis vos retouches</div></div>
+    <div class="step" id="st6"><div class="dot"><span>6</span><svg class="ico"><use href="#i-check"/></svg></div><div class="t">Remontée STS&#8209;web</div><div class="d">Emploi du temps et groupes</div><span class="tag warn xp">Expérimental</span></div>
+  </div>
+  <div id="stepsNote" class="fx">Le tableau de bord suit l'avancement de chaque étape.</div>
+
+  <!-- ===== Scène 5 : le calcul place les cours, vous gardez la main ===== -->
+  <div id="browser">
+    <div class="chrome">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <div class="url"><svg class="ico"><use href="#i-lock"/></svg>skolastix.lycee-exemple.fr</div>
+    </div>
+    <div class="page">
+      <div class="side">
+        <div class="brandline"><svg><use href="#i-logo"/></svg>Skolastix</div>
+        <div class="item"></div><div class="item"></div><div class="item active"></div><div class="item"></div><div class="item"></div><div class="item"></div>
+      </div>
+      <div class="main">
+        <div class="title">Emploi du temps · 2NDE 3 <span class="tag accent">Semaine A</span></div>
+        <div class="tt" id="tt"></div>
+        <div id="calcCard" class="card">
+          <div class="t">Placement automatique en cours</div>
+          <div class="track"><div class="fill" id="calcFill"></div></div>
+          <div class="sub">L'interface reste utilisable pendant le calcul.</div>
+        </div>
+        <span id="noOverlap" class="tag ok fx"><svg class="ico"><use href="#i-check"/></svg>Aucun conflit</span>
+      </div>
+    </div>
+    <svg id="cursor"><use href="#i-cursor"/></svg>
+  </div>
+
+  <!-- ===== Scène 6 : navigateur, open-source, suite ===== -->
+  <div id="s6P1" class="abs fx pop" style="left:290px; top:400px;">
+    <div class="card point"><div class="icon"><svg class="ico"><use href="#i-browser"/></svg></div>
+      <div class="t">Un navigateur suffit</div><div class="d">Rien à installer sur le poste de l'utilisateur.</div></div>
+  </div>
+  <div id="s6P2" class="abs fx pop" style="left:720px; top:400px;">
+    <div class="card point"><div class="icon"><svg class="ico"><use href="#i-open"/></svg></div>
+      <div class="t">Open-source</div><div class="d">Sous licence GNU&nbsp;AGPL&nbsp;v3 : le code est public.</div></div>
+  </div>
+  <div id="s6P3" class="abs fx pop" style="left:1150px; top:400px;">
+    <div class="card point"><div class="icon"><svg class="ico"><use href="#i-people"/></svg></div>
+      <div class="t">Installation gratuite</div><div class="d">Chacun peut installer le serveur gratuitement et contribuer à son amélioration.</div></div>
+  </div>
+  <div id="s6Suite" class="abs fx risec" style="left:720px; top:648px;">
+    <div class="suite-row">
+      <div class="lead"><svg><use href="#i-logo"/></svg>Conception des emplois du temps</div>
+      <span class="tag accent"><svg class="ico"><use href="#i-check"/></svg>Pré-rentrée</span>
+      <span class="tag accent"><svg class="ico"><use href="#i-check"/></svg>Emploi du temps annuel</span>
+      <span class="tag soon">Emploi du temps hebdomadaire · à venir</span>
+    </div>
+  </div>
+  <div id="s6Suite2" class="abs fx risec" style="left:720px; top:706px;">
+    <div class="suite-row small">
+      <div class="lead">Suite Skolastix, à venir</div>
+      <span class="tag soon">Conseils de classe</span>
+      <span class="tag soon">Rencontres parents-professeurs</span>
+    </div>
+  </div>
+  <div id="s6Cap" class="abs fx risec" style="left:720px; top:772px;">
+    <div id="suiteCaption">La pré-rentrée et l'emploi du temps annuel sont les premiers modules de l'application de conception des emplois du temps.</div>
+  </div>
+
+  <!-- ===== Scène 7 : transition vers l'application ===== -->
+  <div id="outroLine" class="fx">Voyons-le au travail.</div>
+  <div id="whiteout"></div>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const stage = $('stage');
+  function fit() {
+    const s = Math.min(innerWidth / 1440, innerHeight / 900);
+    stage.style.transform = `scale(${s}) translate(-50%,-50%)`;
+  }
+  addEventListener('resize', fit); fit();
+
+  // ----- Remplissages statiques -----
+  const PALETTE = ['#D8E4F8', '#FDE2C8', '#DDEFD2', '#EADCF5', '#FCE1E4', '#CCE7F0', '#F5EDC6'];
+  const GRIDS = {
+    'simple': { cells: 20, filled: (i) => i % 3 !== 2, ab: () => false },
+    'complex': { cells: 20, filled: (i) => i % 7 !== 3, ab: (i) => i % 4 === 1 },
+    'simple-lg': { cells: 35, filled: (i) => i % 3 !== 2, ab: () => false },
+    'complex-lg': { cells: 35, filled: (i) => i % 7 !== 3, ab: (i) => i % 4 === 1 },
+  };
+  document.querySelectorAll('.mgrid').forEach((g) => {
+    const spec = GRIDS[g.dataset.fill];
+    for (let i = 0; i < spec.cells; i++) {
+      const c = document.createElement('i');
+      if (spec.filled(i)) c.style.background = PALETTE[(i * 3) % PALETTE.length];
+      if (spec.ab(i)) c.className = 'ab' + (i % 8 === 5 ? ' b' : '');
+      g.appendChild(c);
+    }
+  });
+
+  // Grille de la scène 5 : en-têtes, heures, cellules, puis cours posés en absolu.
+  const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+  const HOURS = ['8h', '9h', '10h', '11h', '13h', '14h', '15h', '16h'];
+  const tt = $('tt');
+  tt.appendChild(document.createElement('div')).className = 'h';
+  DAYS.forEach((d) => { const h = document.createElement('div'); h.className = 'h'; h.textContent = d; tt.appendChild(h); });
+  const cells = [];   // cells[heure][jour]
+  HOURS.forEach((hr) => {
+    const l = document.createElement('div'); l.className = 'hr'; l.textContent = hr; tt.appendChild(l);
+    const row = [];
+    for (let d = 0; d < 5; d++) { const c = document.createElement('div'); c.className = 'cell'; tt.appendChild(c); row.push(c); }
+    cells.push(row);
+  });
+  // [jour, heure de début (index), durée en heures, matière, enseignant·e, salle, couleur]
+  const COURSES = [
+    [0,0,1,'Mathématiques','M. Boyer','B12','#D8E4F8'], [0,1,2,'Français','Mme Petit','A04','#FDE2C8'],
+    [0,4,1,'Anglais','Mme Lopez','C21','#DDEFD2'], [0,5,2,'SVT','M. Garnier','Lab 2','#EADCF5'],
+    [1,0,2,'Histoire-géo','M. Roux','A11','#F5EDC6'], [1,2,1,'Mathématiques','M. Boyer','B12','#D8E4F8'],
+    [1,3,1,'EPS','Mme Faure','Gymnase','#CCE7F0'], [1,4,2,'Physique-chimie','Mme Henry','Lab 1','#FCE1E4'],
+    [2,0,1,'Anglais','Mme Lopez','C21','#DDEFD2'], [2,1,2,'Mathématiques','M. Boyer','B12','#D8E4F8'],
+    [3,0,2,'Français','Mme Petit','A04','#FDE2C8'], [3,2,2,'EPS','Mme Faure','Gymnase','#CCE7F0'],
+    [3,5,1,'Espagnol','M. Diaz','C02','#F5EDC6'], [3,6,1,'SES','Mme Blanc','A08','#EADCF5'],
+    [4,0,1,'Physique-chimie','Mme Henry','Lab 1','#FCE1E4'], [4,1,1,'Histoire-géo','M. Roux','A11','#F5EDC6'],
+    [4,2,2,'SNT','M. Kahn','Info 1','#D8E4F8'], [4,4,1,'Espagnol','M. Diaz','C02','#F5EDC6'],
+  ];
+  const MOVED = 13;              // le cours déplacé à la main (SES, jeudi 15h) …
+  const MOVE_TO = [2, 4];        // … vers mercredi 13h
+  const courseEls = COURSES.map(([, , , subj, who, room, color]) => {
+    const el = document.createElement('div');
+    el.className = 'course';
+    el.style.background = color;
+    el.innerHTML = `<b>${subj}</b>${who} · ${room}`;
+    tt.appendChild(el);
+    return el;
+  });
+  let geo = null;
+  function measure() {
+    const box = tt.getBoundingClientRect(), scale = box.width / tt.offsetWidth;
+    const head = tt.children[1].getBoundingClientRect(), cell = cells[0][0].getBoundingClientRect();
+    geo = { x0: (head.left - box.left) / scale, y0: (head.bottom - box.top) / scale, w: cell.width / scale, h: cell.height / scale };
+  }
+  function placeCourse(el, d, s, len) {
+    Object.assign(el.style, { left: `${geo.x0 + d * geo.w + 3}px`, top: `${geo.y0 + s * geo.h + 3}px`, width: `${geo.w - 6}px`, height: `${len * geo.h - 6}px` });
+  }
+  function layoutCourses() { measure(); courseEls.forEach((el, i) => placeCourse(el, COURSES[i][0], COURSES[i][1], COURSES[i][2])); }
+  function cursorTo(x, y) { const c = $('cursor'); c.style.left = `${x}px`; c.style.top = `${y}px`; }
+  function courseCenter(d, s) {   // en coordonnées de #browser
+    const tb = tt.getBoundingClientRect(), bb = $('browser').getBoundingClientRect(), scale = bb.width / $('browser').offsetWidth;
+    return [(tb.left - bb.left) / scale + geo.x0 + (d + 0.5) * geo.w, (tb.top - bb.top) / scale + geo.y0 + (s + 0.5) * geo.h];
+  }
+  // Carte de chaleur pendant le déplacement : vert = libre, ambre = dégrade, rouge = impossible.
+  function heat(onOff) {
+    const occupied = new Set();
+    COURSES.forEach(([d, s, len], i) => { if (i !== MOVED) for (let k = 0; k < len; k++) occupied.add(`${d}:${s + k}`); });
+    cells.forEach((row, s) => row.forEach((c, d) => {
+      c.classList.remove('heat-ok', 'heat-mid', 'heat-no');
+      if (!onOff) return;
+      if (occupied.has(`${d}:${s}`)) c.classList.add('heat-no');
+      else c.classList.add((d + s) % 3 === 0 ? 'heat-mid' : 'heat-ok');
+    }));
+  }
+
+  // ----- Minutage -----
+  const params = new URLSearchParams(location.search);
+  const MODE = ['outro', 'short'].includes(params.get('mode')) ? params.get('mode') : 'intro';
+  if (params.get('forum') === '0') $('endForum').remove();
+  let run = 0;
+  const on = (...ids) => ids.forEach((id) => $(id).classList.add('on'));
+  const off = (...ids) => ids.forEach((id) => $(id).classList.remove('on'));
+  const onAll = (sel) => document.querySelectorAll(sel).forEach((el) => el.classList.add('on'));
+  const headline = $('headline');
+  function setHeadline(html) {
+    headline.classList.remove('on');
+    setTimeout(() => { headline.innerHTML = html || '&nbsp;'; if (html) headline.classList.add('on'); }, 260);
+  }
+  function popChildren(id, gap, t0, steps) {   // ajoute à une frise l'apparition des enfants un par un
+    [...$(id).children].forEach((el, i) => steps.push([t0 + i * gap, () => el.classList.add('on')]));
+  }
+
+  // Une scène = une durée naturelle (ms) et une frise d'étapes [date en ms, action].
+  const SCENES = [
+    { name: 'titre', natural: 3500, steps: [
+      [0, () => on('brand')],
+      [3000, () => off('brand')],
+    ] },
+    { name: 'deux établissements', natural: 7000, steps: (() => {
+      const s = [
+        [0, () => setHeadline('Chaque établissement a <em>ses propres besoins</em>')],
+        [200, () => on('s1A')],
+        [700, () => on('s1B')],
+      ];
+      popChildren('s1ATags', 250, 1300, s);
+      popChildren('s1BTags', 450, 1900, s);
+      s.push([6500, () => { setHeadline(''); off('s1A', 's1B'); }]);
+      return s;
+    })() },
+    { name: 'le dilemme', natural: 8000, steps: [
+      [0, () => setHeadline('Trop souvent, <em>il faut choisir</em>')],
+      [200, () => on('s2A')],
+      [900, () => on('s2B')],
+      [2200, () => on('s2ANo1')],
+      [2900, () => on('s2ANo2')],
+      [4000, () => on('s2BTag')],
+      [7400, () => { setHeadline(''); off('s2A', 's2B'); }],
+    ] },
+    { name: 'Skolastix s\'adapte', natural: 11000, steps: [
+      [0, () => setHeadline('Skolastix <em>s\'adapte</em> : chacun n\'utilise que ce dont il a besoin')],
+      [300, () => on('s3A', 's3B')],
+      [1900, () => on('s3CapA')],
+      [3000, () => $('s3Grp').classList.add('open')],
+      [3400, () => on('s3Adv1')], [3900, () => on('s3Adv2')], [4400, () => on('s3Adv3')],
+      [4900, () => on('s3Adv4')], [5400, () => on('s3Adv5')],
+      [6100, () => on('s3CapB')],
+      [10400, () => { setHeadline(''); off('s3A', 's3B', 's3CapA', 's3CapB'); }],
+    ] },
+    { name: 'trois piliers', natural: 8000, steps: [
+      [0, () => on('s4P1', 's4P2', 's4P3')],
+      [700, () => $('s4L1').classList.add('lit')],
+      [2700, () => $('s4L2').classList.add('lit')],
+      [4700, () => $('s4L3').classList.add('lit')],
+      [7500, () => off('s4P1', 's4P2', 's4P3')],
+    ] },
+    { name: 'les grandes étapes', natural: 9000, steps: (() => {
+      const s = [
+        [0, () => setHeadline('De vos données à la grille, <em>étape par étape</em>')],
+        [200, () => on('stepsTrack')],
+      ];
+      for (let i = 1; i <= 6; i++) s.push([300 + (i - 1) * 250, () => on(`st${i}`)]);
+      s.push([2000, () => { $('stepsFill').style.width = '100%'; }]);
+      for (let i = 1; i <= 6; i++) s.push([2000 + (i - 1) * 840, () => $(`st${i}`).classList.add('done')]);
+      s.push([6600, () => on('stepsNote')]);
+      s.push([8500, () => { setHeadline(''); off('stepsTrack', 'stepsNote', 'st1', 'st2', 'st3', 'st4', 'st5', 'st6'); }]);
+      return s;
+    })() },
+    { name: 'le calcul, puis la main', natural: 9500, steps: (() => {
+      const s = [
+        [0, () => setHeadline('Le calcul place les cours, <em>vous gardez la main</em>')],
+        [200, () => on('browser')],
+        [900, () => { layoutCourses(); on('calcCard'); }],
+        [1100, () => { $('calcFill').style.width = '100%'; }],
+      ];
+      courseEls.forEach((el, i) => s.push([1300 + i * 130, () => el.classList.add('on')]));
+      s.push(
+        [3900, () => off('calcCard')],
+        [4200, () => on('noOverlap')],
+        [5000, () => { const [x, y] = courseCenter(COURSES[MOVED][0], COURSES[MOVED][1]); cursorTo(x + 60, y + 60); on('cursor'); }],
+        [5500, () => { const [x, y] = courseCenter(COURSES[MOVED][0], COURSES[MOVED][1]); cursorTo(x, y); }],
+        [6300, () => { courseEls[MOVED].classList.add('lift'); heat(true); }],
+        [6800, () => {
+          placeCourse(courseEls[MOVED], MOVE_TO[0], MOVE_TO[1], 1);
+          const [x, y] = courseCenter(MOVE_TO[0], MOVE_TO[1]); cursorTo(x, y);
+        }],
+        [8000, () => { courseEls[MOVED].classList.remove('lift'); heat(false); }],
+        [8900, () => { setHeadline(''); off('browser', 'cursor', 'noOverlap'); }],
+      );
+      return s;
+    })() },
+    { name: 'navigateur et open-source', natural: 10000, steps: [
+      [0, () => setHeadline('Un navigateur suffit. <em>Un logiciel open-source.</em>')],
+      [200, () => on('s6P1')],
+      [2200, () => on('s6P2')],
+      [4200, () => on('s6P3')],
+      [6200, () => on('s6Suite')],
+      [6800, () => on('s6Suite2')],
+      [7300, () => on('s6Cap')],
+      [9500, () => { setHeadline(''); off('s6P1', 's6P2', 's6P3', 's6Suite', 's6Suite2', 's6Cap'); }],
+    ] },
+    { name: 'transition', natural: 2500, steps: [
+      [0, () => on('outroLine')],
+      [1700, () => on('whiteout')],
+    ] },
+  ];
+  const END = { name: 'carte de fin', natural: 6000, steps: [[0, () => on('endcard')]] };
+  // Version courte : toutes les scènes sauf la transition finale, remplacée par la carte de fin.
+  const list = MODE === 'outro' ? [END] : MODE === 'short' ? [...SCENES.slice(0, 8), END] : SCENES;
+  const asked = (params.get('durations') || '').split(',').map(Number).filter((n) => n > 0);
+  const DUR = list.map((sc, i) => asked[i] || sc.natural / 1000);
+  const FROM = MODE === 'outro' ? 0 : Math.max(0, Math.min(list.length - 1, Number(params.get('from')) || 0));
+
+  function resetAll() {
+    document.querySelectorAll('.on, .lit, .open, .lift').forEach((el) => el.classList.remove('on', 'lit', 'open', 'lift'));
+    heat(false);
+    $('calcFill').style.width = '0';
+    $('stepsFill').style.width = '0';
+    document.querySelectorAll('.step.done').forEach((el) => el.classList.remove('done'));
+    headline.innerHTML = '&nbsp;';
+    delete document.body.dataset.done;
+  }
+
+  async function play() {
+    const token = ++run;
+    resetAll();
+    for (let i = FROM; i < list.length; i++) {
+      const sc = list[i], start = performance.now(), slot = DUR[i] * 1000;
+      const k = slot / sc.natural;
+      for (const [t, action] of sc.steps) {
+        const due = start + t * k - performance.now();
+        if (due > 0) await new Promise((r) => setTimeout(r, due));
+        if (token !== run) return;
+        action();
+      }
+      const left = start + slot - performance.now();
+      if (left > 0) await new Promise((r) => setTimeout(r, left));
+      if (token !== run) return;
+    }
+    document.body.dataset.done = '1';
+  }
+
+  addEventListener('keydown', (e) => { if (e.key === 'r' || e.key === 'R') play(); });
+  window.INTRO = { mode: MODE, scenes: list.map((s) => s.name), durations: DUR, total: DUR.slice(FROM).reduce((a, b) => a + b, 0), play };
+  document.fonts.ready.then(play);
+})();
+</script>
+</body>
+</html>
