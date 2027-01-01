@@ -410,7 +410,7 @@ class CompositionModes:
     # 9 modes d'EDT) est le mode 10, ouvert avec l'étape 1 du calcul par séance (D3, revue le 1er
     # janvier, lot 3 bis) : les séances se suivent, les trous sont comptés séance par séance, et
     # chaque ressource reste réservée sur tout le bloc.
-    SUCCESSION_MODE: Optional[int] = 10
+    SUCCESSION_MODE: int = 10
 
     @staticmethod
     def mode_from_organisation(side_by_side: bool, stacked: bool, alternate_weeks: bool) -> Optional[int]:
