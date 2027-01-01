@@ -30,6 +30,9 @@
      Les pages et la coquille utilisent --app-height plutôt que 100vh. */
   --demo-banner-height: 0px;
   --app-height: calc(100vh - var(--demo-banner-height));
+  /* Hauteur de la rangée des jours de la grille horaire (.grid-header-cell, BaseGrid.vue) ; l'en-tête
+     du volet des cours à placer (.sidebar-header, Sidebar.vue) a toujours la même. */
+  --grid-header-height: 40px;
   /* Contrôles natifs (cases, boutons radio, curseurs) à la couleur d'accent plutôt qu'au bleu du
      navigateur, et rendus clair/sombre selon le thème. */
   accent-color: var(--color-accent);
@@ -123,8 +126,13 @@ table, .tabular-nums {
   overflow: hidden;
 }
 
+/* Même hauteur que la rangée des jours de la grille (--grid-header-height), plus 1 px : son trait du
+   haut, qui répond au cadre de la grille, lui aussi au-dessus des en-têtes de jour. Partis du même
+   trait, les deux en-têtes finissent au même pixel (le trait sous les jours est compris dans leur
+   hauteur, comme celui du bas ici). */
 .sidebar-header {
-  height: 50px;
+  height: calc(var(--grid-header-height) + 1px);
+  flex-shrink: 0;
   padding: 0 20px;
   display: flex;
   align-items: center;

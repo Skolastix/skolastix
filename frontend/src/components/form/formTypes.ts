@@ -34,6 +34,9 @@ export interface LayoutElement {
   foldId?: string;
   // Booléen, voir FieldDef.labelInline (déclarable aussi sur la référence de champ du layout).
   labelInline?: boolean;
+  // Champ sur toute la largeur de la fiche (voir FormFieldCells.vue::inputStyle) : déclaré sur la
+  // référence de champ du layout (ui.json), sinon par le modèle (info={"fullWidth": True}).
+  fullWidth?: boolean;
   key?: string;
   col?: number;
   span?: number;

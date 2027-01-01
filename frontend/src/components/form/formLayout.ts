@@ -67,6 +67,7 @@ function plainFieldElement(field: FieldDef): LayoutElement {
     widgetParams: field.widgetParams,
     originalField: field,
     help: field.help,
+    fullWidth: field.fullWidth === true,
   };
 }
 
@@ -117,6 +118,7 @@ export function buildLayoutTree(fields: FieldDef[], layout: FormElement[] | unde
         originalField: original,
         help: elem.help || original.help,
         labelInline: elem.labelInline ?? original.labelInline,
+        fullWidth: (elem.fullWidth ?? original.fullWidth) === true,
         dynamicOptionsFilter: elem.dynamicOptionsFilter,
       };
     }

@@ -51,7 +51,7 @@ sélectionné sur `from_site_id` en aurait caché la moitié, et la table est co
 
 **`readOnlyExpr` en repli, évalué PAR LIGNE** : même mécanisme que `readOnly`, mais pour une condition (domaine, § 5.F) plutôt qu'un booléen figé — `info={"readOnlyExpr": [...]}` sur une colonne backend (ex: `CourseClassroomRequirement.classroom_id`, immuable seulement une fois la ligne créée : `[["id", "!=", false]]`, l'identifiant provisoire « new_… » d'une ligne pas encore créée valant « faux ») est repris par `isColumnReadOnly` en repli, exactement comme `readOnly`, et évalué sur la ligne courante par `evaluateCondition` — identique à la convention déjà en place côté formulaire (`GenericForm.vue`, ex. `Teacher.preferred_subject_id`, voir section 15.G). Déclarée une seule fois sur le modèle Python, l'expression s'applique alors identiquement à toute vue qui liste ou édite cette ressource (popin de collection possédée, panneau générique, formulaire), sans rien à redéclarer côté appelant. `listConfig.columns[key].readOnly` (`ui.json`) reste prioritaire quand il est fourni.
 
-**`info={"label": None}` — champ sans libellé, dont le widget récupère la place (fiche uniquement)** : un libellé connaît **trois** états, et `None` n'est ni « clé absente » ni `""`. Clé absente : aucun libellé déclaré, repli sur le nom du champ. Chaîne, **même vide** : libellé affiché tel quel — `""` réserve sa colonne sans rien y écrire, ce qui reste utile pour aligner un champ sous les autres. `None` : aucun libellé, et le widget de saisie occupe **en plus** la colonne du label (`span 2` au lieu de `auto`, `span 4` au lieu de `span 3` pour un champ `fullWidth`). C'est un cumul de largeur, pas un masquage : rien ne doit rester en blanc à gauche du champ.
+**`info={"label": None}` — champ sans libellé, dont le widget récupère la place (fiche uniquement)** : un libellé connaît **trois** états, et `None` n'est ni « clé absente » ni `""`. Clé absente : aucun libellé déclaré, repli sur le nom du champ. Chaîne, **même vide** : libellé affiché tel quel — `""` réserve sa colonne sans rien y écrire, ce qui reste utile pour aligner un champ sous les autres. `None` : aucun libellé, et le widget de saisie occupe **en plus** la colonne du label (`span 2` au lieu de `auto`, `span 4` au lieu de `span 3` pour un champ `fullWidth`). C'est un cumul de largeur, pas un masquage : rien ne doit rester en blanc à gauche du champ. **`fullWidth`** (champ sur toute la largeur de la fiche) se déclare sur la référence de champ du layout (`ui.json`) ou dans l'`info` du champ côté modèle ; `formLayout.ts` reporte sur l'élément celle du layout, sinon celle du modèle (recopiée par `screenFields.ts::buildFormFields`), et `FormFieldCells.vue` la lit. Jusqu'au 2027-01-01, seuls les champs des assistants en profitaient : la déclaration du layout et celle du modèle étaient perdues en route.
 
 La règle ne vaut **que pour la fiche** (`GenericForm.vue`) : une colonne de liste sans en-tête n'aurait pas de sens, donc `App.vue::buildColumnsConfig` continue de retomber sur le nom du champ. D'où un drapeau `labelHidden` porté séparément sur le champ de formulaire, plutôt qu'un `label` mis à `null` dans le tableau `fields` partagé par les deux vues.
 
@@ -70,8 +70,9 @@ formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup
 
 - **Bandeau conditionnel** (2026-12-31, le `<div class="alert" invisible="…">` d'Odoo) :
   `{"type": "alert", "label": "…", "severity": "warning", "invisible": [domaine]}`, un nœud de mise
-  en page sur toute la largeur (`formLayout.ts`, `FormLayoutGrid.vue`, `role="status"`), masqué tant
-  que `invisible` est vrai sur l'enregistrement ; `severity` : `info`, `warning` (défaut),
+  en page sur toute la largeur (`formLayout.ts`, `FormLayoutGrid.vue`, `role="status"`), retiré du
+  DOM (`v-if`, pas `v-show`) tant que `invisible` est vrai sur l'enregistrement — un bandeau
+  seulement caché fausserait le compte `:nth-child` des onglets à panneau (plus bas) ; `severity` : `info`, `warning` (défaut),
   `danger`. Le texte est `label` (clé traduite). Premier usage : la fiche d'un cours composé
   partiel. Testé dans `GenericForm.alertHighlight.test.ts`.
 
@@ -946,7 +947,9 @@ affiché. Un panneau qui veut servir aux deux usages lit `panel.context` en prio
 boutons du formulaire, d'un bord à l'autre, et c'est lui qui défile, pas le formulaire. Un ou deux
 blocs pleine largeur au-dessus des onglets (bandeau de la fiche Élève) gardent leur hauteur : la
 place libre va à la rangée des onglets (`grid-template-rows: auto … minmax(0, 1fr)`, choisi par
-`:has(> .form-notebook--panel-page:nth-child(n))`).
+`:has(> .form-notebook--panel-page:nth-child(n))`) ; un bandeau conditionnel masqué n'est pas
+dans le DOM, donc pas compté (2027-01-01 : la fiche d'un cours non composé laissait sinon la grille
+de l'onglet « Contraintes fixes » s'arrêter avant le bas de la fenêtre).
 
 **Grille du visualiseur dans une fiche (`TimetableGrid`, onglet « Emploi du temps »).** Même
 mécanisme, avec le panneau du visualiseur (spec.md, Grille temporelle § 12) :

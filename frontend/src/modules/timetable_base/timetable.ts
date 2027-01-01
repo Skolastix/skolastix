@@ -1035,8 +1035,10 @@ export async function openCourseForm(courseId: number, inNewTab = false) {
     return;
   }
   // La fiche T se ferme : la fiche complète prend le relais (et passerait sinon par-dessus elle).
+  // Fenêtre large, comme le bouton « Détail » de la liste des cours (demande du 2027-01-01 : la
+  // fenêtre de 580 px était trop étroite pour la fiche d'un cours).
   clearCourseSelection();
-  await host().openRecordForm('courses', { id: courseId });
+  await host().openRecordForm('courses', { id: courseId, wide: true });
 }
 
 /** Assistant « Décomposer le cours » sur ce cours, depuis la Fiche T (proposition_decomposition_cours.md,

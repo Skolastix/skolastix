@@ -74,21 +74,22 @@ describe('Sidebar — volet virtualisé', () => {
     const courses = Array.from({ length: 2_000 }, (_, i) => course(i + 1));
     const w = monter(courses);
     await setViewport(w, 600, 0);
-    // Carte d'une heure : 75 − 8 = 67 px, plus 6 px d'espacement.
+    // Carte d'une heure : 75 − 9 = 66 px (même hauteur qu'un cours posé), plus 9 px d'espacement
+    // (celui de la grille) : une carte par case, 75 px.
     const rendered = renderedIds(w);
     expect(rendered.length).toBeGreaterThan(5);
     expect(rendered.length).toBeLessThan(30);
     expect(rendered[0]).toBe(1);
-    const total = 2_000 * 73 - 6;
-    const renderedHeight = rendered.length * 73 - 6;
+    const total = 2_000 * 75 - 9;
+    const renderedHeight = rendered.length * 75 - 9;
     expect(padding(w).top + renderedHeight + padding(w).bottom).toBeCloseTo(total, 5);
 
     // Au milieu de la liste : les cartes de cette zone, et une marge au-dessus.
-    await setViewport(w, 600, 73 * 1_000);
+    await setViewport(w, 600, 75 * 1_000);
     const middle = renderedIds(w);
     expect(middle).toContain(1_001);
     expect(middle[0]).toBeGreaterThan(900);
-    expect(padding(w).top).toBe((middle[0] - 1) * 73);
+    expect(padding(w).top).toBe((middle[0] - 1) * 75);
     w.unmount();
   });
 
@@ -98,9 +99,9 @@ describe('Sidebar — volet virtualisé', () => {
     const w = monter(courses);
     await setViewport(w, 300, 10_000);
     const first = renderedIds(w)[0];
-    // Hauteurs alternées 52 et 112 px, espacement 6 : deux cartes = 176 px.
+    // Hauteurs alternées 51 et 111 px, espacement 9 : deux cartes = 180 px.
     const before = first - 1;
-    const expected = Math.floor(before / 2) * 176 + (before % 2 ? 58 : 0);
+    const expected = Math.floor(before / 2) * 180 + (before % 2 ? 60 : 0);
     expect(padding(w).top).toBe(expected);
     w.unmount();
   });
@@ -113,7 +114,7 @@ describe('Sidebar — volet virtualisé', () => {
     await nextTick();
     const list = w.find('.courses-list').element as HTMLElement;
     // Bas de la carte 400 aligné sur le bas de la zone visible.
-    expect(list.scrollTop).toBe(399 * 73 + 67 - 600);
+    expect(list.scrollTop).toBe(399 * 75 + 66 - 600);
     await nextTick();
     expect(renderedIds(w)).toContain(400);
     w.unmount();

@@ -12,7 +12,7 @@
   >
     <div class="sidebar-header">
       <h2 class="sidebar-title">
-        {{ $gettext('Cours à placer') }}
+        <span class="sidebar-title-text">{{ $gettext('Cours à placer') }}</span>
         <span class="badge" v-if="unassignedCourses.length > 0">{{ unassignedCourses.length }}</span>
       </h2>
       <!-- Placement automatique des cours du volet : tous, ou ceux sélectionnés dans le volet
@@ -89,8 +89,11 @@ const props = defineProps<{
   draggedCourse?: Course | null;
 }>();
 
-// Hauteur d'une carte : la durée du cours à l'échelle de la grille, moins la marge d'une case.
-const CARD_MARGIN_PX = 8;
+// Hauteur d'une carte : la durée du cours à l'échelle de la grille, moins ce que retranche la grille.
+// Un cours posé (TimetableGrid.vue::getCourseHeight) mesure `span × 100 % − 8 px + (span − 1) px`
+// d'une sous-case, soit `durée/60 × --grid-cell-height − 9 px` : 8 px de marge, plus le trait du bas
+// de la case (compté dans --grid-cell-height, mais pas dans les sous-cases). Même hauteur ici.
+const CARD_MARGIN_PX = 9;
 const sidebarDuration = (course: Course) => course.duration_minutes || 30;
 
 function getSidebarCourseHeight(course: Course) {
@@ -166,8 +169,8 @@ const placeTitle = computed(() => selectedUnassignedIds.value.length
 // Un cours qui vient d'arriver dans le volet sélectionné (copie, cours retiré de la grille) peut être
 // hors de vue : la liste défile jusqu'à lui.
 const listRef = ref<HTMLElement | null>(null);
-// `gap` de .courses-list (main.css) : l'espacement entre deux cartes.
-const virtual = useVirtualList({ items: unassignedCourses, container: listRef, itemHeight: sidebarCourseHeightPx, gap: 6 });
+// `gap` de .courses-window (ci-dessous) : l'espacement entre deux cartes, celui de la grille.
+const virtual = useVirtualList({ items: unassignedCourses, container: listRef, itemHeight: sidebarCourseHeightPx, gap: CARD_MARGIN_PX });
 watch(selectedUnassignedIds, async (ids, previous) => {
   const added = ids.filter(id => !(previous || []).includes(id));
   if (!added.length) return;
@@ -199,7 +202,12 @@ function onDragStart(event: DragEvent, courseId: number) {
 </script>
 
 <style scoped>
-.courses-window { display: flex; flex-direction: column; gap: 6px; }
+/* Cartes alignées sur la grille : la liste commence au niveau de la première case (en-têtes de même
+   hauteur, main.css) ; la première carte est 4 px plus bas, comme un cours posé dans sa case
+   (CourseCard.vue, .placed-course), et deux cartes sont séparées de 9 px (CARD_MARGIN_PX), comme
+   deux cours qui se suivent. Une carte d'une heure occupe ainsi exactement une case. */
+.courses-list { padding-top: 4px; }
+.courses-window { display: flex; flex-direction: column; gap: 9px; }
 .app-sidebar.is-drop-target { outline: 2px dashed var(--color-accent); outline-offset: -3px; background: var(--color-accent-subtle); }
 .app-sidebar.is-drop-refused { outline: 2px dashed var(--color-warning); outline-offset: -3px; background: var(--color-warning-bg); }
 .panel-drop-message {
@@ -208,9 +216,16 @@ function onDragStart(event: DragEvent, courseId: number) {
   font-size: var(--text-sm); font-weight: 600; text-align: center; pointer-events: none;
 }
 .panel-drop-message.is-refused { border-color: var(--color-warning); color: var(--color-warning); }
+/* L'en-tête a la hauteur de la rangée des jours de la grille (main.css, --grid-header-height) :
+   titre sur une seule ligne, à la taille des en-têtes de jour ; trop long, il se termine par « … »,
+   le compteur restant visible. */
+.app-sidebar > .sidebar-header { padding: 0 12px; }
+.sidebar-title { font-size: var(--text-md); white-space: nowrap; min-width: 0; gap: 6px; }
+.sidebar-title-text { overflow: hidden; text-overflow: ellipsis; }
+.sidebar-title .badge { flex: none; }
 .sidebar-place-btn {
   display: inline-flex; align-items: center; gap: 5px; flex: none;
-  height: 28px; padding: 0 9px; margin-left: 8px;
+  height: 28px; padding: 0 9px; margin-left: 6px;
   border: 1px solid var(--color-accent); border-radius: var(--radius-control);
   background: var(--color-accent); color: #fff;
   font: inherit; font-size: var(--text-xs); font-weight: 600; white-space: nowrap; cursor: pointer;

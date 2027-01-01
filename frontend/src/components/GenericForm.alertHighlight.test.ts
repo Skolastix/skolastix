@@ -55,7 +55,7 @@ describe('Fiche : bandeau conditionnel et action mise en avant', () => {
 
   it('cours décomposé : pas de bandeau, l\'action reste dans le menu', async () => {
     const w = await monter('FULLY_VENTILATED');
-    expect(w.find('.form-alert').isVisible()).toBe(false);
+    expect(w.find('.form-alert').exists()).toBe(false);
     expect(w.find('.btn-highlighted-action').exists()).toBe(false);
     await w.find('.form-header-actions .dropdown-menu-button button').trigger('click');
     await flushPromises();

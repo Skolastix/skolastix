@@ -16,7 +16,7 @@
           <!-- Collée juste sous la ligne des jours : top = hauteur de cette ligne (40 px, voir
                computedGridTemplateRows) ; une valeur plus grande laisserait un jour entre les deux. -->
           <template v-for="day in days" :key="'res-row-'+day.value">
-            <div v-for="res in activeResources" :key="res.id" class="grid-header-cell resource-header-cell" style="top: 40px; z-index: 11; font-size: 0.85em; font-weight: normal; border-top: none; background-color: var(--color-bg-muted);">
+            <div v-for="res in activeResources" :key="res.id" class="grid-header-cell resource-header-cell" style="top: var(--grid-header-height); z-index: 11; font-size: 0.85em; font-weight: normal; border-top: none; background-color: var(--color-bg-muted);">
               {{ res.display_name }}
             </div>
           </template>
@@ -106,13 +106,13 @@
         <div
           v-if="props.displayBreaks && morningBreakTopPx !== null"
           class="break-line"
-          :style="{ top: morningBreakTopPx + 'px' }"
+          :style="breakTopStyle(morningBreakTopPx)"
           :title="$gettext('Récréation du matin')"
         ></div>
         <div
           v-if="props.displayBreaks && afternoonBreakTopPx !== null"
           class="break-line"
-          :style="{ top: afternoonBreakTopPx + 'px' }"
+          :style="breakTopStyle(afternoonBreakTopPx)"
           :title="$gettext('Récréation de l\'après-midi')"
         ></div>
       </div>
@@ -132,7 +132,7 @@
 <script setup lang="ts">
 import BaseIcon from '../../../components/BaseIcon.vue';
 import { gridCellHeightPx as sharedGridCellHeightPx } from '../../../composables/gridCellHeight';
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, onUnmounted, computed, watch } from 'vue';
 import { useTimeslotGrid, type GridTimeslot } from '../composables/useTimeslotGrid';
 import type { GridResource } from '../types';
 import { $gettext } from '../../../i18n';
@@ -213,7 +213,9 @@ const computedGridTemplateColumns = computed(() => {
 const computedGridTemplateRows = computed(() => {
   const hasResourceHeader = props.layoutMode === 'resource_columns' && props.activeResources && props.activeResources.length > 0;
   const numHours = hours.value.length;
-  return hasResourceHeader ? `40px 30px repeat(${numHours}, minmax(0, 1fr))` : `40px repeat(${numHours}, minmax(0, 1fr))`;
+  return hasResourceHeader
+    ? `var(--grid-header-height) 30px repeat(${numHours}, minmax(0, 1fr))`
+    : `var(--grid-header-height) repeat(${numHours}, minmax(0, 1fr))`;
 });
 
 // Largeur d'une colonne de jour, réglée par glisser-déposer (geste commun,
@@ -260,49 +262,54 @@ defineEmits<{
 }>();
 
 const gridCellRef = ref<HTMLElement | null>(null);
-let resizeObserver: ResizeObserver | null = null;
 
 // Miroir réactif de --grid-cell-height (CSS var, voir Sidebar.vue) : nécessaire ici en JS pur
 // pour calculer la position en pixels des lignes de récréation (voir break-line ci-dessous), la
 // CSS var elle-même n'étant pas lisible de façon réactive depuis un computed().
 const gridCellHeightPx = ref(75);
 
-onMounted(() => {
-  if (gridCellRef.value) {
-    resizeObserver = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        // Obtenir la hauteur réelle (y compris les bordures/padding)
-        const height = entry.borderBoxSize?.[0]?.blockSize || entry.contentRect.height;
-        document.documentElement.style.setProperty('--grid-cell-height', `${height}px`);
-        gridCellHeightPx.value = height;
-        sharedGridCellHeightPx.value = height;
-      }
-    });
-    resizeObserver.observe(gridCellRef.value);
+// La case observée suit celle qui est affichée : la grille n'existe pas encore au montage quand ses
+// créneaux arrivent après (v-if sur `days`), et elle est redessinée en changeant de ressource ou de
+// réglages. Observer une fois au montage laissait --grid-cell-height à sa valeur par défaut, ou figée
+// sur une case retirée de la page : les cartes du volet n'avaient plus la hauteur des cours posés.
+const resizeObserver = new ResizeObserver(entries => {
+  for (const entry of entries) {
+    // Hauteur réelle, bordures comprises (voir Sidebar.vue::CARD_MARGIN_PX).
+    const height = entry.borderBoxSize?.[0]?.blockSize || entry.contentRect.height;
+    if (!height) continue; // case masquée (display: none) : garder la dernière hauteur connue
+    document.documentElement.style.setProperty('--grid-cell-height', `${height}px`);
+    gridCellHeightPx.value = height;
+    sharedGridCellHeightPx.value = height;
   }
 });
+
+watch(gridCellRef, (cell, previous) => {
+  if (previous) resizeObserver.unobserve(previous);
+  if (cell) resizeObserver.observe(cell);
+}, { immediate: true, flush: 'post' });
 
 onUnmounted(() => {
-  if (resizeObserver) {
-    resizeObserver.disconnect();
-  }
+  resizeObserver.disconnect();
 });
 
-// Hauteur de l'en-tête (voir computedGridTemplateRows : 40px, +30px pour la sous-ligne de
-// ressources en layoutMode="resource_columns") — offset de départ pour tout calcul minutes -> px.
-const headerHeightPx = computed(() => {
+// Hauteur de l'en-tête (voir computedGridTemplateRows : --grid-header-height, +30px pour la
+// sous-ligne de ressources en layoutMode="resource_columns") — offset de départ de tout calcul
+// minutes -> px, en CSS : la hauteur des jours n'est écrite qu'une fois, dans main.css.
+const headerHeightCss = computed(() => {
   const hasResourceHeader = props.layoutMode === 'resource_columns' && props.activeResources && props.activeResources.length > 0;
-  return hasResourceHeader ? 70 : 40;
+  return hasResourceHeader ? 'var(--grid-header-height) + 30px' : 'var(--grid-header-height)';
 });
+const breakTopStyle = (offsetPx: number) => ({ top: `calc(${headerHeightCss.value} + ${offsetPx}px)` });
 
-// Position verticale (px, depuis le haut de .timetable-grid) d'un horaire donné — null s'il tombe
-// hors de la plage d'heures actuellement affichée (hours, voir useTimeslotGrid).
+// Position verticale (px, depuis le bas de l'en-tête de .timetable-grid, voir breakTopStyle) d'un
+// horaire donné — null s'il tombe hors de la plage d'heures actuellement affichée (hours, voir
+// useTimeslotGrid).
 function breakOffsetPx(minutesFromMidnight: number | null): number | null {
   if (minutesFromMidnight === null || hours.value.length === 0) return null;
   const firstHourMinutes = hours.value[0] * 60;
   const lastHourEndMinutes = (hours.value[hours.value.length - 1] + 1) * 60;
   if (minutesFromMidnight < firstHourMinutes || minutesFromMidnight >= lastHourEndMinutes) return null;
-  return headerHeightPx.value + ((minutesFromMidnight - firstHourMinutes) / 60) * gridCellHeightPx.value;
+  return ((minutesFromMidnight - firstHourMinutes) / 60) * gridCellHeightPx.value;
 }
 
 const morningBreakTopPx = computed(() => breakOffsetPx(morningBreakStart.value));

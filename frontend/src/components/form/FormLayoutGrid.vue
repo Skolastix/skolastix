@@ -15,17 +15,21 @@
 
       <!-- Bandeau conditionnel (nœud 'alert', formLayout.ts) : toute la largeur, masqué tant que sa
            condition `invisible` est vraie sur l'enregistrement affiché. -->
-      <div
-        v-else-if="elem.type === 'alert'"
-        v-show="!evaluateCondition(elem.invisibleExpr, { model: localModel })"
-        class="form-alert"
-        :class="`form-alert--${elem.severity || 'warning'}`"
-        role="status"
-        :style="{ gridColumn: '1 / -1' }"
-      >
-        <BaseIcon :name="elem.severity === 'info' ? 'info' : 'alert-triangle'" class="form-alert-icon" />
-        <span>{{ elem.label }}</span>
-      </div>
+      <!-- Bandeau masqué : retiré du DOM (v-if), pas caché (v-show). Les règles de GenericForm.vue
+           qui placent un onglet à panneau sous les blocs qui le précèdent (`:nth-child`) compteraient
+           sinon un bandeau invisible, qui n'occupe pourtant aucune rangée de la grille. -->
+      <template v-else-if="elem.type === 'alert'">
+        <div
+          v-if="!evaluateCondition(elem.invisibleExpr, { model: localModel })"
+          class="form-alert"
+          :class="`form-alert--${elem.severity || 'warning'}`"
+          role="status"
+          :style="{ gridColumn: '1 / -1' }"
+        >
+          <BaseIcon :name="elem.severity === 'info' ? 'info' : 'alert-triangle'" class="form-alert-icon" />
+          <span>{{ elem.label }}</span>
+        </div>
+      </template>
 
       <div
         v-else-if="elem.type === 'separator'"

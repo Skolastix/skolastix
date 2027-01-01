@@ -112,7 +112,9 @@ const a11y = computed(() => ({ inputId: fieldId.value, labelId: labelId.value, d
 // simple masquage, rien ne doit rester en blanc à sa gauche. La grille compte quatre colonnes hors
 // mode inline (deux paires label/widget), deux en inline.
 const inputStyle = computed(() => {
-  const isFull = field.value.fullWidth === true;
+  // Déclaré sur la référence de champ du layout (ui.json) ou par le modèle : formLayout.ts l'a
+  // reporté sur l'élément ; `field.fullWidth` reste pour les éléments construits en dehors.
+  const isFull = (props.elem.fullWidth ?? field.value.fullWidth) === true;
   return {
     gridColumn: (isFull && !props.inline)
       ? (hideLabel.value ? 'span 4' : 'span 3')

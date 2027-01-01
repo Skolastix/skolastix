@@ -321,7 +321,10 @@
                               "type": "page",
                               "label": "Élèves",
                               "children": [
-                                "student_previews"
+                                {
+                                  "key": "student_previews",
+                                  "label": null
+                                }
                               ]
                             }
                           ]

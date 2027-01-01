@@ -454,6 +454,10 @@ function onResourceDrop(key: string, event: DragEvent) {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  /* Même classe que le cadre de la grille (BaseGrid.vue, règle globale de main.css) : sans ce reset,
+     ce conteneur en reprenait la bordure et la grille avait un double trait tout autour, qui la
+     décalait de 2 px sous le volet des cours à placer. */
+  border: none;
 }
 
 

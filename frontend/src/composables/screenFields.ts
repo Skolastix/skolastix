@@ -225,6 +225,8 @@ export function buildFormFields(
       unitLabel: prop.unitLabel,
       unitFactor: prop.unitFactor,
       formGroup: prop.formGroup,
+      // Champ sur toute la largeur de la fiche (info={"fullWidth": True}, ex. les élèves d'un cours).
+      fullWidth: prop.fullWidth === true,
       // Texte long (colonne `Text`, generic.py) : zone sur plusieurs lignes.
       multiline: prop.multiline === true,
       // Capacités publiées par le modèle pour chaque champ, comme `fields_get` d'Odoo
