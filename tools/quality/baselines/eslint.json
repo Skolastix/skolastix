@@ -1,32 +1,10 @@
 {
  "_comment": "Référence du cliquet de tools/quality/ratchet.py (specs/architecture.md § 9.M) : nombre d'erreurs tolérées par fichier et par règle. Ne se réécrit qu'avec `ratchet.py eslint --update`, après avoir CORRIGÉ des erreurs.",
  "counts": {
-  "frontend/src/components/form/formLayout.ts": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/components/form/formTypes.ts": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
   "frontend/src/components/list/listTypes.ts": {
    "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/components/widgets/registry.ts": {
-   "@typescript-eslint/no-explicit-any": 10
-  },
-  "frontend/src/composables/screenFields.ts": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/modules/timetable_base/components/CourseCard.vue": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/modules/timetable_base/components/CoursePopin.footer.test.ts": {
-   "@typescript-eslint/no-explicit-any": 4
-  },
-  "frontend/src/modules/timetable_base/components/CoursePopin.vue": {
-   "@typescript-eslint/no-explicit-any": 24,
-   "@typescript-eslint/no-unused-vars": 2
   }
  },
  "tool": "eslint",
- "total": 48
+ "total": 1
 }
