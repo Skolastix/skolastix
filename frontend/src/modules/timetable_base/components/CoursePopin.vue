@@ -81,7 +81,8 @@
       </div>
 
       <!-- Ressources N-N : le cœur (enseignants, classes) toujours, les autres si renseignées ou
-           demandées par « Ajouter : … ». -->
+           demandées par « Ajouter : … ». Deux lignes d'étiquettes au plus, puis « +N » (maxTagRows) :
+           une barrette a vite dix parties de classe, qui allongeaient la fiche jusqu'au bas de l'écran. -->
       <template v-for="rt in RESOURCE_TYPES" :key="rt.key">
         <div v-if="isRowVisible(rt)" class="popin-row">
           <span class="row-label">{{ rt.label }}</span>
@@ -92,6 +93,7 @@
             :highlightValues="highlightFor(rt.key)"
             :dragType="dragTypeFor(rt.key)"
             :disabled="readOnly"
+            :maxTagRows="2"
             :ariaLabel="rt.label"
             @update:modelValue="(ids: unknown[]) => updateCourseField(rt.key, ids)"
           />
@@ -230,7 +232,7 @@ import OwnedRelationField from '../../../components/widgets/OwnedRelationField.v
 import type { Course, Teacher, NonTeachingStaff, Division, Classroom, Timeslot, Group, ClassPart, Material, Period, Subject } from '../types';
 import type { ListRow } from '../../../composables/listData';
 import type { DropdownOption } from '../../../composables/useSearchableDropdown';
-import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffName } from '../resourceNames';
+import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffName, courseTitle } from '../resourceNames';
 import { useDataStore } from '../stores/data';
 import { useGenericCache } from '../../../composables/useGenericCache';
 import * as api from '../../../services/api';
@@ -514,8 +516,7 @@ const hiddenOptionalTypes = computed(() => RESOURCE_TYPES.filter(rt => !isRowVis
 
 const headerTitle = computed(() => {
   if (!isSingle.value) return $ngettext('%{count} cours', '%{count} cours', props.courses.length, { count: props.courses.length });
-  const subj = props.subjects.find((s) => s.id === singleCourse.value.subject_id);
-  return subj?.short_name || subj?.name || $gettext('Aucune matière');
+  return courseTitle(singleCourse.value, props.subjects);
 });
 
 const headerColor = computed(() => {

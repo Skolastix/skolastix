@@ -84,7 +84,7 @@ import type { Course, Subject } from '../types';
 import { $gettext, $ngettext } from '../../../i18n';
 import { formatDuration, formatTime } from '../../../utils/format';
 import { useDataStore } from '../stores/data';
-import { getClassroomName, getDivisionName, getNonTeachingStaffName, getTeacherName } from '../resourceNames';
+import { getClassroomName, getDivisionName, getNonTeachingStaffName, getTeacherName, courseTitle } from '../resourceNames';
 import { useGridStore } from '../stores/grid';
 
 const props = defineProps<{
@@ -198,7 +198,7 @@ const resolvedColor = computed(() => {
   return resolvedSubject.value?.color || NEUTRAL_COLOR;
 });
 const siteLabel = computed(() => (severalSites.value && gridStore.showSiteOnCards ? courseSite.value?.name || '' : ''));
-const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name || $gettext('Aucune Matière'));
+const resolvedSubjectLabel = computed(() => courseTitle(props.course, props.subjects));
 
 // Pastille « à décomposer » : cours composé dont une ressource n'est portée par aucune séance
 // (decomposition_status « Partiel ») ; l'infobulle nomme ces ressources (underventilated_resource_ids).

@@ -1167,6 +1167,16 @@ msgstr "Value not in the offered list"
 msgid "Ouvrir « %{name} »"
 msgstr "Open “%{name}”"
 
+#: src/components/SearchableMultiSelect.vue
+msgid "Afficher l'étiquette masquée"
+msgid_plural "Afficher les %{count} étiquettes masquées"
+msgstr[0] "Show the hidden tag"
+msgstr[1] "Show the %{count} hidden tags"
+
+#: src/components/SearchableMultiSelect.vue
+msgid "Réduire"
+msgstr "Collapse"
+
 #: src/components/SearchableMultiSelect.vue:37
 msgid "Mode pour « %{name} »"
 msgstr "Mode for “%{name}”"

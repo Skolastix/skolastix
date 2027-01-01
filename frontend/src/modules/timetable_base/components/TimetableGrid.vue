@@ -465,8 +465,7 @@ function resourceName(resource: string, id: number): string {
 }
 
 function subjectName(course: Course): string {
-  const subject = (props.subjects || []).find((s) => s.id === course.subject_id);
-  return subject?.short_name || subject?.name || $gettext('Aucune matière');
+  return courseTitle(course, props.subjects);
 }
 
 // Public du cours (classes, sinon enseignants) : « avec 6B », « avec Prof X ».
@@ -929,7 +928,7 @@ function getCoursesAt(day: number, hour: number, resource?: { type: string, id: 
   return resource ? result.filter(c => belongsTo(c, resource)) : result;
 }
 
-import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart } from '../resourceNames';
+import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart, courseTitle } from '../resourceNames';
 import { $ngettext } from '../../../i18n';
 
 function getTeacherName(id: number) {

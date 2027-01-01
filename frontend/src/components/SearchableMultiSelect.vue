@@ -3,10 +3,13 @@
        (pas de vrai <input>/<select>) remonterait sinon jusqu'à la ligne de GenericList.vue et
        déclencherait une resélection/rechargement qui écrase l'édition locale avant son envoi au
        backend. -->
-  <div class="searchable-multiselect-container" :class="{ 'is-inline': inline, 'is-disabled': disabled, 'is-open': isOpen }" ref="containerRef" @click="!disabled && $event.stopPropagation()">
-    <div class="input-tags-wrapper" @click="focusInput">
+  <div class="searchable-multiselect-container" :class="{ 'is-inline': inline, 'is-disabled': disabled, 'is-open': isOpen, 'has-hidden-tags': hiddenTagCount > 0 }" ref="containerRef" @click="!disabled && $event.stopPropagation()">
+    <div ref="wrapperRef" class="input-tags-wrapper" @click="focusInput">
+      <!-- Étiquettes repliées au-delà de `maxTagRows` lignes (voir updateTagOverflow) : masquées par
+           v-show, pas retirées, pour que la mesure les retrouve toutes. -->
       <div
-        v-for="val in selectedOptions"
+        v-for="(val, index) in selectedOptions"
+        v-show="index < visibleTagCount"
         :key="String(val.value)"
         class="tag-badge"
         :class="{ 'tag-badge-highlight': isHighlighted(val.value), 'is-out-of-list': val.outOfList, 'is-colored': !!val.color, 'is-draggable': !!dragType }"
@@ -57,6 +60,25 @@
         ><BaseIcon name="x" /></button>
       </div>
 
+      <!-- Repli (maxTagRows) : « +N » déplie les étiquettes masquées, « Réduire » les replie. -->
+      <button
+        v-if="hiddenTagCount > 0"
+        type="button"
+        class="tag-more"
+        aria-expanded="false"
+        :aria-label="$ngettext('Afficher l\'étiquette masquée', 'Afficher les %{count} étiquettes masquées', hiddenTagCount, { count: hiddenTagCount })"
+        @mousedown.prevent.stop
+        @click.stop="tagsExpanded = true"
+      >+{{ hiddenTagCount }}</button>
+      <button
+        v-else-if="tagsExpanded && tagsOverflow"
+        type="button"
+        class="tag-more"
+        aria-expanded="true"
+        @mousedown.prevent.stop
+        @click.stop="tagsExpanded = false"
+      >{{ $gettext('Réduire') }}</button>
+
       <input
         v-if="!disabled"
         ref="inputRef"
@@ -75,7 +97,7 @@
         :aria-required="required ? 'true' : undefined"
         :aria-invalid="invalid ? 'true' : undefined"
         :aria-describedby="describedBy"
-        @focus="handleFocus"
+        @focus="onInputFocus"
         @keydown.down.prevent="navigateOptions(1)"
         @keydown.up.prevent="navigateOptions(-1)"
         @keydown.enter.prevent="selectHighlighted"
@@ -169,7 +191,7 @@
 // valeurs (et leur sous-mode), les étiquettes et leur glisser.
 import { startResourceDrag } from '../utils/resourceDrag';
 import BaseIcon from './BaseIcon.vue';
-import { computed, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useSearchableDropdown, type DropdownOption } from '../composables/useSearchableDropdown';
 import { useRelationValues, type RelationConfig } from '../composables/useRelationAutocomplete';
 import { relatedRecord } from '../services/relatedRecords';
@@ -178,7 +200,7 @@ import GenericListModal from './GenericListModal.vue';
 import RecordAvatar from './RecordAvatar.vue';
 import { recordAvatarUrl } from '../utils/avatarUrl';
 import { readableTextOn, HEX_COLOR_PATTERN } from '../utils/recordColors';
-import { $gettext } from '../i18n';
+import { $gettext, $ngettext } from '../i18n';
 import { isRecord } from '../utils/records';
 import { fallbackRelationLabel } from '../utils/relationNames';
 import type { ListRow } from '../composables/listData';
@@ -223,6 +245,10 @@ const props = defineProps<{
   // Widget « many2many_tags_avatar » : champ image des enregistrements liés (ex. `photo`), montré
   // devant le nom de chaque étiquette et de chaque option (RecordAvatar.vue).
   avatarField?: string;
+  // Repli des longues listes : au repos, seules les étiquettes qui tiennent sur ce nombre de lignes
+  // sont montrées, suivies de « +N » ; « +N », ou l'entrée dans le champ pour le modifier, déplie
+  // tout (architecture.md § 15, « Repli des étiquettes »). Absent : toutes les étiquettes.
+  maxTagRows?: number;
 }>();
 
 // Avatar : la vignette servie à part, d'après l'empreinte que porte la ligne de la liste de choix —
@@ -376,6 +402,82 @@ function focusInput() {
   inputRef.value?.focus();
 }
 
+// --- Repli des étiquettes au-delà de `maxTagRows` lignes ---
+// La ligne d'une étiquette se lit à sa position (offsetTop) : toutes sont d'abord montrées, mesurées,
+// puis celles qui dépassent sont masquées — avant l'affichage (nextTick, puis ResizeObserver, tous
+// deux avant que le navigateur ne dessine), sans clignotement. « +N » doit tenir sur la dernière
+// ligne permise : des étiquettes sont retirées tant qu'il la dépasse.
+const wrapperRef = ref<HTMLElement | null>(null);
+const tagsExpanded = ref(false);
+// Nombre d'étiquettes montrées ; Infinity : toutes.
+const visibleTagCount = ref(Number.POSITIVE_INFINITY);
+// Les étiquettes dépassent `maxTagRows` lignes (dépliées ou non) : « Réduire » a un sens.
+const tagsOverflow = ref(false);
+const hiddenTagCount = computed(() => Math.max(0, selectedOptions.value.length - visibleTagCount.value));
+
+async function updateTagOverflow() {
+  const maxRows = props.maxTagRows;
+  if (!maxRows) {
+    visibleTagCount.value = Number.POSITIVE_INFINITY;
+    tagsOverflow.value = false;
+    return;
+  }
+  visibleTagCount.value = Number.POSITIVE_INFINITY;
+  await nextTick();
+  const wrapper = wrapperRef.value;
+  if (!wrapper) return;
+  const rowTops: number[] = [];
+  let firstHidden = -1;
+  wrapper.querySelectorAll<HTMLElement>(':scope > .tag-badge').forEach((tag, index) => {
+    const top = Math.round(tag.offsetTop);
+    if (!rowTops.includes(top)) rowTops.push(top);
+    if (firstHidden < 0 && rowTops.indexOf(top) >= maxRows) firstHidden = index;
+  });
+  tagsOverflow.value = firstHidden >= 0;
+  if (firstHidden < 0 || tagsExpanded.value) return;
+  // « +N » doit tenir sur la dernière ligne permise : on retire des étiquettes tant qu'il la dépasse.
+  // Marge d'une demi-étiquette : « +N », centré dans la ligne, peut en différer d'un pixel.
+  const firstTag = wrapper.querySelector<HTMLElement>(':scope > .tag-badge');
+  const lastRowLimit = rowTops[maxRows - 1] + (firstTag?.offsetHeight || 26) / 2;
+  let count = firstHidden;
+  visibleTagCount.value = count;
+  await nextTick();
+  while (count > 1) {
+    const more = wrapper.querySelector<HTMLElement>(':scope > .tag-more');
+    if (!more || more.offsetTop < lastRowLimit) break;
+    count -= 1;
+    visibleTagCount.value = count;
+    await nextTick();
+  }
+}
+
+// Entrer dans le champ pour le modifier : tout est montré (la saisie, sinon, n'aurait pas de place).
+function onInputFocus(event: FocusEvent) {
+  if (hiddenTagCount.value > 0) tagsExpanded.value = true;
+  handleFocus(event);
+}
+
+watch(
+  () => [props.maxTagRows, tagsExpanded.value, selectedOptions.value.map(o => `${String(o.value)}:${o.label}`).join('|')],
+  () => { void updateTagOverflow(); },
+);
+// Largeur du champ : seule sa variation demande une nouvelle mesure (pas la hauteur, que le repli
+// lui-même fait varier).
+let tagsResizeObserver: ResizeObserver | null = null;
+let lastWrapperWidth = -1;
+onMounted(() => {
+  void updateTagOverflow();
+  if (!props.maxTagRows || typeof ResizeObserver === 'undefined' || !wrapperRef.value) return;
+  tagsResizeObserver = new ResizeObserver(([entry]) => {
+    const width = Math.round(entry.contentRect.width);
+    if (width === lastWrapperWidth) return;
+    lastWrapperWidth = width;
+    void updateTagOverflow();
+  });
+  tagsResizeObserver.observe(wrapperRef.value);
+});
+onBeforeUnmount(() => tagsResizeObserver?.disconnect());
+
 function toggleDropdown() {
   if (props.disabled) return;
   if (isOpen.value) {
@@ -488,6 +590,24 @@ function handleBackspace() {
   min-width: 0;
   max-width: calc(100% - 10px);
 }
+/* « +N » / « Réduire » (maxTagRows) : une pastille discrète, à la hauteur des étiquettes. */
+.tag-more {
+  flex: none;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tag-more:hover { color: var(--color-text); border-color: var(--color-text-muted); }
+/* Étiquettes repliées : le champ de saisie ne prend pas de place (il ouvrirait une ligne de plus) ;
+   y entrer déplie tout (onInputFocus). */
+.has-hidden-tags .search-input { flex: 0 0 0; min-width: 0; width: 0; padding: 0; }
 .tag-label {
   min-width: 0;
   overflow: hidden;
