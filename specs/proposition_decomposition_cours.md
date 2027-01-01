@@ -735,25 +735,69 @@ recompilation du module serveur et du binaire WebAssembly. Fait à moitié, il d
 différents selon le moteur. « Les unes en dessous des autres » seule reste donc fermée
 (`CompositionModes.SUCCESSION_MODE = None`).
 
-**Mesures « avant »** (`backend/tools/bench_per_session_occupancy.py`, 31 décembre, médianes de 3
-calculs, plafond 30 s pour « faisable », budget 15 s pour « qualité », copies jetables des bases) :
+**Mesures « avant »** (`backend/tools/bench_per_session_occupancy.py`, nuit du 31 décembre au
+1er janvier, médianes de 3 calculs, copies jetables des bases). Une première série, prise le 31 au
+soir, était faussée et a été refaite : la machine était chargée par d'autres tâches, et chaque
+calcul repartait d'une grille vide avec 30 s seulement, loin du placement automatique réel. Le
+protocole retenu, à reprendre à l'identique pour les mesures « après » :
 
-| Base | Cours (composés) | Moteur | Faisable | Temps jusqu'à faisable | Non placés à 15 s | Carte de chaleur (médiane, max) | Statistiques | Mémoire max |
-|---|---|---|---|---|---|---|---|---|
-| démonstration | 710 (42) | SolverForge | 0/3 | — | 457 | 8 673 ms, 11 139 ms | 1 014 ms | 1 054 Mo |
-| démonstration | 710 (42) | Timefold | 0/3 | — | 710 | (idem) | (idem) | (idem) |
-| petit (synthétique) | 126 (0) | SolverForge | 3/3 | 1,0 s | 0 | 85 ms, 150 ms | 26 ms | 630 Mo |
-| petit (synthétique) | 126 (0) | Timefold | 3/3 | 24,2 s | 32 | (idem) | (idem) | (idem) |
-| moyen (synthétique) | 252 (0) | SolverForge | 3/3 | 2,7 s | 0 | 119 ms, 193 ms | 50 ms | 891 Mo |
-| moyen (synthétique) | 252 (0) | Timefold | 0/3 | — | 147 | (idem) | (idem) | (idem) |
+- **machine au repos** : chaque base attend que la charge retombe avant de commencer ; le banc
+  note le processeur pris par les autres programmes pendant chaque mesure et le compare à celui du
+  repos (sur la machine de développement, un économiseur d'écran animé et l'affichage prennent
+  déjà 0,8 cœur sur 4), et signale un résultat à refaire au-delà d'un demi-cœur de plus ;
+- **démonstration, scénario « existant »** : le placement automatique tel que l'application le
+  lance, à partir de la base telle qu'elle est (467 cours placés au collège servent de solution de
+  départ, 243 à placer au lycée), arrêt à la première solution faisable, **plafond réel de 300 s** ;
+- **scénario « à partir de rien »** : la grille vidée, même arrêt, même plafond (60 s pour les jeux
+  synthétiques, qui n'ont aucun cours placé) ;
+- **scénario « qualité »**, pour les jeux synthétiques : à partir de rien, budget fixe de 20 s.
 
-La carte de chaleur est celle du serveur (`calculate_course_heatmap`) : sur la démonstration, 8,7 s par
-cours — en mode client, l'aide au placement est calculée dans le navigateur, non mesurée ici (pas de
-banc pour le binaire WebAssembly). Timefold n'atteint pas de solution faisable en 30 s sur la
-démonstration ni sur le jeu moyen (sa construction s'arrête avant d'avoir placé tous les cours).
-Détail des calculs : fichiers `mesures-avant-*.json` produits par le banc (non versionnés). Jeu
-« riche en cours composés » : pas encore ajouté à `bench_construction_order.py` ; la démonstration et
-ses 42 cours composés en tiennent lieu pour l'instant.
+| Base | Cours (composés) | Scénario | Moteur | Faisable | Temps jusqu'à faisable | Non placés à la fin | Score des objectifs |
+|---|---|---|---|---|---|---|---|
+| démonstration | 710 (42) | existant | SolverForge | 3/3 | 25,5 s | 0 | −8 969 |
+| démonstration | 710 (42) | existant | Timefold | 0/3 | — (300 s) | 226 | −7 980 |
+| démonstration | 710 (42) | à partir de rien | SolverForge | 3/3 | 61,2 s | 0 | −1 410 |
+| démonstration | 710 (42) | à partir de rien | Timefold | 0/3 | — (300 s) | 693 | −44 |
+| petit (synthétique) | 126 (0) | à partir de rien | SolverForge | 3/3 | 0,95 s | 0 | −797 |
+| petit (synthétique) | 126 (0) | à partir de rien | Timefold | 3/3 | 22,8 s | 0 | −797 |
+| petit (synthétique) | 126 (0) | qualité, 20 s | SolverForge | 3/3 | 0,96 s | 0 | −66 |
+| petit (synthétique) | 126 (0) | qualité, 20 s | Timefold | 0/3 | — | 8 | −599 |
+| moyen (synthétique) | 252 (0) | à partir de rien | SolverForge | 3/3 | 2,5 s | 0 | −1 234 |
+| moyen (synthétique) | 252 (0) | à partir de rien | Timefold | 3/3 | 52,2 s | 0 | −1 234 |
+| moyen (synthétique) | 252 (0) | qualité, 20 s | SolverForge | 3/3 | 2,5 s | 0 | −380 |
+| moyen (synthétique) | 252 (0) | qualité, 20 s | Timefold | 0/3 | — | 115 | −481 |
+
+| Base | Carte de chaleur d'un cours, serveur (médiane, max) | Statistiques de qualité | Mémoire max du banc |
+|---|---|---|---|
+| démonstration | 8 054 ms, 8 249 ms | 801 ms | 1 287 Mo |
+| petit | 64 ms, 145 ms | 26 ms | 794 Mo |
+| moyen | 115 ms, 196 ms | 46 ms | 723 Mo |
+
+Lecture :
+
+- **SolverForge** place tous les cours partout, avec des temps très réguliers d'un calcul à
+  l'autre (25,25 s, 25,48 s et 25,72 s sur la démonstration, même score) : la machine était stable.
+  Le score des objectifs du scénario « existant » est bien moins bon que « à partir de rien » : le
+  calcul s'arrête dès qu'il est faisable, et garde les placements importés du collège tels quels.
+- **Timefold** n'atteint pas de solution faisable en 300 s sur la démonstration, dans aucun des deux
+  scénarios ; sur les jeux synthétiques, il y arrive 20 à 25 fois plus lentement que SolverForge, et
+  pas en 20 s.
+- **La charge notée pendant cette série** était la charge moyenne du système, qui compte les fils
+  du banc lui-même (plusieurs pour Timefold) : elle a signalé à tort une machine chargée. Le banc
+  mesure depuis le processeur pris par les autres programmes seulement ; la régularité des calculs
+  SolverForge montre que la série est bonne.
+- **La carte de chaleur du serveur prend 8 s sur la démonstration**, et ce n'était pas la charge de
+  la machine (corrigé : on l'avait cru le 31 décembre, à partir d'une copie dont la grille avait été
+  vidée, où elle prend 1,2 s). Le temps croît avec le nombre de cours placés : sur la base de
+  développement, 7,6 s dans le moteur Rust (`score_course_placement_heatmap`) et 2 s pour
+  rassembler les données en Python, dont 1,4 s pour les sites (`gather_sites_data`). Le seuil du lot
+  (« moins de 200 ms ») n'est donc **déjà pas tenu aujourd'hui** sur une vraie base : c'est un défaut
+  à traiter à part, avant ou indépendamment du lot 3 bis. En mode client, l'aide au placement est
+  calculée dans le navigateur, non mesurée ici (pas de banc pour le binaire WebAssembly).
+- Jeu « riche en cours composés » : pas encore ajouté à `bench_construction_order.py` ; la
+  démonstration et ses 42 cours composés en tiennent lieu pour l'instant.
+
+Détail des calculs : fichiers JSON produits par le banc (non versionnés).
 
 **Conception retenue** (le modèle des présences par site, `site_segments`, BR-007, déjà transmis aux
 deux moteurs) :
