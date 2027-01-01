@@ -8,7 +8,7 @@
 # Installé par `./install.sh --dev` (tests de la CI et de la CI de publication), ou à la main :
 #   backend/.venv/bin/pip install --require-hashes -r backend/requirements.txt -r backend/requirements-dev.txt
 -c requirements.txt
-pytest>=7.0.0
+pytest>=9.2.0
 # Analyseurs statiques (audit d'architecture du 2026-12-29, TRANS-2 point 1) : configuration dans
 # pyproject.toml (racine), lancés par la CI à travers tools/quality/ratchet.py, qui ne bloque que
 # les NOUVELLES erreurs (specs/architecture.md § 9.M).

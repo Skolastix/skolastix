@@ -16,12 +16,12 @@
 # Outils de test (`pytest`) : requirements-dev.in. Outil de compilation du moteur Rust (`maturin`) :
 # requirements-build.in. Ni l'un ni l'autre n'est embarqué par les paquets.
 fastapi>=0.100.0
-uvicorn>=0.22.0
-sqlalchemy>=2.0.0
-pydantic>=2.0
-pydantic-settings>=2.0
-psycopg[binary]>=3.1
-pyyaml>=6.0
+uvicorn>=0.58.0
+sqlalchemy>=2.1.10
+pydantic>=2.14.4
+pydantic-settings>=2.16.4
+psycopg[binary]>=3.3.11
+pyyaml>=6.0.5
 # Modules (voir architecture.md § 28) : comparaison des versions de modules (manifestes, scripts de
 # migration — `v1_10_0` vient bien après `v1_9_0`) et assemblage des écrans par JSONPath (RFC 9535).
 packaging>=23.0
