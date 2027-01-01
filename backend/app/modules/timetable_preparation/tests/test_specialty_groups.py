@@ -97,8 +97,8 @@ class TestComputedFields:
         math_config = _config(ctx, ctx["math"], max_students_per_group=5)
         svt_config = _config(ctx, ctx["svt"], max_students_per_group=5)
         assert math_config.group_ids == [group.id]
-        assert math_config.created_group_count == 1
         assert svt_config.group_ids == []
+        assert svt_config.planned_group_sizes == ""
 
 
 class TestAddRequestedSpecialties:
@@ -144,6 +144,7 @@ class TestCreateGroups:
         assert result["created_groups"] == 3 and result["created_services"] == 3
         groups = db.query(Group).filter(Group.id.in_(config.group_ids)).order_by(Group.id).all()
         assert [g.student_count for g in groups] == [2, 2, 1]
+        assert config.planned_group_sizes == "2 · 2 · 1"
         assert all(not g.class_parts for g in groups)
         line = db.query(MefService).filter(MefService.subject_id == ctx["math"].id).one()
         assert line.generates_class_services is False

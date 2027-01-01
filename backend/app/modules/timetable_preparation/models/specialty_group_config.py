@@ -12,6 +12,16 @@ if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécu
     from backend.app.modules.base_school.models.subject import Subject
 
 
+# Fenêtre de la loupe « Groupes créés » : colonnes déclarées et « Ouvrir la fiche », comme les
+# loupes du TRMD (trmd_synthesis.py).
+_GROUP_COLUMNS = [
+    {"key": "name", "label": N_("Groupe"), "width": 220},
+    {"key": "student_count", "label": N_("Effectif prévu"), "width": 110},
+    {"key": "class_part_ids", "label": N_("Parties de classe"), "width": 220},
+]
+_OPEN_ROW = [{"id": "open", "label": N_("Ouvrir la fiche"), "open": "current", "icon": "external-link"}]
+
+
 def default_specialty_group_minutes(ref_grade) -> int:
     """
     Horaire hebdomadaire par défaut d'un groupe de spécialité, faute de ligne de MEF : 4h en
@@ -137,7 +147,11 @@ class SpecialtyGroupConfig(Base):
         """Besoin en heures : groupes nécessaires × horaire d'un groupe."""
         return self.groups_needed * self.group_weekly_duration_minutes
 
-    @exposed(info={"label": N_("Groupes"), "resource": "groups", "readOnly": True, "after": "need_minutes"})
+    # Loupe « Groupes créés » (2026-12-31) : le nombre de groupes, et au clic leur liste — elle
+    # remplace le panneau de droite de l'écran, vide tant que « Créer les groupes » n'a pas tourné.
+    @exposed(info={"label": N_("Groupes créés"), "resource": "groups", "type": "multiselect", "readOnly": True,
+                   "widget": "relation_browser", "after": "need_minutes",
+                   "widgetParams": {"columns": _GROUP_COLUMNS, "rowActions": _OPEN_ROW, "countLabel": ["%{n}", "%{n}"]}})
     @property
     def group_ids(self) -> list:
         """Groupes déjà créés pour cette spécialité à ce niveau (par leurs services de groupe)."""
@@ -146,10 +160,17 @@ class SpecialtyGroupConfig(Base):
             return []
         return sorted({service.group_id for service in specialty_group_services_query(db, self.subject_id, self.ref_grade_id)})
 
-    @exposed(info={"label": N_("Groupes créés"), "readOnly": True, "after": "group_ids"})
+    @exposed(info={"label": N_("Effectifs prévus"), "readOnly": True, "after": "group_ids"})
     @property
-    def created_group_count(self) -> int:
-        return len(self.group_ids)
+    def planned_group_sizes(self) -> str:
+        """Effectif prévu de chaque groupe créé (« 30 · 30 · 30 ») : se compare d'un coup d'œil aux
+        vœux, l'effectif d'un groupe restant modifiable sur sa fiche."""
+        from backend.app.modules.base_school.models.group import Group
+        db = object_session(self)
+        ids = self.group_ids
+        if db is None or not ids:
+            return ""
+        return " · ".join(str(count) for (count,) in db.query(Group.student_count).filter(Group.id.in_(ids)).order_by(Group.id))
 
     @classmethod
     @requires_access("create")

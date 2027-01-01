@@ -816,8 +816,13 @@ par couple **(matière de spécialité, niveau)**, avec son seuil : effectif max
 éventuellement un nombre maximum de groupes. C'est volontairement par niveau (et non par MEF) : un
 établissement propose en général une seule offre de spécialités par niveau, tous MEF confondus.
 L'action « Ajouter les spécialités demandées » crée les lignes qui manquent, d'après les vœux des
-élèves (§6.4). Chaque ligne affiche les vœux, le nombre de groupes nécessaires, les vœux non servis
-(ligne en rouge) et le besoin en heures ; à droite, les groupes déjà créés. Sélectionnez des
+élèves (§6.4). Les lignes sont triées par niveau. Chaque ligne affiche les vœux, le nombre de
+groupes nécessaires, les vœux non servis (ligne en rouge) et le besoin en heures, puis, une fois
+les groupes créés, leur nombre et leurs effectifs prévus (« 30 · 30 · 30 »). Un clic sur le nombre
+de groupes (loupe) ouvre leur liste, d'où l'on ouvre la fiche d'un groupe. Une ligne en orange a
+des groupes, mais pas autant que de groupes nécessaires : le seuil a changé depuis leur création,
+relancez « Créer les groupes ». La spécialité et le niveau d'une ligne ne se modifient plus une
+fois la ligne enregistrée. Sélectionnez des
 lignes puis lancez **Actions › Créer les groupes** : l'assistant crée les groupes, **vides**,
 chacun avec son effectif prévu et un service (le besoin en heures entre ainsi dans le TRMD). La
 ligne du MEF de la spécialité passe à « Service par classe » décoché, et ses services par classe à
