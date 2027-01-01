@@ -10,7 +10,7 @@ crate-type = ["cdylib"]
 [dependencies]
 klepsydrix_solver_core = { path = "../klepsydrix_solver_core" }
 solverforge = "0.32.0"
-pyo3 = { version = "0.22", features = ["extension-module"] }
+pyo3 = { version = "0.30", features = ["extension-module"] }
 
 # `generate-import-lib` (scoped à `cfg(windows)` — la cible visée par `--target`, pas l'hôte de
 # build : s'applique donc précisément lors d'une compilation croisée Linux -> Windows) laisse
