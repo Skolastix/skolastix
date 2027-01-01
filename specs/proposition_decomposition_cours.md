@@ -19,7 +19,7 @@ Et trois questions : une mini-grille du résultat avec une barre des périodes (
 
 Les captures de l'écran actuel accompagnent les constats C1 et C2 ; les maquettes (figures 1 à 7, 3 bis et 5 bis)
 accompagnent les propositions qu'elles illustrent ; la figure 8 explique le découpage du lot 3 bis en trois
-étapes.
+étapes ; la figure 9 illustre P8, le compteur d'heures.
 
 Règle de conception reprise des chantiers précédents : **tout est générique** (champs, widgets et
 options de `GenericWizard`, `GenericForm`, `GenericList`), sauf deux composants graphiques propres à
@@ -641,6 +641,45 @@ propositions dans un `list_preview` avec une case par ligne ; chaque proposition
 
 ---
 
+### P8. Le compteur d'heures de l'assistant (proposée le 1er janvier, à décider) — *figure 9*
+
+**Le constat.** Dans Skolastix comme dans EDT, la durée d'un cours est celle d'**une séance** ; la
+périodicité (toutes les semaines, une semaine sur deux, certaines périodes seulement) dit combien de
+fois elle a lieu dans l'année. Aucun des deux ne change la durée d'office : pour 30 min par semaine en
+moyenne, l'utilisateur saisit une séance de 1 h en quinzaine, ou de 1 h sur un semestre. L'assistant
+garde la durée du cours pour chaque séance (`composition_mode.py`) : cocher « Une semaine sur deux »
+sur un cours de 1 h donne à chaque groupe 1 h une semaine sur deux, soit **30 min par semaine en
+moyenne** — et rien ne le dit. Le calcul existe pourtant : la « Durée hebdomadaire moyenne » du cours
+(`Course.week_fraction`, module Pré-rentrée : ½ en semaine A, B ou quinzaine, × part de l'année de ses
+périodes), qui compte dans les heures enseignées des professeurs.
+
+**Chez EDT** (guide pratique 2023, p. 86-94 et 98-100) : à la création d'un cours, on saisit la durée et
+la fréquence (hebdomadaire ou quinzaine) ; les modes de cours complexes 2 (une quinzaine sur deux), 7
+(un semestre chacun), 8 et 9 (par période) gardent la durée du cours pour chaque séance. Le contrôle se
+fait quand on crée les cours à partir des « Services prévisionnels » : on découpe chaque service en
+nombre, durée et fréquence de cours, et un compteur affiche **en vert le nombre d'heures par semaine
+tant que la combinaison respecte les heures prévues** (4 h de français = 1 cours de 1 h par semaine +
+1 cours de 2 h par semaine + 1 cours de 2 h en quinzaine).
+
+**La proposition.** Reprendre ce compteur dans l'assistant « Décomposer le cours » :
+
+- une liste « Heures par semaine » sous les séances, recalculée à chaque changement (cases, durées,
+  périodes), comme l'aperçu ;
+- pour chaque **public** (classe, partie, groupe) : la moyenne obtenue (somme, sur ses séances, de la
+  durée × part des semaines) et le **besoin prévu**, lu dans le service de la classe et de la matière
+  (Pré-rentrée : durée hebdomadaire classe entière, dédoublée ou en effectif réduit, selon le public) ;
+  pastille verte « respecté », rouge avec l'écart sinon ; sans service, seule la moyenne s'affiche ;
+- pour chaque **professeur** : la moyenne obtenue, sans comparaison (elle compte dans son service) ;
+- facultatif : un bandeau quand un groupe n'a pas ses heures, avec un lien qui propose la durée qui les
+  rend (« Passer le cours à 2 h ») — jamais appliqué sans le clic de l'utilisateur.
+
+La durée n'est **jamais changée d'office** : un cours de 1 h en quinzaine est parfois voulu (30 min de
+besoin). Générique : une liste d'aperçu (`list_preview`) calculée par l'aperçu de l'assistant, avec le
+widget `badge` du lot 2 ; le calcul réutilise `Course.week_fraction` sur les séances de l'aperçu.
+
+![Figure 9 — Le compteur d'heures de l'assistant : la moyenne hebdomadaire de chaque groupe et de chaque professeur, comparée au besoin prévu](proposition_decomposition_cours/f9-compteur-heures.png)
+*Figure 9 — Le compteur d'heures de l'assistant : la moyenne hebdomadaire de chaque groupe et de chaque professeur, comparée au besoin prévu*
+
 ## 4. Décisions (prises le 31 décembre ; D3 revue le 1er janvier)
 
 | # | Question | Proposition | Décision |
@@ -655,6 +694,7 @@ propositions dans un `list_preview` avec une case par ligne ; chaque proposition
 | D8 | Idées de Charlemagne (P7) : proposer des barrettes, placer d'abord les cours composés, taux d'occupation — lesquelles ? | pas maintenant : non prioritaire, à reprendre plus tard | **décidé le 31 déc. : pas maintenant** |
 | D9 | Vue détaillée du visualiseur : afficher en un bloc un cours composé partiel, au lieu de ses seules séances ? | oui : rien de ce qu'il réserve ne disparaît de la grille | **décidé le 31 déc. : oui, en un bloc** |
 | D10 | Mode simplifié : créer les parties et groupes manquants ? Implicitement, explicitement ? | oui : choisis par le serveur (réutiliser, sinon par matière), montrés « à créer » avec un bilan, découpage modifiable par classe ; rien n'est créé avant « Valider » | **décidé le 31 déc. : comme proposé** |
+| D11 | Compteur d'heures dans l'assistant (P8) : moyenne hebdomadaire de chaque public et de chaque professeur, comparée au besoin prévu (service de la Pré-rentrée) ? Avec le lien qui propose la durée qui rend les heures ? | oui pour le compteur ; le lien, facultatif | **à décider** (proposé le 1er janv.) |
 
 Autres choix faits le 31 décembre, hors tableau :
 
@@ -674,6 +714,7 @@ Autres choix faits le 31 décembre, hors tableau :
 | 4 | **Fait le 31 déc.** — P4 (D4) : barre des périodes (widget de champ), dans l'assistant seulement | petit à moyen |
 | 5 | **Fait le 31 déc.** — P6 (D5) : décomposer et dissocier un cours placé ; D7 : champ calculé « à décomposer », signal des cours simples à plusieurs professeurs | petit à moyen |
 | 6 | *Plus tard, pas décidé* — P7 : proposer des barrettes (action groupée), les cours composés d'abord au placement, taux d'occupation | moyen |
+| 7 | *À décider (D11)* — P8 : compteur d'heures dans l'assistant (liste d'aperçu, besoin lu dans le service de la Pré-rentrée, pastilles) | petit à moyen |
 
 ### Lot 3 bis : état au 1er janvier
 

@@ -18,8 +18,9 @@ Contexte du projet, à lire avant d'intervenir :
     [reflexion_annees_versions_edt_quotidien/](specs/reflexion_annees_versions_edt_quotidien/)) ;
   - [proposition_decomposition_cours.md](specs/proposition_decomposition_cours.md) — assistant
     « Décomposer le cours » : constats, comparaison avec EDT, Skolengo et Charlemagne, impact d'un
-    cours non décomposé, propositions P1 à P7, décisions D1 à D10 prises le 2026-12-31 (dont le
-    calcul par séance), lots 1 à 5, non commencés ; maquettes dans
+    cours non décomposé, propositions P1 à P8, décisions D1 à D11 (D3 revue le 2027-01-01, D11 à
+    décider), lots 1 à 5 réalisés le 2026-12-31, lot 3 bis (calcul par séance) découpé en trois
+    étapes et pas commencé, lot 7 (compteur d'heures, P8) à décider ; maquettes dans
     [proposition_decomposition_cours/](specs/proposition_decomposition_cours/) ;
   - [forum_lancement.md](specs/forum_lancement.md) — lancement du forum Discourse pour la
     première version : réglages avec leurs adresses d'administration, catégories, étiquettes et
