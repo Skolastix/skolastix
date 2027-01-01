@@ -21,6 +21,9 @@ Contexte du projet, à lire avant d'intervenir :
     cours non décomposé, propositions P1 à P7, décisions D1 à D10 prises le 2026-12-31 (dont le
     calcul par séance), lots 1 à 5, non commencés ; maquettes dans
     [proposition_decomposition_cours/](specs/proposition_decomposition_cours/) ;
+  - [forum_lancement.md](specs/forum_lancement.md) — lancement du forum Discourse pour la
+    première version : réglages avec leurs adresses d'administration, catégories, étiquettes et
+    textes des sujets de départ à copier-coller ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
