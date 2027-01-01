@@ -315,9 +315,10 @@ const addRelation = computed<RelationConfig>(() => {
   };
 });
 
-function addItems(values: Array<RecordId | null | undefined>) {
+function addItems(values: unknown[]) {
   addKey.value++;
-  const toAdd = values.filter((v): v is RecordId => v !== null && v !== undefined);
+  // Identifiants choisis ; rien (null) : pas d'ajout.
+  const toAdd = values.filter((v): v is RecordId => typeof v === 'number' || typeof v === 'string');
   if (props.disabled || !toAdd.length) return;
 
   const existing = new Set(localModel.value.map(String));

@@ -227,10 +227,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   // Valeur choisie : son type dépend de l'appelant (identifiant, clé de ressource, valeur d'une liste
   // fixe), qui la reçoit sous le type de ses options.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type de valeur propre à l'appelant
-  (e: 'update:modelValue', value: any): void;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type de valeur propre à l'appelant
-  (e: 'change', value: any): void;
+  (e: 'update:modelValue', value: unknown): void;
+  (e: 'change', value: unknown): void;
   (e: 'select-many', values: Array<number | string>): void;
   // Valeur posée par une fenêtre ou une création (« Rechercher plus… », « Créer… ») : à enregistrer
   // tout de suite par une cellule de liste, dont le focus a déjà quitté la ligne.

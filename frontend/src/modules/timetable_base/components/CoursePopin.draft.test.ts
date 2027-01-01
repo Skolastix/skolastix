@@ -20,12 +20,13 @@ vi.mock('../../../composables/useGenericCache', () => ({
 }));
 
 import CoursePopin from './CoursePopin.vue';
+import type { Course } from '../types';
 
 const SEANCE = {
   id: -1, subject_id: null, duration_minutes: 60, week_type: 'W', timeslot_id: null, teacher_ids: [3], division_ids: [], group_ids: [],
   class_part_ids: [], non_teaching_staff_ids: [], material_ids: [], detached_student_ids: [], children_ids: [], is_pinned: false,
   classroom_requirement_ids: [{ classroom_id: 4, quantity: 1 }],
-};
+} as unknown as Course;
 
 function monter(props: Record<string, unknown>) {
   setActivePinia(createPinia());

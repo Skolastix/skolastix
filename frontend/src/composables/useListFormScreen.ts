@@ -592,7 +592,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
       if (!item) return;
       if (relationName) {
         try {
-          const res = await ensureRelatedRecord(item.id, relationName);
+          const res = await ensureRelatedRecord(ids[0], relationName);
           formModel.value = res ? { ...res } : {};
           isEditing.value = !!res;
         } catch (e) {
@@ -635,7 +635,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
         const relationName = panel.relationName;
         await Promise.all(selectedParentIds.value.map(async (parentId) => {
           const res = await ensureRelatedRecord(parentId, relationName);
-          if (res && res.id) await api.updateGenericItem(targetResource, res.id, value);
+          if (res && res.id) await api.updateGenericItem(targetResource, res.id as number, value);
         }));
       } else {
         updatedItems = await Promise.all(selectedParentIds.value.map(id => api.updateGenericItem(targetResource, id as number, value)));
@@ -650,7 +650,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
     } else if (isEditing.value) {
       // La réponse du serveur, pas le payload : une mise à jour peut recalculer d'AUTRES champs.
       // Pas d'invalidation directe : `resource:mutated` (fin de fonction) s'en charge (§15.T).
-      const updated = await api.updateGenericItem(targetResource, value.id, value);
+      const updated = await api.updateGenericItem(targetResource, value.id as number, value);
       notify('success', $gettext('Ressource modifiée avec succès !'));
       if (targetResource === activeAdminModel.value) {
         updateMainRow(value.id, (row) => ({ ...row, ...updated }));
@@ -716,7 +716,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
         notify('success', $gettext('Élément créé directement !'));
       } else {
         // La réponse du serveur, pas le payload (champs recalculés en effet de bord).
-        const updated = await api.updateGenericItem(activeAdminModel.value, item.id, item);
+        const updated = await api.updateGenericItem(activeAdminModel.value, item.id as number, item);
         if (current) updateMainRow(item.id, () => updated);
         notify('success', $gettext('Élément mis à jour directement !'));
       }
@@ -746,7 +746,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
   }
 
   function recordLabel(item: ScreenRecord): string {
-    return item.display_name || item.name || item.code || $gettext('cet élément');
+    return String(item.display_name || item.name || item.code || $gettext('cet élément'));
   }
 
   // Liste principale : ses brouillons (liste servie par le serveur) ou ses lignes en mémoire.
@@ -1074,7 +1074,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
         }
         notify('success', $gettext('Élément créé directement !'));
       } else {
-        const updated = await api.updateGenericItem(resource, item.id, item);
+        const updated = await api.updateGenericItem(resource, item.id as number, item);
         if (current) updateDetailRow(resource, item.id, () => updated);
         notify('success', $gettext('Élément mis à jour directement !'));
       }
@@ -1205,7 +1205,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
     // Un refus du serveur est levé vers la fiche en fenêtre (GenericForm.vue, saveHandler), qui
     // l'affiche : champ par champ pour une erreur de validation, en notification sinon.
     const saved = dialog.model.id
-      ? await api.updateGenericItem(dialog.resource, dialog.model.id, value)
+      ? await api.updateGenericItem(dialog.resource, dialog.model.id as number, value)
       : await api.createGenericItem(dialog.resource, value);
     notify('success', dialog.model.id ? $gettext('Ressource modifiée avec succès !') : $gettext('Ressource créée avec succès !'));
     mutated(dialog.resource);

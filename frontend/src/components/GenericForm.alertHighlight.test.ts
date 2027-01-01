@@ -7,6 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef, FormElement } from '../types/ui';
 
 vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -17,11 +18,11 @@ vi.mock('../services/api', async (importOriginal) => ({
   }]),
 }));
 
-const FIELDS = [
+const FIELDS: FieldDef[] = [
   { key: 'decomposition_status', label: 'Décomposition', type: 'text' },
   { key: 'status', label: 'Statut', type: 'text' },
 ];
-const LAYOUT = [
+const LAYOUT: FormElement[] = [
   { id: 'a', type: 'alert', severity: 'warning', label: 'Pas entièrement décomposé', invisible: [['decomposition_status', '!=', 'PARTIALLY_VENTILATED']] },
   'decomposition_status',
 ];

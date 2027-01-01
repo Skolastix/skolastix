@@ -9,7 +9,7 @@ import type { FieldType } from '../types/ui';
 import type { Panel } from '../types';
 
 /** Une ligne de liste ou un enregistrement, tel que l'API générique le renvoie. */
-export type ScreenRecord = Record<string, any>;
+export type ScreenRecord = Record<string, unknown>;
 
 /** Ce que les écrans lisent d'un panneau : celui du ui.json, enrichi des droits par /api/ui/menus
  *  (`Panel`, types/index.ts), plus le nom de la relation d'une fiche ouverte par une relation. */

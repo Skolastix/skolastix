@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { computed } from 'vue';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 let access = { read: true, write: true, create: true, unlink: true };
@@ -20,13 +20,14 @@ vi.mock('../../../composables/useGenericCache', () => ({
 }));
 
 import CoursePopin from './CoursePopin.vue';
+import type { Course } from '../types';
 
-const course = (id: number, extra: Record<string, any> = {}) => ({
+const course = (id: number, extra: Record<string, unknown> = {}) => ({
   id, subject_id: null, duration_minutes: 60, week_type: 'W', timeslot_id: 3, teacher_ids: [], division_ids: [], group_ids: [],
   class_part_ids: [], non_teaching_staff_ids: [], material_ids: [], detached_student_ids: [], ...extra,
-});
+}) as unknown as Course;
 
-function monter(courses: any[], canPlace = true) {
+function monter(courses: Course[], canPlace = true) {
   setActivePinia(createPinia());
   return mount(CoursePopin, {
     props: {
@@ -38,7 +39,7 @@ function monter(courses: any[], canPlace = true) {
   });
 }
 
-const footerButton = (w: any, text: string) => w.findAll('.popin-footer button').find((b: any) => b.text().includes(text));
+const footerButton = (w: VueWrapper, text: string) => w.findAll('.popin-footer button').find((b) => b.text().includes(text));
 
 describe('CoursePopin — pied d\'actions', () => {
   beforeEach(() => { access = { read: true, write: true, create: true, unlink: true }; });
@@ -46,10 +47,10 @@ describe('CoursePopin — pied d\'actions', () => {
   it('un cours : ouvrir (en fenêtre ou, avec Ctrl, dans un nouvel onglet), dupliquer, supprimer', async () => {
     const w = monter([course(7)]);
     await flushPromises();
-    await footerButton(w, 'Ouvrir la fiche').trigger('click');
-    await footerButton(w, 'Ouvrir la fiche').trigger('click', { ctrlKey: true });
+    await footerButton(w, 'Ouvrir la fiche')!.trigger('click');
+    await footerButton(w, 'Ouvrir la fiche')!.trigger('click', { ctrlKey: true });
     expect(w.emitted('open-form')).toEqual([[7, false], [7, true]]);
-    await footerButton(w, 'Dupliquer').trigger('click');
+    await footerButton(w, 'Dupliquer')!.trigger('click');
     expect(w.emitted('duplicate')).toEqual([[[7]]]);
     await w.find('.popin-footer .is-danger').trigger('click');
     expect(w.emitted('delete')).toEqual([[[7]]]);
@@ -61,7 +62,7 @@ describe('CoursePopin — pied d\'actions', () => {
     const w = monter([course(7), course(8)]);
     await flushPromises();
     expect(footerButton(w, 'Ouvrir la fiche')).toBeUndefined();
-    await footerButton(w, 'Placer les 2').trigger('click');
+    await footerButton(w, 'Placer les 2')!.trigger('click');
     expect(w.emitted('place')).toEqual([[[7, 8]]]);
     w.unmount();
   });
@@ -84,7 +85,7 @@ describe('CoursePopin — pied d\'actions', () => {
   it('une paire de cours A et B au même créneau : « Inverser A et B »', async () => {
     const w = monter([course(7, { week_type: 'A' }), course(8, { week_type: 'B' })]);
     await flushPromises();
-    await footerButton(w, 'Inverser A et B').trigger('click');
+    await footerButton(w, 'Inverser A et B')!.trigger('click');
     expect(w.emitted('swap-weeks')).toEqual([[[7, 8]]]);
     w.unmount();
   });
@@ -102,7 +103,7 @@ describe('CoursePopin — pied d\'actions', () => {
     const partiel = course(9, { timeslot_id: null, is_composed: true, children_ids: [10, 11], decomposition_status: 'PARTIALLY_VENTILATED' });
     const w = monter([partiel]);
     await flushPromises();
-    await footerButton(w, 'Décomposer').trigger('click');
+    await footerButton(w, 'Décomposer')!.trigger('click');
     expect(w.emitted('decompose')).toEqual([[9]]);
     w.unmount();
     // Placé : décomposable aussi (D5).

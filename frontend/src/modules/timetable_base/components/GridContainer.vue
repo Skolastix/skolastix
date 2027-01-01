@@ -94,7 +94,7 @@
                   :modelValue="keyOf(res)"
                   :options="resourceOptions"
                   :ariaLabel="$gettext('Ressource affichée dans cette grille')"
-                  @update:modelValue="(value: string) => value && value !== keyOf(res) && $emit('replace-resource', keyOf(res), value)"
+                  @update:modelValue="(value: unknown) => typeof value === 'string' && value && value !== keyOf(res) && $emit('replace-resource', keyOf(res), value)"
                 />
                 <button type="button" class="rg-btn" :disabled="!resourceNeighbors?.[keyOf(res)]?.next" :aria-label="$gettext('Ressource suivante')" :title="$gettext('Ressource suivante')" @click="$emit('replace-resource', keyOf(res), resourceNeighbors![keyOf(res)].next!)"><BaseIcon name="chevron-right" /></button>
                 <SearchableSelect
@@ -104,7 +104,7 @@
                   :options="hiddenResources.map(r => ({ value: keyOf(r), label: r.display_name }))"
                   :placeholder="$ngettext('+%{count} non affichée', '+%{count} non affichées', hiddenResources.length, { count: hiddenResources.length })"
                   :ariaLabel="$gettext('Afficher à la place de cette grille')"
-                  @update:modelValue="(value: string) => value && $emit('bring-resource', value, keyOf(res))"
+                  @update:modelValue="(value: unknown) => typeof value === 'string' && value && $emit('bring-resource', value, keyOf(res))"
                 />
                 <button type="button" class="rg-btn" :aria-label="$gettext('Fermer la grille')" :title="$gettext('Fermer la grille')" @click="$emit('remove-resource', keyOf(res))"><BaseIcon name="x" /></button>
               </div>
@@ -153,7 +153,7 @@
                 :options="addableOptions"
                 :placeholder="$gettext('Choisir une ressource…')"
                 :ariaLabel="$gettext('Ajouter une grille')"
-                @update:modelValue="(value: string) => value && $emit('add-resource', value)"
+                @update:modelValue="(value: unknown) => typeof value === 'string' && value && $emit('add-resource', value)"
               />
             </div>
             <div v-if="!resourceOptions && (!activeResources || activeResources.length === 0)" style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--color-text-muted); padding: 2rem;">

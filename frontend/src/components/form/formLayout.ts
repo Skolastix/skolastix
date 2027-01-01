@@ -5,6 +5,7 @@
 import { conditionOf, evaluateCondition } from '../../utils/fieldExpressions';
 import { formatFieldValue } from '../widgets/fieldDisplay';
 import type { FieldDef, FormRecord, LayoutElement } from './formTypes';
+import type { FieldRef, FormElement, LayoutNode, PanelElement } from '../../types/ui';
 
 /**
  * Libellé effectif d'un champ : la surcharge du layout si elle est déclarée, sinon celui du modèle.
@@ -34,7 +35,19 @@ export function fieldLabel(field: FieldDef | undefined): string | null | undefin
  * champ — le tester par `!elem.type` le rejetait en silence, et le champ disparaissait du
  * formulaire sans le moindre message.
  */
-const LAYOUT_NODE_TYPES = new Set(['field', 'group', 'separator', 'newline', 'notebook', 'page', 'panel', 'alert']);
+const LAYOUT_NODE_TYPES = new Set<string | undefined>(['field', 'group', 'separator', 'newline', 'notebook', 'page', 'panel', 'alert']);
+
+/**
+ * Élément de `formConfig.fields` lu par l'analyse : toutes les clés des trois formes (référence de
+ * champ, nœud de structure, panneau), facultatives — `type` porte les deux vocabulaires (voir
+ * LAYOUT_NODE_TYPES), d'où une chaîne.
+ */
+type LayoutInput = Partial<FieldRef> & Partial<Omit<LayoutNode, 'type' | 'label'>> & Partial<Omit<PanelElement, 'type'>>;
+
+/** Panneau de module complet (il nomme son composant). */
+function isPanelElement(elem: FormElement): elem is PanelElement {
+  return typeof elem !== 'string' && elem.type === 'panel' && 'component' in elem && !!elem.component;
+}
 
 /** Élément d'un champ tel que le modèle le déclare (référence par son seul nom, ou fiche sans mise en page). */
 function plainFieldElement(field: FieldDef): LayoutElement {
@@ -62,24 +75,25 @@ function plainFieldElement(field: FieldDef): LayoutElement {
  * champs dans un layout plat. Les identifiants générés (onglets, groupes repliables) repartent de
  * zéro à chaque appel : stables pour une même mise en page.
  */
-export function buildLayoutTree(fields: FieldDef[], layout: any[] | undefined): LayoutElement[] {
+export function buildLayoutTree(fields: FieldDef[], layout: FormElement[] | undefined): LayoutElement[] {
   let notebookIdCounter = 0;
   let foldIdCounter = 0;
   const findField = (key: string) => {
     const original = fields.find(f => f.key === key);
     return original && !original.hidden ? original : undefined;
   };
-  const parseChildren = (children: unknown): LayoutElement[] => (Array.isArray(children)
+  const parseChildren = (children: FormElement[] | undefined): LayoutElement[] => (Array.isArray(children)
     ? children.map(parse).filter((child): child is LayoutElement => !!child)
     : []);
 
-  function parse(elem: any): LayoutElement | null {
-    if (!elem) return null;
+  function parse(item: FormElement | null | undefined): LayoutElement | null {
+    if (!item) return null;
 
-    if (typeof elem === 'string') {
-      const original = findField(elem);
+    if (typeof item === 'string') {
+      const original = findField(item);
       return original ? plainFieldElement(original) : null;
     }
+    const elem: LayoutInput = item;
 
     // Objet portant une `key` sans désigner une structure de layout : c'est une référence de champ.
     // Son `type` éventuel est alors un type de widget (voir LAYOUT_NODE_TYPES), pas un nœud.
@@ -151,7 +165,7 @@ export function buildLayoutTree(fields: FieldDef[], layout: any[] | undefined): 
     // de ui.json (`component`, `gridConfig`…), plus un `placeholderText` facultatif, affiché tant
     // qu'il n'y a pas d'enregistrement à suivre.
     if (elem.type === 'panel') {
-      return elem.component ? { type: 'panel', panel: elem } : null;
+      return isPanelElement(item) ? { type: 'panel', panel: item } : null;
     }
 
     if (elem.type === 'page') {

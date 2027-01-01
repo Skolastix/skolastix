@@ -3,7 +3,7 @@
 // réglages de la fiche (`FormConfig`) ont une seule définition, partagée avec la liste : types/ui.ts
 // (audit d'architecture GEN-4).
 import type { UiCondition } from '../../utils/fieldExpressions';
-import type { DynamicOptionsFilter, FieldDef } from '../../types/ui';
+import type { DynamicOptionsFilter, FieldDef, PanelElement, WidgetParams } from '../../types/ui';
 
 export type { FieldDef, FormConfig, DynamicOptionsFilter } from '../../types/ui';
 
@@ -18,7 +18,7 @@ export interface LayoutElement {
   severity?: 'info' | 'warning' | 'danger';
   // Nœud 'panel' : définition du panneau fourni par un module (component, gridConfig…, comme un
   // panneau d'écran de ui.json), affiché dans le formulaire — voir formLayout.ts::parseLayoutElement.
-  panel?: any;
+  panel?: PanelElement;
   // Groupe ou onglet : met en évidence ses champs « actifs » (valeur non neutre, voir
   // isActiveValue) et estompe les autres ; un onglet affiche en plus leur nombre. Hérité par les
   // groupes imbriqués.
@@ -49,7 +49,9 @@ export interface LayoutElement {
   requiredExpr?: UiCondition;
   invisibleExpr?: UiCondition;
   widget?: string;
-  widgetParams?: any;
+  // Réglages du widget (ui.json) ; un champ d'étape d'assistant y reçoit en plus l'enregistrement
+  // de l'assistant (`recordId`, posé par widgets/GenericWizard.vue, lu par un dynamicOptionsFilter).
+  widgetParams?: WidgetParams & { recordId?: number };
   // Libellé : celui d'un champ (surcharge de l'écran, sinon celui du modèle ; `null` : aucun
   // libellé, le widget prend la place, voir formLayout.ts::resolveLabel), ou le titre d'un groupe,
   // d'un onglet, d'un séparateur — la clé `label` du ui.json (GEN-4).

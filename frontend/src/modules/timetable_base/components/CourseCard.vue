@@ -80,7 +80,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import BaseIcon from '../../../components/BaseIcon.vue';
-import { Course } from '../types';
+import type { Course, Subject } from '../types';
 import { $gettext, $ngettext } from '../../../i18n';
 import { formatDuration, formatTime } from '../../../utils/format';
 import { useDataStore } from '../stores/data';
@@ -91,7 +91,7 @@ const props = defineProps<{
   course: Course;
   isPlaced?: boolean;
   isSelected?: boolean;
-  subjects?: any[];
+  subjects?: Subject[];
   height?: string;
   teachersText?: string;
   divisionsText?: string;
@@ -180,7 +180,7 @@ const formattedDuration = computed(() => {
 // cache déjà partagé côté grille (subjectsList, transmis en cascade depuis App.vue). Fallbacks
 // repris tels quels des usages existants avant cette conversion (Sidebar.vue/TimetableGrid.vue
 // pour la couleur, CoursePopin.vue pour le libellé).
-const resolvedSubject = computed(() => props.subjects?.find((s: any) => s.id === props.course.subject_id));
+const resolvedSubject = computed(() => props.subjects?.find((s) => s.id === props.course.subject_id));
 
 // Sites distants (spec.md BR-007, lot 5) : réglages de la grille « Couleur des cours » et « Afficher
 // le site sur les cours », actifs seulement s'il existe au moins deux sites. Le site d'un cours est

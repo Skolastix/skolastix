@@ -63,7 +63,7 @@ const generatedLayout = computed(() => {
   const loose: string[] = [];
   for (const field of props.fields) {
     // Rubrique publiée par le serveur (texte), absente pour un champ hors groupe.
-    const formGroup: string | undefined = field.formGroup;
+    const formGroup = typeof field.formGroup === 'string' ? field.formGroup : undefined;
     if (!formGroup) {
       loose.push(field.key);
       continue;

@@ -17,7 +17,8 @@ import { resolveWidget } from './registry';
 import SearchableSelect from '../SearchableSelect.vue';
 
 import type { RelationConfig } from '../../composables/useRelationAutocomplete';
-function relationOf(attrs: Record<string, unknown> & { field: unknown }) {
+import type { WidgetField } from './fields/fieldWidget';
+function relationOf(attrs: Record<string, unknown> & { field: WidgetField }) {
   const widget = resolveWidget(undefined, attrs.field, 'form')!.component;
   const wrapper = mount({ render: () => h(widget, attrs) }, { global: { stubs: { GenericListModal: true } } });
   const select = wrapper.findComponent(SearchableSelect);

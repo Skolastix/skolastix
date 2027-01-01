@@ -457,8 +457,9 @@ function onAdd() {
 // Lier un enregistrement EXISTANT (voir manageMembership) — distinct de onAdd (qui crée une ligne
 // vierge, pour les enfants "possédés"). La ligne est lue sur le serveur (une requête, ses colonnes
 // affichées en dépendent) ; à défaut, une ligne minimale.
-async function onAttachExisting(id: RowId | null | undefined) {
-  if (id === null || id === undefined) return;
+async function onAttachExisting(id: unknown) {
+  // Identifiant choisi dans la liste ; rien (null) : pas d'ajout.
+  if (typeof id !== 'number' && typeof id !== 'string') return;
   if (items.value.some((x) => x.id === id)) return;
   let row: ListRow = { id, display_name: String(id) };
   try {

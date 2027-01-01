@@ -239,10 +239,8 @@ function onTagDragStart(value: unknown, event: DragEvent) {
 const emit = defineEmits<{
   // Valeurs choisies (identifiants, `{id, mode}` avec itemModeOptions, valeurs d'une liste fixe) :
   // leur type dépend de l'appelant, qui les reçoit sous le type de ses options.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type de valeur propre à l'appelant
-  (e: 'update:modelValue', value: any[]): void;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type de valeur propre à l'appelant
-  (e: 'change', value: any[]): void;
+  (e: 'update:modelValue', value: unknown[]): void;
+  (e: 'change', value: unknown[]): void;
   // Valeurs posées par une fenêtre ou une création : à enregistrer tout de suite par une cellule
   // de liste, dont le focus a déjà quitté la ligne (voir SearchableSelect.vue).
   (e: 'commit'): void;

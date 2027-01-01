@@ -57,6 +57,9 @@ import BinaryBadge from './fields/BinaryBadge.vue';
 import ImageThumbnail from './fields/ImageThumbnail.vue';
 import RichTextCell from './fields/RichTextCell.vue';
 import { getModuleWidget } from '../../modules/registry';
+import type { WidgetField, WidgetOption } from './fields/fieldWidget';
+import type { RelationConfig } from '../../composables/useRelationAutocomplete';
+import type { RelationWidgetParams } from '../../utils/relationColumns';
 import { contextDefaults, filterOptionsByDomain, resolveDomain } from '../../utils/fieldExpressions';
 import { relationNamesOf } from '../../utils/relationNames';
 import { $gettext } from '../../i18n';
@@ -72,7 +75,16 @@ export type WidgetContext = 'list' | 'form';
 // sont le type du champ (`select`, `binary`…).
 export type FieldKind = 'many2one' | 'many2many' | 'one2many' | string;
 
-export function fieldKind(field: any): FieldKind {
+/** Ce que le registre lit d'un champ pour choisir son widget (un `FieldDef`, une colonne…) ; le
+ *  type reste une chaîne : un type inconnu n'a pas de widget en fiche, un texte en cellule. */
+export interface WidgetChoiceField {
+  key?: string;
+  type?: string;
+  resource?: string;
+  parentField?: string;
+}
+
+export function fieldKind(field: WidgetChoiceField | null | undefined): FieldKind | undefined {
   if (field?.resource && field.parentField) return 'one2many';
   if (field?.resource && field.type === 'multiselect') return 'many2many';
   if (field?.resource) return 'many2one';
@@ -88,9 +100,32 @@ const RELATIONAL_DEFAULTS: Record<string, Record<WidgetContext, string>> = {
   one2many: { form: 'one2many', list: 'one2many_tags' },
 };
 
+/** Attributs reçus par une enveloppe du registre (attributs non déclarés de Vue, d'où les clés
+ *  facultatives) : le contrat commun des widgets (fields/fieldWidget.ts::FieldWidgetProps) et ce que
+ *  l'appelant passe en plus aux listes de choix (options, relation…). */
+interface RegistryWidgetAttrs extends Record<string, unknown> {
+  field?: WidgetField;
+  widgetParams?: RelationWidgetParams;
+  parentRecord?: Record<string, unknown>;
+  parentResource?: string;
+  modelValue?: unknown;
+  options?: WidgetOption[];
+  relation?: RelationConfig;
+  nullable?: boolean;
+  excludeValues?: unknown[];
+  divergent?: boolean;
+  placeholder?: string;
+  inline?: boolean;
+  ariaLabel?: string;
+}
+
+/** Relation transmise à la liste de choix : celle de l'appelant, ou celle du champ, dont les options
+ *  sont les `widgetParams` du ui.json (types/ui.ts). */
+type PassedRelation = Omit<RelationConfig, 'params'> & { params?: RelationConfig['params'] | WidgetField['widgetParams'] };
+
 /** Attributs reçus, sans ceux que l'enveloppe ne transmet pas au composant qu'elle rend. */
-function withoutKeys(attrs: Record<string, unknown>, keys: string[]): Record<string, any> {
-  const out: Record<string, any> = { ...attrs };
+function withoutKeys(attrs: Record<string, unknown>, keys: string[]): RegistryWidgetAttrs {
+  const out: RegistryWidgetAttrs = { ...attrs };
   for (const key of keys) delete out[key];
   return out;
 }
@@ -108,9 +143,10 @@ function relationSelectWidget(multiple: boolean, avatar = false): FunctionalComp
       field, widgetParams, parentRecord, parentResource,
       modelValue, options, relation, nullable, excludeValues, divergent, placeholder, ...rest
     } = withoutKeys(attrs, ['modified', 'recordLabel']);
-    const value = multiple
+    const values: unknown[] = multiple
       ? (Array.isArray(modelValue) ? modelValue : (modelValue !== undefined && modelValue !== null ? [modelValue] : []))
-      : (modelValue !== undefined ? modelValue : null);
+      : [modelValue !== undefined ? modelValue : null];
+    const value = multiple ? values : values[0];
     // `domain` et `context` (comme Odoo, utils/fieldExpressions.ts) : évalués sur la fiche ou la
     // ligne qui porte le champ (`model`) et, pour une ligne de liste intégrée, sur la fiche qui la
     // contient (`parent`, posé sur la colonne par OwnedRelationField).
@@ -124,9 +160,9 @@ function relationSelectWidget(multiple: boolean, avatar = false): FunctionalComp
     // le serveur seulement. `parentResource` : la ressource de la fiche (jamais posée en cellule).
     const selfId = !multiple && field?.resource && parentResource && field.resource === parentResource
       && parentRecord?.id !== undefined && parentRecord?.id !== null ? parentRecord.id : null;
-    const givenOptions: any[] = options ?? field?.options ?? [];
-    const allOptions = selfId !== null ? givenOptions.filter((o: any) => String(o.value) !== String(selfId)) : givenOptions;
-    const baseRelation = relation !== undefined
+    const givenOptions: WidgetOption[] = options ?? field?.options ?? [];
+    const allOptions = selfId !== null ? givenOptions.filter((o) => String(o.value) !== String(selfId)) : givenOptions;
+    const baseRelation: PassedRelation | undefined = relation !== undefined
       ? relation
       : (field?.resource ? { resource: field.resource, params, label: (rest.inline && rest.ariaLabel) || field.label } : undefined);
     // Relation sans liste d'options fournie : les choix sont cherchés au serveur (`name_search`,
@@ -140,9 +176,9 @@ function relationSelectWidget(multiple: boolean, avatar = false): FunctionalComp
       ? [...(domain || []), ...(excluded.length ? [['id', 'not in', excluded]] : [])]
       : domain;
     // Hors domaine, la valeur déjà choisie reste parmi les options : son libellé reste affiché.
-    const current = new Set((multiple ? value : [value]).map(String));
+    const current = new Set(values.map(String));
     const shownOptions = domain && !remote
-      ? allOptions.filter((o: any) => current.has(String(o.value)) || filterOptionsByDomain([o], domain).length > 0)
+      ? allOptions.filter((o) => current.has(String(o.value)) || filterOptionsByDomain([o], domain).length > 0)
       : allOptions;
     // Nom des valeurs enregistrées, lu dans la fiche ou la ligne (`relation_names`, voir
     // utils/relationNames.ts) : le libellé d'une valeur absente des options.
@@ -188,8 +224,8 @@ function relationSelectWidget(multiple: boolean, avatar = false): FunctionalComp
 function ownedRelationWidget(name: string, embedded: boolean): FunctionalComponent {
   const widget: FunctionalComponent = (_props, { attrs }) => {
     const rest = withoutKeys(attrs, ['parentResource']);
-    if (!(rest.field as any)?.parentField) {
-      console.warn(`Widget « ${name} » sur « ${(rest.field as any)?.key ?? '?'} » : ce n'est pas une relation possédée (pas de parentField).`);
+    if (!rest.field?.parentField) {
+      console.warn(`Widget « ${name} » sur « ${rest.field?.key ?? '?'} » : ce n'est pas une relation possédée (pas de parentField).`);
     }
     return h(OwnedRelationField as Component, { ...rest, embedded });
   };
@@ -348,7 +384,7 @@ function resolved(name: string, entry: WidgetRegistryEntry, context: WidgetConte
   };
 }
 
-export function getWidgetForContext(name: string | undefined, context: WidgetContext): any {
+export function getWidgetForContext(name: string | undefined, context: WidgetContext): Component | null {
   if (!name) return null;
   const entry = REGISTRY[name];
   // Widget inconnu ici : peut-être fourni par un module frontend (voir modules/registry.ts).
@@ -366,7 +402,7 @@ const warned = new Set<string>();
  * `null` : un champ d'un type inconnu dans la fiche (rien à afficher). En cellule de liste, passer
  * la valeur (`value`) : une colonne sans type prend le widget que sa valeur indique (listCellType).
  */
-export function resolveWidget(name: string | undefined, field: any, context: WidgetContext, value?: unknown): ResolvedWidget | null {
+export function resolveWidget(name: string | undefined, field: WidgetChoiceField | null | undefined, context: WidgetContext, value?: unknown): ResolvedWidget | null {
   const kind = fieldKind(field);
   if (name) {
     const entry = REGISTRY[name];
@@ -383,7 +419,7 @@ export function resolveWidget(name: string | undefined, field: any, context: Wid
       return resolved(name, entry, context);
     }
   }
-  const relationalDefault = RELATIONAL_DEFAULTS[kind]?.[context];
+  const relationalDefault = kind ? RELATIONAL_DEFAULTS[kind]?.[context] : undefined;
   if (relationalDefault) return resolved(relationalDefault, REGISTRY[relationalDefault], context);
   const type = context === 'list' ? listCellType(field?.type, value) : field?.type;
   const simpleName = simpleWidgetName(type, context);

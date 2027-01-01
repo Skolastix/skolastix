@@ -180,10 +180,8 @@ const props = withDefaults(defineProps<{
 });
 
 const emit = defineEmits<{
-  // Identifiants en mode liste (number[], ce qu'attend CoursePopin.vue::onClassroomRequirementIdsUpdated),
-  // lignes du brouillon (ListRow[]) en mode formulaire : l'union refuserait le gestionnaire du premier.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- valeur propre au mode, voir ci-dessus
-  (e: 'update:modelValue', value: any[]): void;
+  // Identifiants en mode liste (liveSync), lignes du brouillon en mode formulaire.
+  (e: 'update:modelValue', value: number[] | ListRow[]): void;
 }>();
 
 const showModal = ref(false);

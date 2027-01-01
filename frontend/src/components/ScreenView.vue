@@ -12,6 +12,8 @@ import { computed } from 'vue';
 import { getPanel } from '../modules/registry';
 import type { Panel } from '../types';
 
-const props = defineProps<{ panel: Panel }>();
+// Panneau d'un écran, ou panneau d'une fiche (nœud « panel », form/FormLayoutGrid.vue : sans `id`
+// obligatoire, avec `context`, la ressource de la fiche et les enregistrements affichés).
+const props = defineProps<{ panel: Partial<Panel> & { context?: { resourceKey?: string; recordIds: number[] } } }>();
 const component = computed(() => getPanel(props.panel?.component));
 </script>

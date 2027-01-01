@@ -121,9 +121,9 @@
       >
         <ScreenView
           v-if="form.currentRecordIds().length"
-          :panel="{ ...elem.panel, context: { resourceKey: form.resourceKey(), recordIds: form.currentRecordIds() } }"
+          :panel="{ ...elem.panel!, context: { resourceKey: form.resourceKey(), recordIds: form.currentRecordIds() } }"
         />
-        <div v-else class="form-panel-placeholder">{{ elem.panel.placeholderText || $gettext("Enregistrez d'abord l'élément pour accéder à ce panneau.") }}</div>
+        <div v-else class="form-panel-placeholder">{{ elem.panel!.placeholderText || $gettext("Enregistrez d'abord l'élément pour accéder à ce panneau.") }}</div>
       </div>
 
       <FormNotebook

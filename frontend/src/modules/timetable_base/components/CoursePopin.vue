@@ -54,7 +54,7 @@
             :options="subjectOptions"
             :placeholder="$gettext('-- Aucune matière --')"
             :ariaLabel="$gettext('Matière')"
-            @update:modelValue="(val: any) => updateCourseField('subject_id', val)"
+            @update:modelValue="(val: unknown) => updateCourseField('subject_id', val)"
           />
         </div>
         <div v-else class="chips-container">
@@ -87,13 +87,13 @@
           <span class="row-label">{{ rt.label }}</span>
           <SearchableMultiSelect
             v-if="isSingle"
-            :modelValue="(singleCourse as any)[rt.key]"
+            :modelValue="singleCourse[rt.key]"
             :options="rt.options.value"
             :highlightValues="highlightFor(rt.key)"
             :dragType="dragTypeFor(rt.key)"
             :disabled="readOnly"
             :ariaLabel="rt.label"
-            @update:modelValue="(ids: number[]) => updateCourseField(rt.key, ids)"
+            @update:modelValue="(ids: unknown[]) => updateCourseField(rt.key, ids)"
           />
           <div v-else class="chips-container">
             <ConsolidatedChip v-for="chip in consolidateResource(rt.key, rt.nameFn)" :key="chip.label" v-bind="chip" />
@@ -114,7 +114,7 @@
           dragType="classroom"
           :disabled="readOnly"
           :ariaLabel="$gettext('Salles')"
-          @update:modelValue="(ids: number[]) => updateCourseField('classroom_requirement_ids', ids.map(id => ({ classroom_id: id, quantity: 1 })))"
+          @update:modelValue="(ids: unknown[]) => updateCourseField('classroom_requirement_ids', ids.map(id => ({ classroom_id: id, quantity: 1 })))"
         />
         <div v-else-if="isSingle" class="editable-field">
           <OwnedRelationField
@@ -227,7 +227,9 @@ import ConsolidatedChip from './ConsolidatedChip.vue';
 import SearchableSelect from '../../../components/SearchableSelect.vue';
 import SearchableMultiSelect from '../../../components/SearchableMultiSelect.vue';
 import OwnedRelationField from '../../../components/widgets/OwnedRelationField.vue';
-import { Course, Teacher, NonTeachingStaff, Division, Classroom, Timeslot, Group, ClassPart, Material, Period } from '../types';
+import type { Course, Teacher, NonTeachingStaff, Division, Classroom, Timeslot, Group, ClassPart, Material, Period, Subject } from '../types';
+import type { ListRow } from '../../../composables/listData';
+import type { DropdownOption } from '../../../composables/useSearchableDropdown';
 import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffName } from '../resourceNames';
 import { useDataStore } from '../stores/data';
 import { useGenericCache } from '../../../composables/useGenericCache';
@@ -252,7 +254,7 @@ const props = defineProps<{
   classParts: ClassPart[];
   materials: Material[];
   periods: Period[];
-  subjects: any[];
+  subjects: Subject[];
   // Cours auquel la fiche s'accroche (le dernier sélectionné) ; sans carte visible, elle se place
   // en haut à droite.
   anchorCourseId?: number | null;
@@ -328,7 +330,7 @@ function shortWeekLabel(opt: { value: string; label: string }): string {
   return $gettext('Quinzaine');
 }
 // Quinzaine à déterminer : seulement pour un cours non placé (un cours placé a sa semaine).
-const weekChoices = computed(() => weekTypeOptions.value.filter((o: any) => o.value !== 'Q' || !singleCourse.value.timeslot_id));
+const weekChoices = computed(() => weekTypeOptions.value.filter((o) => o.value !== 'Q' || !singleCourse.value.timeslot_id));
 const pendingWeek = ref<string | null>(null);
 const pendingWeekMessage = computed(() => {
   const duration = formatDuration(singleCourse.value.duration_minutes || 0);
@@ -407,7 +409,7 @@ const totalDurationHours = computed(() => {
 const weekTypeOptions = computed(() => (resourceSchema.property('courses', 'week_type')?.options || []) as Array<{ value: string; label: string }>);
 
 function weekTypeLabelFor(weekType: string): string {
-  const opt = weekTypeOptions.value.find((o: any) => o.value === weekType);
+  const opt = weekTypeOptions.value.find((o) => o.value === weekType);
   return opt?.label || weekType;
 }
 
@@ -433,32 +435,36 @@ const headerPeriodCodes = computed(() => {
 
 // COMPTEURS — nombre d'IDs distincts de ce type sur le(s) cours sélectionné(s), affiché à gauche
 // du libellé de section, remplace les étiquettes "Sans <type>" supprimées.
-function distinctCount(field: string): number {
+function distinctCount(field: ResourceKey): number {
   const set = new Set<number>();
-  props.courses.forEach(c => ((c as any)[field] || []).forEach((id: number) => set.add(id)));
+  props.courses.forEach(c => (c[field] || []).forEach((id) => set.add(id)));
   return set.size;
 }
 
-const subjectCount = computed(() => new Set(props.courses.map(c => c.subject_id).filter((id): id is number => id != null)).size);
-
 // OPTIONS DES MULTISELECT (mode 1 cours) — construites directement depuis les listes reçues en
 // props, sous la forme {value, label} attendue par SearchableMultiSelect/SearchableSelect.
-const subjectOptions = computed(() => props.subjects.map((s: any) => ({ value: s.id, label: s.name || s.display_name })));
-const teacherOptions = computed(() => props.teachers.map((t: any) => ({ value: t.id, label: t.display_name })));
-const divisionOptions = computed(() => props.divisions.map((d: any) => ({ value: d.id, label: d.display_name })));
-const groupOptions = computed(() => props.groups.map((g: any) => ({ value: g.id, label: g.display_name })));
-const classPartOptions = computed(() => props.classParts.map((cp: any) => ({ value: cp.id, label: cp.display_name })));
-const nonTeachingStaffOptions = computed(() => props.nonTeachingStaffs.map((s: any) => ({ value: s.id, label: s.display_name })));
-const materialOptions = computed(() => props.materials.map((m: any) => ({ value: m.id, label: m.display_name || m.name })));
+// Nom affiché : calculé par le serveur, toujours présent (texte vide à défaut).
+function choice(id: number, label: string | null | undefined): DropdownOption {
+  return { value: id, label: label ?? '' };
+}
+const subjectOptions = computed(() => props.subjects.map((s) => choice(s.id, s.name || s.display_name)));
+const teacherOptions = computed(() => props.teachers.map((t) => choice(t.id, t.display_name)));
+const divisionOptions = computed(() => props.divisions.map((d) => choice(d.id, d.display_name)));
+const groupOptions = computed(() => props.groups.map((g) => choice(g.id, g.display_name)));
+const classPartOptions = computed(() => props.classParts.map((cp) => choice(cp.id, cp.display_name)));
+const nonTeachingStaffOptions = computed(() => props.nonTeachingStaffs.map((s) => choice(s.id, s.display_name)));
+const materialOptions = computed(() => props.materials.map((m) => choice(m.id, m.display_name || m.name)));
 // Élèves détachés (spec.md, « Élèves détachés ») : chargés seulement quand la fiche est ouverte,
 // libellés avec leur classe pour distinguer deux homonymes.
-const { items: students } = useGenericCache('students', undefined, () => props.show);
-function studentLabel(s: any): string {
+// Ce que la fiche lit d'un élève (la ressource n'est pas dans le contrat typé).
+type StudentChoice = { id: number; display_name?: string | null; first_name?: string | null; last_name?: string | null; division_id?: number | null };
+const { items: students } = useGenericCache<StudentChoice>('students', undefined, () => props.show);
+function studentLabel(s: StudentChoice): string {
   const name = s.display_name || `${s.first_name} ${s.last_name}`;
-  const division = props.divisions.find((d: any) => d.id === s.division_id);
+  const division = props.divisions.find((d) => d.id === s.division_id);
   return division ? `${name} (${division.display_name || division.name})` : name;
 }
-const studentOptions = computed(() => students.value.map((s: any) => ({ value: s.id, label: studentLabel(s) })));
+const studentOptions = computed(() => students.value.map((s) => ({ value: s.id, label: studentLabel(s) })));
 
 // Pilote les 7 sections de ressources N-N à plat (ordre demandé : Enseignants, Divisions,
 // Groupes, Parties de classe, Personnel, Matériels, Élèves détachés) — un seul bloc de template les parcourt tous
@@ -466,14 +472,25 @@ const studentOptions = computed(() => students.value.map((s: any) => ({ value: s
 // Salles : section séparée ci-dessous (classroom_requirement_ids n'est plus une simple liste
 // d'ids de Classroom mais une collection possédée de CourseClassroomRequirement avec quantity —
 // voir plan salles §1.4/§1.5/§1.7 — rendue par OwnedRelationField, pas SearchableMultiSelect).
-const RESOURCE_TYPES = [
+// Relations N-N d'un cours montrées par la fiche (listes d'identifiants).
+type ResourceKey = 'teacher_ids' | 'division_ids' | 'group_ids' | 'class_part_ids' | 'non_teaching_staff_ids'
+  | 'material_ids' | 'detached_student_ids';
+
+const RESOURCE_TYPES: Array<{
+  key: ResourceKey;
+  label: string;
+  addLabel: string;
+  core: boolean;
+  options: { value: DropdownOption[] };
+  nameFn: (id: number) => string;
+}> = [
   { key: 'teacher_ids', label: $gettext('Enseignants'), addLabel: '', core: true, options: teacherOptions, nameFn: (id: number) => getTeacherName(props.teachers, id) },
   { key: 'division_ids', label: $gettext('Classes'), addLabel: '', core: true, options: divisionOptions, nameFn: (id: number) => getDivisionName(props.divisions, id) },
-  { key: 'group_ids', label: $gettext('Groupes'), addLabel: $gettext('groupe'), core: false, options: groupOptions, nameFn: (id: number) => props.groups.find((g: any) => g.id === id)?.display_name || $gettext('Inconnu') },
-  { key: 'class_part_ids', label: $gettext('Parties de classe'), addLabel: $gettext('partie de classe'), core: false, options: classPartOptions, nameFn: (id: number) => props.classParts.find((cp: any) => cp.id === id)?.display_name || $gettext('Inconnu') },
+  { key: 'group_ids', label: $gettext('Groupes'), addLabel: $gettext('groupe'), core: false, options: groupOptions, nameFn: (id: number) => props.groups.find((g) => g.id === id)?.display_name || $gettext('Inconnu') },
+  { key: 'class_part_ids', label: $gettext('Parties de classe'), addLabel: $gettext('partie de classe'), core: false, options: classPartOptions, nameFn: (id: number) => props.classParts.find((cp) => cp.id === id)?.display_name || $gettext('Inconnu') },
   { key: 'non_teaching_staff_ids', label: $gettext('Personnels'), addLabel: $gettext('personnel'), core: false, options: nonTeachingStaffOptions, nameFn: (id: number) => getNonTeachingStaffName(props.nonTeachingStaffs, id) },
-  { key: 'material_ids', label: $gettext('Matériels'), addLabel: $gettext('matériel'), core: false, options: materialOptions, nameFn: (id: number) => props.materials.find((m: any) => m.id === id)?.display_name || $gettext('Inconnu') },
-  { key: 'detached_student_ids', label: $gettext('Élèves détachés'), addLabel: $gettext('élèves détachés'), core: false, options: studentOptions, nameFn: (id: number) => { const s = students.value.find((x: any) => x.id === id); return s ? studentLabel(s) : $gettext('Inconnu'); } },
+  { key: 'material_ids', label: $gettext('Matériels'), addLabel: $gettext('matériel'), core: false, options: materialOptions, nameFn: (id: number) => props.materials.find((m) => m.id === id)?.display_name || $gettext('Inconnu') },
+  { key: 'detached_student_ids', label: $gettext('Élèves détachés'), addLabel: $gettext('élèves détachés'), core: false, options: studentOptions, nameFn: (id: number) => { const s = students.value.find((x) => x.id === id); return s ? studentLabel(s) : $gettext('Inconnu'); } },
 ];
 type ResourceType = typeof RESOURCE_TYPES[number];
 
@@ -497,12 +514,12 @@ const hiddenOptionalTypes = computed(() => RESOURCE_TYPES.filter(rt => !isRowVis
 
 const headerTitle = computed(() => {
   if (!isSingle.value) return $ngettext('%{count} cours', '%{count} cours', props.courses.length, { count: props.courses.length });
-  const subj = props.subjects.find((s: any) => s.id === singleCourse.value.subject_id);
+  const subj = props.subjects.find((s) => s.id === singleCourse.value.subject_id);
   return subj?.short_name || subj?.name || $gettext('Aucune matière');
 });
 
 const headerColor = computed(() => {
-  const subj = isSingle.value ? props.subjects.find((s: any) => s.id === singleCourse.value.subject_id) : null;
+  const subj = isSingle.value ? props.subjects.find((s) => s.id === singleCourse.value.subject_id) : null;
   return subj?.color || 'var(--color-border-strong)';
 });
 
@@ -528,12 +545,6 @@ const classroomRequirementField = computed(() => ({
 }));
 
 
-const classroomRequirementCount = computed(() => {
-  const set = new Set<number>();
-  props.courses.forEach(c => (dataStore.courseClassroomIdsMap[c.id] || []).forEach(id => set.add(id)));
-  return set.size;
-});
-
 // Écart de quantité non ventilé, {classroom_id: quantité manquante} — voir plan salles §1.5,
 // contrairement aux 6 autres relations (simple liste d'ids manquants).
 const underventilatedClassroomIds = computed<number[]>(() => {
@@ -552,8 +563,10 @@ watch(() => singleCourse.value?.classroom_requirement_ids, (val) => {
   classroomRequirementIds.value = val || [];
 }, { immediate: true });
 
-function onClassroomRequirementIdsUpdated(ids: number[]) {
-  classroomRequirementIds.value = ids;
+// En mode liveSync, OwnedRelationField émet des identifiants (ses lignes de brouillon ne sont émises
+// qu'en mode formulaire).
+function onClassroomRequirementIdsUpdated(value: number[] | ListRow[]) {
+  classroomRequirementIds.value = value.filter((id): id is number => typeof id === 'number');
 }
 
 const consolidatedClassroomRequirements = computed(() => {
@@ -595,7 +608,7 @@ function hexToRgba(hex: string, alpha: number): string {
 
 const subjectFieldStyle = computed(() => {
   if (!isSingle.value) return {};
-  const subj = props.subjects.find((s: any) => s.id === singleCourse.value.subject_id);
+  const subj = props.subjects.find((s) => s.id === singleCourse.value.subject_id);
   if (!subj?.color) return {};
   return { backgroundColor: hexToRgba(subj.color, 0.15), borderColor: hexToRgba(subj.color, 0.5) };
 });
@@ -605,7 +618,7 @@ const subjectFieldStyle = computed(() => {
 // serveur (pas seulement le champ modifié localement) : App.vue le réinjecte dans son ref
 // `courses`, ce qui propage par réactivité tout effet de bord (cascade, recalcul de
 // decomposition_status/underventilated_resource_ids) à cette Fiche T et au reste de l'IHM.
-async function updateCourseField(field: string, value: any) {
+async function updateCourseField(field: string, value: unknown) {
   // Brouillon : le changement est transmis (l'assistant l'applique à sa séance), jamais écrit.
   if (props.draft) {
     if (!props.readOnly) emit('patch', field, value);
@@ -791,10 +804,10 @@ function consolidate(attrGetter: (c: Course) => string) {
 // Variante pour les ressources N-N (hors Matière) : un cours sans aucune ressource de ce type ne
 // produit plus de chip "Sans X" — il est simplement absent du regroupement (le compteur de
 // section indique déjà le total de ressources distinctes).
-function consolidateResource(field: string, nameFn: (id: number) => string) {
+function consolidateResource(field: ResourceKey, nameFn: (id: number) => string) {
   const counts: Record<string, number> = {};
   props.courses.forEach(c => {
-    const ids: number[] = (c as any)[field] || [];
+    const ids: number[] = c[field] || [];
     if (ids.length === 0) return;
     const label = ids.map(nameFn).join(', ');
     counts[label] = (counts[label] || 0) + 1;
@@ -809,7 +822,7 @@ function consolidateResource(field: string, nameFn: (id: number) => string) {
 }
 
 const consolidatedSubjects = computed(() => {
-  return consolidate(c => props.subjects.find((s: any) => s.id === c.subject_id)?.short_name || $gettext('Aucune Matière'));
+  return consolidate(c => props.subjects.find((s) => s.id === c.subject_id)?.short_name || $gettext('Aucune Matière'));
 });
 </script>
 

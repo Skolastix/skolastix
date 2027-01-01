@@ -68,6 +68,11 @@ export interface RelationOption {
   rawData?: unknown;
 }
 
+/** Nom d'un enregistrement rendu par une fiche en fenêtre : son nom affiché, sinon son identifiant. */
+function savedRecordName(record: Record<string, unknown>): string {
+  return String(record.display_name || record.name || record.id);
+}
+
 /** Nombre de propositions de la liste ; au-delà, « Rechercher plus… ». */
 export const MAX_RESULTS = 8;
 
@@ -204,7 +209,7 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
     };
     const created = await appHost.openRecordForm(resource, { defaults });
     if (!created?.id) return null;
-    const option = { value: created.id, label: created.display_name || created.name || String(created.id), rawData: created };
+    const option = { value: created.id, label: savedRecordName(created), rawData: created };
     knownLabels.value = { ...knownLabels.value, [String(option.value)]: option.label };
     return option;
   }
@@ -224,7 +229,7 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
     }
     const saved = await appHost.openRecordForm(resource, { id, readOnly: !access.value.write });
     if (saved?.id !== undefined) {
-      knownLabels.value = { ...knownLabels.value, [String(saved.id)]: saved.display_name || saved.name || String(saved.id) };
+      knownLabels.value = { ...knownLabels.value, [String(saved.id)]: savedRecordName(saved) };
     }
   }
 
