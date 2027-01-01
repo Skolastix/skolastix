@@ -9,4 +9,4 @@
 #
 # Installé par install.sh (sauf --skip-build).
 -c requirements.txt
-maturin>=1.0,<2
+maturin>=1.17.3,<2
