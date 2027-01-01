@@ -13,6 +13,12 @@ import {
 } from './lib.mjs';
 
 const DOC_FILE = path.join(USER_DOC_DIR, 'chef_etablissement_doc.md');
+
+/** Attend qu'aucun bloc de la page n'affiche plus « Chargement en cours » (calculs différés). */
+async function waitForLoaded(page, timeout = 60000) {
+  await page.waitForFunction(() => !document.body.innerText.includes('Chargement en cours'), null, { timeout })
+    .catch(() => console.warn('⚠️  Un bloc est encore en chargement au moment de la capture.'));
+}
 const SUBDIR = 'chef_etablissement';
 
 async function run() {
@@ -35,6 +41,9 @@ async function run() {
 
     // --- Tableau de bord, la page qui s'ouvre à la connexion ---
     await page.waitForSelector('text=Points à traiter', { timeout: 20000 }).catch(() => {});
+    // La dotation et la qualité se calculent après l'affichage (« Chargement en cours… ») : on attend
+    // leur résultat, sans quoi la capture montre deux tuiles vides.
+    await waitForLoaded(page);
     await capture(page, { docFile: DOC_FILE, id: 'dashboard', caption: 'Tableau de bord', subdir: SUBDIR, waitMs: 1000 });
 
     // --- Visualiseur (grille EDT), ouvert depuis le menu : ce n'est plus la page d'accueil depuis
@@ -74,7 +83,10 @@ async function run() {
     await page.locator('.grid-settings-trigger').click();
     await page.waitForSelector('.grid-settings-panel');
     await capture(page, { docFile: DOC_FILE, id: 'timetable-settings', caption: 'Visualiseur — réglages de la grille', subdir: SUBDIR, locator: '.grid-settings-panel' });
-    await page.keyboard.press('Escape');
+    // Refermé par l'engrenage : Échap ne ferme le panneau que si le focus est dedans, et il est resté
+    // sur l'engrenage. Resté ouvert, le panneau bloquait le clic sur le cours (timeout du 2027-01-01).
+    await page.locator('.grid-settings-trigger').click();
+    await page.waitForSelector('.grid-settings-panel', { state: 'detached' });
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // --- Fiche T accrochée au cours cliqué, carte de chaleur et infobulle d'un créneau en conflit. ---
@@ -130,8 +142,14 @@ async function run() {
     await capture(page, { docFile: DOC_FILE, id: 'courses-list', caption: 'Cours — Liste', subdir: SUBDIR });
 
     // --- Pré-rentrée > 1. Besoins > TRMD ---
+    // Écran « TRMD et dotation » : la liste des établissements en haut, le TRMD de celui qu'on
+    // sélectionne en bas (vide tant qu'aucun n'est sélectionné).
     await openTreePath(page, ['Pré-rentrée', '1. Besoins', 'TRMD']);
-    await capture(page, { docFile: DOC_FILE, id: 'trmd', caption: 'Synthèse TRMD', subdir: SUBDIR });
+    const school = page.locator('tr.body-tr').first();
+    await school.waitFor({ timeout: 20000 });
+    await school.locator('td.body-td').nth(1).click();
+    await waitForLoaded(page);
+    await capture(page, { docFile: DOC_FILE, id: 'trmd', caption: 'TRMD et dotation', subdir: SUBDIR, waitMs: 800 });
 
     // --- Paramètres > Comptes & droits > Utilisateurs ---
     await openTreePath(page, ['Paramètres', 'Comptes & droits', 'Utilisateurs']);

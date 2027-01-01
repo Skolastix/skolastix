@@ -4,6 +4,7 @@ import DefaultTheme from 'vitepress/theme'
 import type { Theme } from 'vitepress'
 import AnalyticsOptOut from './AnalyticsOptOut.vue'
 import DemoVideo from './DemoVideo.vue'
+import FunctionalMap from './FunctionalMap.vue'
 import MermaidDiagram from './MermaidDiagram.vue'
 import VersionSelect from './VersionSelect.vue'
 import { startAnalytics } from './analytics'
@@ -19,6 +20,7 @@ export default {
     app.component('MermaidDiagram', MermaidDiagram)
     app.component('AnalyticsOptOut', AnalyticsOptOut)
     app.component('DemoVideo', DemoVideo)
+    app.component('FunctionalMap', FunctionalMap)
     if (inBrowser) {
       // A visitor sent to the other language is counted there, not on the page being left.
       if (!setupLanguageDetection(router, siteData.value.base)) startAnalytics()

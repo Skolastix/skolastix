@@ -772,7 +772,7 @@ nécessaires dépassent la DHG, et les disciplines dont les HSA nécessaires dé
 ventilation (fiche Discipline, « Budgets TRMD »).
 
 <!-- SCREENSHOT: trmd -->
-![Synthèse TRMD](screenshots/chef_etablissement/trmd.png)
+![TRMD et dotation](screenshots/chef_etablissement/trmd.png)
 
 À consulter après avoir saisi les Services (§6.2) et avant de lancer les actions de génération
 automatique (§6.6) — c'est le meilleur indicateur pour repérer un déséquilibre entre le nombre
