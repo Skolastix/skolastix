@@ -15,6 +15,9 @@ import type { ServerListSource } from '../../composables/useServerListData';
 import { isEditableTarget } from './useListKeyboard';
 import type { ListColumn, ListConfig, FieldDef, ListItem } from './listTypes';
 
+// Types de champ jamais exportés, comme côté serveur (data_exchange/fields.py::BINARY_UI_TYPES).
+const NOT_EXPORTED_TYPES: ReadonlySet<string> = new Set(['binary', 'image']);
+
 export interface ListDataExchangeSource {
   title: string;
   source?: ServerListSource | null;
@@ -71,8 +74,13 @@ export function useListDataExchange(props: ListDataExchangeSource, options: List
 
   // Colonnes exportables : les colonnes visibles qui correspondent à un champ du modèle (les
   // colonnes purement décoratives ou calculées côté navigateur n'ont pas d'équivalent serveur).
+  // Colonnes visibles que le serveur sait exporter : pas une photo ni un fichier, qu'il refuse
+  // (backend/app/core/data_exchange/fields.py::BINARY_UI_TYPES, « Champ inconnu »).
   function exportableColumns() {
-    return visibleColumns.value.filter(column => !!options.getFieldDef(column.key));
+    return visibleColumns.value.filter((column) => {
+      const field = options.getFieldDef(column.key);
+      return !!field && !NOT_EXPORTED_TYPES.has(field.type);
+    });
   }
 
   // Libellé selon ce que le compte peut faire : jamais d'action annoncée qu'il ne pourrait pas lancer.

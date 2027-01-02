@@ -16,6 +16,10 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:3000',
+    // Les tests lisent les textes français de l'interface. Avant la connexion, et pour un compte
+    // sans langue choisie, l'interface suit celle du navigateur (Accept-Language) : sans ce
+    // réglage, le Chromium d'un runner GitHub l'afficherait en anglais (publication 0.1.0).
+    locale: 'fr-FR',
     trace: 'retain-on-failure',
     // Chromium du système plutôt que celui que télécharge Playwright, si on le désigne (même
     // logique que les scripts de captures, --chromium=…) : SKOLASTIX_E2E_CHROMIUM=/usr/bin/chromium-browser.

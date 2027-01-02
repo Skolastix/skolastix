@@ -15,9 +15,9 @@ test("exporte les lignes sélectionnées d'une liste en CSV", async ({ page }) =
 
   const rows = page.locator('tr.body-tr');
   await expect(rows.first()).toBeVisible({ timeout: 30000 });
-  const firstName = (await rows.nth(0).innerText()).split('\t').filter(Boolean)[0];
-  await rows.nth(0).click();
-  await rows.nth(1).click({ modifiers: ['Control'] });
+  // Sélection par les cases à cocher : un clic sur la ligne ouvre sa fiche.
+  await rows.nth(0).getByRole('checkbox').check();
+  await rows.nth(1).getByRole('checkbox').check();
 
   // Menu « Actions » de la liste (architecture.md § AK) : la section export annonce la sélection.
   await page.locator('.list-actions-menu button').click();
@@ -30,8 +30,10 @@ test("exporte les lignes sélectionnées d'une liste en CSV", async ({ page }) =
   const downloadPromise = page.waitForEvent('download');
   await page.locator('.dropdown-menu-item', { hasText: 'CSV' }).click();
   const response = await responsePromise;
+  // Statut vérifié AVANT d'attendre le téléchargement : un refus du serveur se lit alors dans
+  // l'erreur, au lieu d'un délai dépassé sur un téléchargement qui ne viendra jamais.
+  expect(response.status(), await response.text()).toBe(200);
   const download = await downloadPromise;
-  expect(response.status()).toBe(200);
   expect(download.suggestedFilename()).toMatch(/^teachers_.*\.csv$/);
   const request = response.request().postDataJSON();
   expect(request.ids).toHaveLength(2);
@@ -39,7 +41,11 @@ test("exporte les lignes sélectionnées d'une liste en CSV", async ({ page }) =
   const lines = text.trim().split(/\r?\n/);
   expect(lines).toHaveLength(3); // en-tête + deux lignes
   expect(lines[0].split(';').length).toBeGreaterThan(1);
-  expect(text).toContain(firstName.trim());
+  // Colonnes visibles avec leurs libellés, sauf la photo, que le serveur n'exporte pas (il refusait
+  // tout l'export tant que la liste la lui envoyait).
+  expect(lines[0].split(';')[0]).toBe('Nom');
+  expect(lines[0]).not.toContain('Photo');
+  for (const line of lines.slice(1)) expect(line.split(';')[0]).not.toBe('');
 });
 
 test('copie la sélection dans le presse-papiers avec Ctrl+C', async ({ page, context }) => {
@@ -49,7 +55,10 @@ test('copie la sélection dans le presse-papiers avec Ctrl+C', async ({ page, co
 
   const rows = page.locator('tr.body-tr');
   await expect(rows.first()).toBeVisible({ timeout: 30000 });
-  await rows.nth(0).click();
+  await rows.nth(0).getByRole('checkbox').check();
+  // Le clavier de la liste ignore les touches tapées dans un champ (useListKeyboard.ts) : la case
+  // qu'on vient de cocher ne doit pas garder le focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Control+c');
   await expect(page.getByText(/ligne\(s\) copiée\(s\)/)).toBeVisible();
 

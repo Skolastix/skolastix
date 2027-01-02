@@ -49,15 +49,20 @@ test('une fois connecté, le sélecteur ne propose que la base de l\'utilisateur
   expect(body.local_identity).toBe(true);
 });
 
-test('changer de base depuis la barre latérale ramène au sélecteur puis à l\'application', async ({ page }) => {
+test('le sélecteur de base, en tête du menu, montre la base ouverte et borne un compte local à elle', async ({ page }) => {
   await loginAsDemo(page);
   await page.goto('/');
-  await expect(page.locator('.sidebar-footer .label', { hasText: 'timetable' })).toBeVisible();
 
-  await page.getByTitle('Changer de base de données').click();
+  // DatabaseSwitcher.vue : la base ouverte est cochée ; un compte local ne vaut que pour sa base
+  // (instance_session.py::InstanceSession.db_slug), le menu le dit au lieu de proposer les autres.
+  await page.locator('.database-switcher-trigger').click();
+  const opened = page.getByRole('menuitemradio', { checked: true });
+  await expect(opened).toHaveCount(1);
+  await expect(opened).toContainText('Ouverte');
+  await expect(page.getByText('Votre mot de passe ne vaut que pour cette base')).toBeVisible();
 
-  // Une seule base disponible pour cette identité : round-trip automatique. La session instance est
-  // toujours valide (loginAsDemo a posé le cookie), donc retour direct dans l'application.
+  // Rouvrir la base ouverte ne quitte pas l'application.
+  await opened.click();
   await expect(page).not.toHaveURL(/\/select-database/);
   await expect(page).not.toHaveURL(/\/login/);
   const cookies = await page.context().cookies();
