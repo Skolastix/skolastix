@@ -47,7 +47,8 @@ export async function withBrowser(fn) {
   // SKOLASTIX_CHROMIUM : chemin d'un Chromium déjà installé (ex. /snap/bin/chromium), à la place de
   // celui de Playwright (`npx playwright install chromium`), quand ce dernier n'est pas téléchargé.
   const browser = await chromium.launch({ executablePath: process.env.SKOLASTIX_CHROMIUM || undefined });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  // Captures des guides en français, quelle que soit la langue du système (runner GitHub en anglais).
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
   try {
     await fn(page);
   } finally {

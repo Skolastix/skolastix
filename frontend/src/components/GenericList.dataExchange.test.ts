@@ -45,11 +45,13 @@ const ITEMS = [
   { id: 3, last_name: 'Durand', first_name: '=Paul' },
 ];
 
-async function mountList(capabilities: { export: boolean; import: boolean }, title = 'teachers') {
+async function mountList(
+  capabilities: { export: boolean; import: boolean }, title = 'teachers', columns = COLUMNS, fields = FIELDS,
+) {
   setActivePinia(createPinia());
   whoami.mockResolvedValue({ id: 7, capabilities });
   const wrapper = mount(GenericList, {
-    props: { title, columns: COLUMNS, fields: FIELDS, items: ITEMS },
+    props: { title, columns, fields, items: ITEMS },
     attachTo: document.body,
     global: { stubs: { GenericWizard: true, DataExportDialog: true, BaseModal: { template: '<div><slot /></div>' } } },
   });
@@ -117,6 +119,20 @@ describe('menu « Importer / Exporter »', () => {
       labels: { last_name: 'Nom', first_name: 'Prénom' },
       ids: [1, 2, 3],
     });
+  });
+
+  it("n'envoie pas une colonne photo, que le serveur n'exporte pas", async () => {
+    const wrapper = await mountList(
+      { export: true, import: false }, 'teachers',
+      [...COLUMNS, { key: 'photo', label: 'Photo' }],
+      [...FIELDS, { key: 'photo', label: 'Photo', type: 'binary', widget: 'image' }],
+    );
+    await openMenu(wrapper);
+    const entry = Array.from(document.querySelectorAll('.dropdown-menu-item'))
+      .find((button) => button.textContent?.includes('CSV')) as HTMLButtonElement;
+    entry.click();
+    await flushPromises();
+    expect(downloadExport).toHaveBeenCalledWith('teachers', expect.objectContaining({ fields: ['last_name', 'first_name'] }));
   });
 });
 

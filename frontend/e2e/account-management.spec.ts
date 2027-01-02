@@ -152,20 +152,21 @@ test('must_change_password redirige de force et bloque le reste de l\'applicatio
         data: { current_password: 'PwUnlock9!', new_password: DEMO_PASSWORD },
       });
     }
-    // set_local_password purge déjà must_change_password, mais au cas où le test aurait échoué
-    // avant d'atteindre cette étape (flag posé, mot de passe jamais changé) : le repose à false
-    // explicitement, avec le mot de passe nominal retrouvé.
-    await page.request.post('/api/auth/login/local', {
+    // Au cas où le test aurait échoué avant d'atteindre cette étape (flag posé, mot de passe jamais
+    // changé) : reposer le mot de passe nominal, ce qui purge must_change_password
+    // (set_local_password). Surtout pas un PATCH de l'API générique : tant que le flag est posé,
+    // elle répond 403 (PASSWORD_CHANGE_REQUIRED), et le compte demo resterait bloqué pour tous les
+    // tests suivants ; /api/auth/password/change, elle, est exemptée du blocage.
+    const nominal = await page.request.post('/api/auth/login/local', {
       headers: { 'X-Skolastix-Database': DEMO_DB },
       data: { identifier: DEMO_IDENTIFIER, password: DEMO_PASSWORD },
-    }).then(async (r) => {
-      if (r.ok()) {
-        await page.request.patch(`/api/generic/user_identity_providers/${idp.id}`, {
-          headers: { 'X-Skolastix-Database': DEMO_DB },
-          data: { must_change_password: false },
-        });
-      }
     });
+    if (nominal.ok()) {
+      await page.request.post('/api/auth/password/change', {
+        headers: { 'X-Skolastix-Database': DEMO_DB },
+        data: { current_password: DEMO_PASSWORD, new_password: DEMO_PASSWORD },
+      });
+    }
   }
 });
 

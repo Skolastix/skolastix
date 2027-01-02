@@ -30,7 +30,8 @@ test('le formulaire de connexion locale authentifie et redirige vers la page dem
   await page.locator('.local-form button[type="submit"]').click();
 
   await expect(page).toHaveURL('http://localhost:3000/');
-  await expect(page.locator('.sidebar-footer .label', { hasText: 'timetable' })).toBeVisible();
+  // Le sélecteur de base, en tête du menu (DatabaseSwitcher.vue), dit où l'on travaille.
+  await expect(page.locator('.database-switcher-trigger')).toBeVisible();
 
   const cookies = await page.context().cookies();
   expect(cookies.find(c => c.name === 'skolastix_session')).toBeTruthy();
