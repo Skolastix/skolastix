@@ -668,8 +668,16 @@ après le commit, souvent d'une autre session du même dépôt. Le crochet avant
 (`ratchet.py <outil> --files …`, qui ne compare que leurs comptes), en une ou deux secondes. Comme
 pour le contrat, il lit l'index, extrait dans un dossier temporaire, et pas le disque : une erreur
 non indexée d'une autre session ne bloque pas. Une nouvelle erreur arrête le commit, avec sa liste ;
-passer outre une fois : `SKOLASTIX_SKIP_QUALITY=1 git commit …`. mypy et knip restent à la CI
-(analyse de tout le projet, plus lente).
+passer outre une fois : `SKOLASTIX_SKIP_QUALITY=1 git commit …`. knip reste à la CI.
+
+**mypy au commit** (décision du 2027-01-02). mypy s'est ajouté au crochet après un commit qui
+avait cassé la CI sur un type. Il ne peut pas se limiter aux fichiers indexés : un changement de
+signature dans un fichier casse un appel dans un autre. Le crochet lance donc `ratchet.py mypy` sur
+toute sa portée (`[tool.mypy]` de `pyproject.toml`), mais seulement si le commit touche du Python
+de `backend/app` hors des tests, `pyproject.toml` ou `tools/quality/stubs/`. Son cache est gardé
+d'un commit à l'autre dans le dossier git commun (`.git/skolastix-mypy-cache`, par la variable
+`MYPY_CACHE_DIR`) : le dossier temporaire change à chaque commit, mais mypy reconnaît un fichier
+inchangé à son contenu. Environ dix secondes la première fois, une seconde ensuite.
 
 **Corrigé en passant**, sans risque : cinq boucles `for _ in …` qui masquaient la fonction de
 traduction `_` (ruff `F402` : un `_("…")` ajouté plus tard dans ces fonctions aurait levé
