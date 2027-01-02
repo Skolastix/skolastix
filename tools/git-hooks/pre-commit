@@ -2,7 +2,7 @@
 # Crochets avant commit du dépôt (installés par `install.sh --dev` : git config core.hooksPath
 # tools/git-hooks). Voir architecture.md § 5.J.
 #
-# 1. Cliquet de qualité (ruff, ESLint) sur les fichiers indexés (check_quality.py) ;
+# 1. Cliquet de qualité (ruff, mypy, ESLint) sur l'index (check_quality.py) ;
 # 2. contrat de l'API et types de l'interface régénérés depuis l'index (regenerate_api_types.py).
 
 top=$(git rev-parse --show-toplevel) || exit 1

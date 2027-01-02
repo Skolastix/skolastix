@@ -43,16 +43,32 @@ def test_gc_left_disabled_if_it_was_disabled_before():
         gc.enable()
 
 
-def test_pygc_collect_from_c_is_a_no_op_inside_the_guard():
-    """C'est ce qui neutralise la collecte déclenchée par JPype après chaque GC Java."""
+def test_pygc_collect_from_another_thread_waits_for_the_end_of_the_render():
+    """C'est ce qui neutralise la collecte déclenchée par JPype, depuis son thread Java, après chaque
+    GC Java. Jusqu'en Python 3.13, `PyGC_Collect()` ne fait rien GC désactivé ; depuis 3.14 il
+    collecte quand même, et c'est le callback de la garde qui le fait attendre."""
+    garbage = _Cycle()
+    ref = weakref.ref(garbage)
+    del garbage
+    collector = threading.Thread(target=_PyGC_Collect)
+    with weasyprint_gc_guard():
+        collector.start()
+        collector.join(0.3)
+        assert ref() is not None  # rien n'a été collecté pendant le rendu
+    collector.join(5)
+    assert not collector.is_alive()  # la collecte en attente est repartie à la sortie
+    gc.collect()
+    assert ref() is None
+
+
+def test_a_collection_on_the_rendering_thread_itself_does_not_wait():
+    """Le thread du rendu n'attend pas sa propre sortie de la garde (ce serait un interblocage)."""
     garbage = _Cycle()
     ref = weakref.ref(garbage)
     del garbage
     with weasyprint_gc_guard():
-        assert _PyGC_Collect() == 0
-        assert ref() is not None
-    gc.collect()
-    assert ref() is None
+        gc.collect()
+        assert ref() is None
 
 
 def test_entry_waits_for_a_collection_already_running_on_another_thread():

@@ -220,9 +220,20 @@ du pool), jamais observé.
 
 **Correctif** (`core/pdf/weasyprint_engine.py`, réexporté par `reports/base.py`, voir §J). Tout travail WeasyPrint passe par `weasyprint_gc_guard()` :
 verrou global (les rendus sont aussi sérialisés entre eux, Pango/fontconfig ne supportant pas deux
-rendus simultanés), `gc.disable()` le temps du rendu (ce qui neutralise aussi `PyGC_Collect()`,
-sans effet quand le GC est désactivé), et attente d'une éventuelle collecte déjà en cours à l'entrée
-(suivie par `gc.callbacks`). Les objets WeasyPrint (Document, pages) doivent être créés ET libérés
+rendus simultanés), `gc.disable()` le temps du rendu (plus de collecte automatique), et un callback
+`gc.callbacks`, appelé sur le thread qui collecte au début et à la fin de chaque collecte. Il tient
+les deux sens : une collecte lancée depuis un autre thread pendant un rendu attend la fin du rendu
+(l'attente relâche le GIL, le rendu continue), et une collecte déjà en cours à l'entrée est attendue
+avant de rendre la main. Le thread du rendu lui-même n'attend jamais : il attendrait sa propre
+sortie de la garde.
+
+**Python 3.14** (constaté le 2027-01-02, première publication de version, runner `ubuntu-latest`).
+Jusqu'en 3.13, `PyGC_Collect()`, l'appel de JPype, ne faisait rien quand le GC était désactivé :
+`gc.disable()` suffisait. Depuis 3.14, il collecte quand même. D'où le callback qui fait attendre la
+collecte, quelle que soit la version ; `test_reports_gc_guard.py` vérifie la propriété (une
+collecte d'un autre thread attend la fin du rendu), plus le comportement de `PyGC_Collect()`. Hors
+tests, le cas ne se présente qu'avec `printing.workers: 0` : par défaut, les rendus se font dans les
+processus du pool (§J), sans JVM. Les objets WeasyPrint (Document, pages) doivent être créés ET libérés
 dans la garde — `render_pdf()` et `_page_count()` (tests) le font. Coût : aucune collecte cyclique
 pendant toute la durée d'un rendu, et les rendus attendent les uns après les autres. Un rendu de
 grilles prend plusieurs secondes, voire plusieurs dizaines (voir §I) : pendant ce temps, toute autre
