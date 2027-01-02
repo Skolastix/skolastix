@@ -63,6 +63,28 @@ def _half_board_days(data) -> list:
     return days
 
 
+_WEEK_CODES = {"": 0, "A": 1, "B": 2}
+
+
+def _flat_teacher_segments(course) -> list:
+    """Plages des enseignants d'un cours (calcul par séance, étape 1), à plat pour Timefold :
+    [enseignant, décalage, durée, semaine (0 : celle du cours, 1 : A, 2 : B), ...]."""
+    flat = []
+    for s in course.teacher_segments:
+        flat += [s.teacher_id, s.offset_minutes, s.duration_minutes, _WEEK_CODES.get(s.week_type, 0)]
+    return flat
+
+
+def _flat_division_segments(course) -> list:
+    """Plages des classes d'un cours : une par séance et par classe qu'elle touche, même forme que
+    `_flat_teacher_segments` — la règle de trous d'une classe lit les séances qui la touchent."""
+    flat = []
+    for s in course.audience_segments:
+        for division_id in s.division_ids:
+            flat += [division_id, s.offset_minutes, s.duration_minutes, _WEEK_CODES.get(s.week_type, 0)]
+    return flat
+
+
 def _build_course_placement_problem(db: Session, school_id: Optional[int] = None, course_ids=None,
                                     soft_freeze: bool = False) -> PlanningTimetable:
     """
@@ -161,6 +183,8 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             detached_students=[PlanningDetachedStudent(d.student_id, d.begin_day, d.end_day) for d in c.detached_students],
             half_board_profile_ids=list(c.half_board_profile_ids),
             site_segments=list(site_segments_by_course.get(c.id, [])),
+            teacher_segments=_flat_teacher_segments(c),
+            division_segments=_flat_division_segments(c),
         )
         for c in data.courses
     ]

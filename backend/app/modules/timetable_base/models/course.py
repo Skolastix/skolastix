@@ -299,17 +299,20 @@ class Course(CoursePlacementActions, Base):
                                 "crossRowMaxRowsByMode": {"HALF_GENDER": 2, "HALF_ALPHA": 2},
                             },
                         },
-                        # Mode simplifié (P2, D2) : trois cases, en mots de l'emploi du temps ;
-                        # « Les unes en dessous des autres » seulement avec « Côte à côte » (échange à
-                        # mi-cours) tant que la succession seule attend le calcul par séance (D3).
+                        # Mode simplifié (P2, D2) : trois cases, en mots de l'emploi du temps. « Les
+                        # unes en dessous des autres » seule (la succession, mode 10) depuis l'étape 1
+                        # du calcul par séance (D3, revue le 1er janvier) : trous comptés séance par
+                        # séance, ressources réservées sur tout le bloc — d'où le bandeau ci-dessous.
                         {"type": "separator", "label": N_("Comment ces séances se placent-elles ?")},
                         {"key": "composition_side_by_side", "label": N_("Côte à côte"), "help": N_("En même temps : chaque professeur avec son public, au même moment."), "type": "boolean", "readOnly": False, "labelInline": True,
                          "invisibleExpr": [["composition_use_full_mode", "=", True]]},
-                        {"key": "composition_stacked", "label": N_("Les unes en dessous des autres"), "help": N_("À la suite : la durée du cours est partagée entre les séances."), "type": "boolean", "labelInline": True,
-                         "readOnly": [["composition_side_by_side", "=", False]],
+                        {"key": "composition_stacked", "label": N_("Les unes en dessous des autres"), "help": N_("À la suite : la durée du cours est partagée entre les séances."), "type": "boolean", "readOnly": False, "labelInline": True,
                          "invisibleExpr": [["composition_use_full_mode", "=", True]]},
                         {"key": "composition_alternate_weeks", "label": N_("Une semaine sur deux"), "help": N_("Chaque séance n'a lieu qu'en semaine A ou en semaine B."), "type": "boolean", "readOnly": False, "labelInline": True,
                          "invisibleExpr": [["composition_use_full_mode", "=", True]]},
+                        {"type": "alert", "severity": "info",
+                         "label": N_("À la suite : chaque professeur et chaque groupe reste réservé sur tout le bloc, même pendant les séances qui ne le concernent pas. Personne d'autre ne peut y être placé, et ces heures comptent comme des trous dans les statistiques. Réorganiser les séances après placement reste toujours possible."),
+                         "invisible": ["|", ["composition_stacked", "=", False], "|", ["composition_side_by_side", "=", True], ["composition_use_full_mode", "=", True]]},
                         # Mini-grille du résultat (P3), recalculée à chaque changement, et bilan de ce
                         # qui sera créé (D10).
                         {"key": "composition_preview_grid", "label": N_("Résultat"), "type": "text", "fullWidth": True,
@@ -765,8 +768,10 @@ class Course(CoursePlacementActions, Base):
     @exposed(info={"label": N_("Utiliser le mode complet"), "type": "boolean", "readOnly": True})
     @property
     def composition_use_full_mode(self) -> bool:
+        from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
         mode = self.composition_mode
-        return (mode is not None and mode not in (1, 2, 3, 4)) or len(self.composition_mapping) > 4
+        simplified = (1, 2, 3, 4, CompositionModes.SUCCESSION_MODE)
+        return (mode is not None and mode not in simplified) or len(self.composition_mapping) > 4
 
     # Relations de ressources (hors matière) prises en compte pour la ventilation composé/enfants
     # — associées au champ _ids correspondant, seul nom que le front connaît (voir

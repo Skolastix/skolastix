@@ -209,9 +209,9 @@ if [[ "$TARGET" != "$CURRENT_TRIPLE" ]]; then
   # introspecte normalement un interpréteur Python RÉEL pour connaître son ABI — impossible ici
   # (on ne peut pas exécuter un binaire d'une autre architecture/OS). Sans `-i <version>`, échec
   # immédiat et systématique : "Couldn't find any python interpreters. Please specify at least one
-  # with -i" (confirmé empiriquement) — distinct du besoin de `generate-import-lib`
-  # (klepsydrix_solver_py/Cargo.toml, cfg(windows)), qui lui résout le LIEN final, pas cette
-  # introspection. Version dérivée du venv visé, jamais codée en dur.
+  # with -i" (confirmé empiriquement). Le LIEN final vers Windows, lui, n'a besoin de rien :
+  # PyO3 0.29 et plus lie en `raw-dylib` (klepsydrix_solver_py/Cargo.toml). Version dérivée du
+  # venv visé, jamais codée en dur.
   PY_VERSION="$("$PYO3_PYTHON" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
   MATURIN_ARGS+=(-i "$PY_VERSION")
 fi

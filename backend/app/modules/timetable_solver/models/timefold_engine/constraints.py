@@ -389,6 +389,13 @@ class PlanningCourse:
     # Sites distants (BR-007) : segments à plat [clé de ressource, décalage, durée, site (-1 :
     # inconnu), ...], relatifs au début du cours — miroir de `Course::site_segments` (domain.rs).
     site_segments: List[int] = field(default_factory=list)
+    # Calcul par séance, étape 1 (lot 3 bis) : plages réelles d'un cours composé dont les séances
+    # n'occupent pas tout le bloc, à plat [ressource, décalage, durée, semaine (0 : celle du cours,
+    # 1 : A, 2 : B), ...] — par enseignant, et par classe (les séances qui la touchent). Lues par les
+    # règles de trous seulement : la réservation reste le bloc entier. Miroir de
+    # `Course::teacher_segments`/`audience_segments` (domain.rs).
+    teacher_segments: List[int] = field(default_factory=list)
+    division_segments: List[int] = field(default_factory=list)
 
 @planning_solution
 @dataclass
@@ -1502,6 +1509,36 @@ def _weekly_gap_minutes(rows: list, windows: typing.Optional[list] = None) -> in
     return max(gap_a, gap_b)
 
 
+def _gap_rows(course, flat_segments: list, key: int) -> list:
+    """Lignes (jour, début, durée, semaine) d'une ressource dans un cours placé : ses plages réelles
+    (calcul par séance, étape 1 : `teacher_segments`/`division_segments`), sinon le bloc entier —
+    miroir de `teacher_gap_rows`/`division_gap_rows` (constraints.rs)."""
+    day = course.timeslot.day_of_week
+    start = course.timeslot.minutes_from_midnight
+    if len(flat_segments) == 0:
+        return [(day, start, course.duration_minutes, course.week_type)]
+    rows = []
+    i = 0
+    while i + 3 < len(flat_segments):
+        if flat_segments[i] == key:
+            code = flat_segments[i + 3]
+            week = course.week_type if code == 0 else ("A" if code == 1 else "B")
+            rows.append((day, start + flat_segments[i + 1], flat_segments[i + 2], week))
+        i += 4
+    if len(rows) == 0:
+        rows.append((day, start, course.duration_minutes, course.week_type))
+    return rows
+
+
+def _weekly_gap_minutes_of_courses(rows_by_course: list, windows: typing.Optional[list] = None) -> int:
+    """`_weekly_gap_minutes` sur les lignes de chaque cours (`_gap_rows`), mises bout à bout."""
+    rows = []
+    for course_rows in rows_by_course:
+        for row in course_rows:
+            rows.append(row)
+    return _weekly_gap_minutes(rows, windows)
+
+
 def division_gap_minimization(constraint_factory: ConstraintFactory) -> Constraint:
     return (
         constraint_factory.for_each(PlanningDivision)
@@ -1509,13 +1546,12 @@ def division_gap_minimization(constraint_factory: ConstraintFactory) -> Constrai
         .filter(lambda division, course: course.timeslot is not None)
         .group_by(
             lambda division, course: division.id,
-            ConstraintCollectors.to_list(lambda division, course:
-                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes, course.week_type))
+            ConstraintCollectors.to_list(lambda division, course: _gap_rows(course, course.division_segments, division.id))
         )
         # Fenêtres de demi-pension de la ressource (repas déduit du trou, BR-003) : relues sur le
         # fait lui-même, que le regroupement par id ne transporte pas.
         .join(PlanningDivision, Joiners.equal(lambda division_id, rows: division_id, lambda division: division.id))
-        .penalize(HardMediumSoftScore.ONE_MEDIUM, lambda division_id, rows, division: _weekly_gap_minutes(rows, division.half_board_windows))
+        .penalize(HardMediumSoftScore.ONE_MEDIUM, lambda division_id, rows, division: _weekly_gap_minutes_of_courses(rows, division.half_board_windows))
         .as_constraint("Division gap minimization")
     )
 
@@ -1526,8 +1562,7 @@ def division_gap_tolerance(constraint_factory: ConstraintFactory) -> Constraint:
         .filter(lambda division, course: course.timeslot is not None)
         .group_by(
             lambda division, course: division.id,
-            ConstraintCollectors.to_list(lambda division, course:
-                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes, course.week_type))
+            ConstraintCollectors.to_list(lambda division, course: _gap_rows(course, course.division_segments, division.id))
         )
         .join(
             PlanningResourceConstraint,
@@ -1535,9 +1570,9 @@ def division_gap_tolerance(constraint_factory: ConstraintFactory) -> Constraint:
             Joiners.equal(lambda division_id, rows: division_id, lambda rc: rc.resource_id)
         )
         .join(PlanningDivision, Joiners.equal(lambda division_id, rows, rc: division_id, lambda division: division.id))
-        .filter(lambda division_id, rows, rc, division: _weekly_gap_minutes(rows, division.half_board_windows) > rc.max_gap_hours_per_week * 60)
+        .filter(lambda division_id, rows, rc, division: _weekly_gap_minutes_of_courses(rows, division.half_board_windows) > rc.max_gap_hours_per_week * 60)
         .penalize(HardMediumSoftScore.of_medium(10),
-                  lambda division_id, rows, rc, division: _weekly_gap_minutes(rows, division.half_board_windows) - rc.max_gap_hours_per_week * 60)
+                  lambda division_id, rows, rc, division: _weekly_gap_minutes_of_courses(rows, division.half_board_windows) - rc.max_gap_hours_per_week * 60)
         .as_constraint("Division gap tolerance")
     )
 
@@ -1548,13 +1583,12 @@ def teacher_gap_minimization(constraint_factory: ConstraintFactory) -> Constrain
         .filter(lambda teacher, course: course.timeslot is not None)
         .group_by(
             lambda teacher, course: teacher.id,
-            ConstraintCollectors.to_list(lambda teacher, course:
-                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes, course.week_type))
+            ConstraintCollectors.to_list(lambda teacher, course: _gap_rows(course, course.teacher_segments, teacher.id))
         )
         # Fenêtres de demi-pension de la ressource (repas déduit du trou, BR-003) : relues sur le
         # fait lui-même, que le regroupement par id ne transporte pas.
         .join(PlanningTeacher, Joiners.equal(lambda teacher_id, rows: teacher_id, lambda teacher: teacher.id))
-        .penalize(HardMediumSoftScore.ONE_MEDIUM, lambda teacher_id, rows, teacher: _weekly_gap_minutes(rows, teacher.half_board_windows))
+        .penalize(HardMediumSoftScore.ONE_MEDIUM, lambda teacher_id, rows, teacher: _weekly_gap_minutes_of_courses(rows, teacher.half_board_windows))
         .as_constraint("Teacher gap minimization")
     )
 
@@ -1565,8 +1599,7 @@ def teacher_gap_tolerance(constraint_factory: ConstraintFactory) -> Constraint:
         .filter(lambda teacher, course: course.timeslot is not None)
         .group_by(
             lambda teacher, course: teacher.id,
-            ConstraintCollectors.to_list(lambda teacher, course:
-                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes, course.week_type))
+            ConstraintCollectors.to_list(lambda teacher, course: _gap_rows(course, course.teacher_segments, teacher.id))
         )
         .join(
             PlanningResourceConstraint,
@@ -1574,9 +1607,9 @@ def teacher_gap_tolerance(constraint_factory: ConstraintFactory) -> Constraint:
             Joiners.equal(lambda teacher_id, rows: teacher_id, lambda rc: rc.resource_id)
         )
         .join(PlanningTeacher, Joiners.equal(lambda teacher_id, rows, rc: teacher_id, lambda teacher: teacher.id))
-        .filter(lambda teacher_id, rows, rc, teacher: _weekly_gap_minutes(rows, teacher.half_board_windows) > rc.max_gap_hours_per_week * 60)
+        .filter(lambda teacher_id, rows, rc, teacher: _weekly_gap_minutes_of_courses(rows, teacher.half_board_windows) > rc.max_gap_hours_per_week * 60)
         .penalize(HardMediumSoftScore.of_medium(10),
-                  lambda teacher_id, rows, rc, teacher: _weekly_gap_minutes(rows, teacher.half_board_windows) - rc.max_gap_hours_per_week * 60)
+                  lambda teacher_id, rows, rc, teacher: _weekly_gap_minutes_of_courses(rows, teacher.half_board_windows) - rc.max_gap_hours_per_week * 60)
         .as_constraint("Teacher gap tolerance")
     )
 

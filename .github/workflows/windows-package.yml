@@ -35,7 +35,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: the embedded CPython takes the minor version of the venv install.sh makes
+    # with the runner's python3 (build_windows_package.sh), and desktop/requirements-windows.txt is
+    # locked for Python 3.12. On ubuntu-latest (26.04, Python 3.14) the package would silently
+    # switch to 3.14 against a lock file made for 3.12.
+    runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7

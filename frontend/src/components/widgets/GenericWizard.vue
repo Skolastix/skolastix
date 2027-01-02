@@ -152,7 +152,7 @@ const scopeLabel = computed(() => (typeof draft.scope_label === 'string' ? draft
 // l'avance quel enregistrement sera composé.
 // Nœuds de STRUCTURE, par opposition aux champs. Même vocabulaire que GenericForm.vue — à ne pas
 // confondre avec le `type` d'un champ, qui désigne son widget (`boolean`, `html`…).
-const LAYOUT_NODE_TYPES = new Set(['group', 'separator', 'newline', 'notebook', 'page']);
+const LAYOUT_NODE_TYPES = new Set(['group', 'separator', 'newline', 'notebook', 'page', 'alert']);
 
 const isLayoutNode = (item: unknown): item is { type: string; children?: unknown[] } => isRecord(item) && LAYOUT_NODE_TYPES.has(item.type as string);
 

@@ -224,6 +224,19 @@ actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages 
   importe la bibliothèque à la demande (`import()` dynamique). Elle pèse plusieurs centaines de Ko :
   seules les pages qui contiennent un diagramme la téléchargent (le greffon
   `vitepress-plugin-mermaid`, essayé d'abord, la préchargeait sur toutes les pages).
+- **Vidéo de présentation** (ajoutée le 2027-01-01) : la version courte de la vidéo
+  (`user_doc/demo_video/generate_demo_edgetts.py --intro-only`, § L) et son image d'attente sont les
+  pièces jointes de la version GitHub **`demo-video`**, sous des noms fixes (`skolastix.mp4`,
+  `skolastix.jpg`). `site.yml` les télécharge dans `site/public/`, sous-dossier videos (ignoré par
+  git), avant la construction : le site les sert depuis son propre domaine, sans tiers ni cookie (une vidéo
+  YouTube intégrée déposerait des traceurs, contraire à la page de confidentialité). Le composant
+  `theme/DemoVideo.vue` les affiche sur les deux pages d'accueil (mention « Narrated in French » en
+  anglais) et se masque si le fichier manque : sans la version `demo-video`, ou en construction
+  locale, le site se construit quand même (avertissement dans l'Action). Publier la version
+  relance la construction ; remplacer une pièce jointe (`gh release upload --clobber`) non :
+  relancer alors le workflow à la main. L'étiquette `demo-video` n'est pas une version de la
+  documentation (`sync-docs.mjs` ne lit que `v*`) ; créée avec `--latest=false` pour ne pas
+  devenir la « Latest release ». Procédure complète : docstring du script.
 - **Actualités** : un fichier `site/news/AAAA-MM-JJ-titre-en-anglais.md` par billet, avec `title`,
   `date` et `description` en en-tête ; la liste se construit seule (`posts.data.mts`).
 - **Mesure d'audience** : GitHub Pages ne donne aucune statistique (pas d'accès aux journaux du
@@ -542,7 +555,8 @@ après sa suppression.
   `user_doc/demo_video/generate_demo_edgetts.py` : sa capture brute (`temp_video/`), l'état de la
   dernière capture (`last_meta_edgetts.json`) et la vidéo finale (`DEMO_*.mp4`) sont ignorés
   (`.gitignore`). La vidéo finale se publie en pièce jointe d'une version GitHub
-  (`gh release upload`), et se lie par l'adresse de la pièce jointe (docstring du script). Les
+  (`gh release upload`) ; la version courte, celle du site, est celle de la version `demo-video`,
+  que le site copie à sa construction (§ G). Les
   segments audio (`temp_audio/`, quelques dizaines de Ko) restent versionnés : c'est le cache qui
   évite de rappeler le service de synthèse vocale.
 - **Captures compressées sans perte visible** (`tools/media/compress_png.py`, Pillow) : palette de

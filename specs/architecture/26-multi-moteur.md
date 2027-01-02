@@ -875,3 +875,111 @@ du score entre le navigateur et le serveur).
 
 Le reste (≈ 0,45 s, hors profileur) est la relecture de la base par `gather_course_placement_data` à chaque appel.
 
+
+### P. Calcul par séance, étape 1 : trous justes, réservation inchangée (2027-01-01)
+
+Lot 3 bis de `specs/proposition_decomposition_cours.md`, découpé en trois étapes (figure 8 de la
+proposition) ; celle-ci est la première. Le moteur ne place que les cours de premier niveau et
+réserve chaque ressource d'un cours composé sur **tout son bloc** : cette réservation ne change pas
+(règles de conflit, règles de charge, demi-pension, sites, contrôle d'intégrité
+`validate_placement_conflicts`). Seuls les **trous** se comptent désormais séance par séance : une
+ressource qui n'a cours que pendant une partie du bloc attend le reste du temps.
+
+**Collecte** (`occupancy_collection.py`, sur le modèle de `sites_collection.py`) : pour chaque cours
+de premier niveau dont au moins une séance ne couvre pas tout le bloc toutes les semaines (décalage,
+durée plus courte, ou semaine A/B dans un cours hebdomadaire), des **plages** relatives au début du
+cours :
+
+- `teacher_segments` : par enseignant, les séances qui le portent. Un enseignant qu'aucune séance ne
+  porte (cours pas entièrement décomposé) n'en a pas : il garde le bloc entier ;
+- `audience_segments` : par séance, son public — toutes les classes touchées (directes, par les
+  parties et par les groupes), les classes entières, et les parties de classe (même calcul que
+  `CourseData.class_part_ids`).
+
+Semaine d'une plage : celle de la séance si elle est A ou B dans un cours hebdomadaire, sinon `""`
+(la semaine du cours, choisie par le calcul pour une quinzaine). Un cours simple, et un cours composé
+« côte à côte » sur tout le bloc, n'ont aucune plage : rien ne change pour eux, ni en score ni en
+temps de calcul.
+
+**Moteurs.** Les plages voyagent à plat (`occupancy`, paramètre facultatif des fonctions PyO3 et champ
+du bundle JSON du navigateur ; `OccupancySegmentInput` → `Course::teacher_segments` /
+`audience_segments`, `impl From<ScheduleInput> for Schedule`). Les quatre règles de trous
+(`Division/Teacher gap minimization/tolerance`) rassemblent, pour chaque cours, les lignes de la
+ressource — ses plages si elle en a, sinon le bloc entier (`teacher_gap_rows`, `division_gap_rows`,
+`constraints.rs`) — puis le calcul du trou (`weekly_gap_minutes_of_with_half_board`) est inchangé.
+Chaque cours fournit au collecteur un `GapRows` : `One` (le bloc entier, sans allocation de plus
+qu'avant, pour tout cours sans plage) ou `Many` (ses plages). Une première version rendait toujours
+une liste : le jeu moyen, sans aucun cours composé, y perdait 13 % (SolverForge) à 18 % (Timefold) ;
+le raccourci l'a ramené au niveau d'avant (voir les mesures ci-dessous).
+Timefold fait de même (`_gap_rows`, listes à plat `teacher_segments` / `division_segments` sur
+`PlanningCourse`, la règle de classe lisant les séances qui touchent la classe). Statistiques
+(`quality.rs`, tableau de bord, suivi d'un calcul) : mêmes lignes pour les enseignants ; pour un
+profil d'élèves, les séances de sa classe entière ou de l'une de ses parties (`profile_gap_rows`).
+La carte de chaleur lit les mêmes règles : rien à y faire.
+
+**Assistant.** La succession seule (« Les unes en dessous des autres ») devient le mode 10
+(`CompositionModes.SUCCESSION_MODE`, `_mode_10`) : une séance par ligne, à la suite, la durée
+partagée en heures de grille ; un bandeau (nœud `alert`, désormais accepté par `GenericWizard`)
+prévient que chaque ressource reste réservée sur tout le bloc.
+
+**Contrôles** : `test_per_session_gaps.py` (trous d'enseignants et de classes des deux ordres d'une
+succession, accord des deux moteurs, collecte, statistiques), `test_composition_wizard.py` (mode
+10), parité du score entre le navigateur et le serveur.
+
+**Mesures** (banc `bench_per_session_occupancy.py`, protocole et chiffres dans la proposition, lot
+3 bis) : aucun changement de score ; jeux synthétiques sans dégradation mesurable ; démonstration +3 %
+sur le placement automatique « existant » de SolverForge (27,3 → 28,2 s), le reste dans le bruit ;
+carte de chaleur et statistiques inchangées.
+
+### Q. Liaison Python : PyO3 0.22 → 0.30 (2027-01-01)
+
+**Pourquoi.** La première publication (« Publier une version », `release.yml`) a échoué sur le runner
+`ubuntu-latest`, passé à Ubuntu 26.04 : son `python3` est le 3.14, et PyO3 0.22 s'arrête au 3.13
+(`the configured Python interpreter version (3.14) is newer than PyO3's maximum supported version`).
+Une installation par `install.sh` sur une Ubuntu 26.04 neuve échouait de la même façon. La CI ne le
+voyait pas : elle impose Python 3.12 (`actions/setup-python`). PyO3 0.30.1 accepte Python 3.11 à
+3.15 et corrige les trois avis de sécurité de la 0.22 (RUSTSEC-2025-0020, RUSTSEC-2026-0177,
+GHSA-36hh-v3qg-5jq4), retirés de `security/exceptions.yaml`. Toutes les autres dépendances Python
+verrouillées s'installent sous 3.14 (paquets précompilés, sauf `odfpy`, en Python pur).
+
+**Changements** (`klepsydrix_solver_py` seulement, le cœur n'a pas de PyO3) : `PyObject` →
+`Py<PyAny>` (alias déprécié en 0.26), `Python::allow_threads` → `Python::detach` (renommé en 0.26).
+Les `#[derive(FromPyObject)]` par attribut, `#[pyo3(attribute("type"))]` et la classe `SolveHandle`
+passent tels quels. Depuis la 0.29, PyO3 lie en `raw-dylib` sous Windows : l'option
+`generate-import-lib` de la compilation croisée Linux → Windows n'a plus d'effet et a été retirée
+(`klepsydrix_solver_py/Cargo.toml`) ; `maturin build -i <version>` reste nécessaire (§ J,
+`build_solverforge.sh`). Depuis la 0.28, un module PyO3 se déclare compatible avec le Python sans
+GIL ; sans effet sur le CPython habituel (3.12 du développement, 3.14 d'Ubuntu 26.04).
+
+**Version des règles.** `RULES_VERSION` (§ 9.K) prend l'empreinte du `Cargo.lock` : le changer impose
+de recompiler aussi le binaire WASM (`build_solverforge.sh --wasm`, que lance `install.sh`), sinon
+`test_wasm_score_parity.py` échoue et le serveur refuse les calculs faits dans le navigateur.
+
+**Version de Python des paquets.** Les paquets `.deb` et Windows embarquent un CPython autonome de la
+version mineure du venv qu'`install.sh` crée avec le `python3` du runner. Les `.deb` étaient déjà
+construits sur `ubuntu-24.04` (glibc plus ancienne) ; la compilation Windows, sur `ubuntu-latest`, est
+désormais fixée elle aussi sur `ubuntu-24.04` (`windows-package.yml`) : ses dépendances
+(`desktop/requirements-windows.txt`) sont verrouillées pour Python 3.12. Les deux paquets restent
+donc en 3.12 ; le job `prepare` de `release.yml` (tests sur machine neuve) tourne, lui, en 3.14.
+
+**Contrôles.** Tests de `timetable_solver` (539, dont la parité du score entre navigateur et serveur)
+verts ; `cargo audit` sans avis ; roue `cp314` construite (`maturin build -i python3.14`), chargée
+dans un venv 3.14 neuf : même `RULES_VERSION`, mêmes réponses des fonctions utilitaires qu'en 3.12.
+
+**Mesures** (banc `bench_per_session_occupancy.py`, protocole du lot 3 bis, SolverForge seul,
+médianes de 3 calculs, machine au repos ; « avant » = PyO3 0.22 au commit `e0f1a542`) :
+
+| Jeu | Scénario | Avant (s) | Après (s) |
+|---|---|---|---|
+| démonstration (710 cours) | existant, jusqu'à faisable | 26,8 | 25,8 |
+| démonstration | à partir de rien, jusqu'à faisable | 64,9 | 60,4 |
+| petit (126 cours) | à partir de rien | 1,02 | 0,94 |
+| moyen (252 cours) | à partir de rien | 2,55 | 2,44 |
+| démonstration | carte de chaleur d'un cours (ms) | 777 | 691 |
+| démonstration | statistiques de qualité (ms) | 598 | 565 |
+
+Mêmes scores (dur, objectifs) sur tous les scénarios jusqu'à faisable. Seuil fixé avant le travail :
+pas plus de 5 % de dégradation ; respecté. Le léger gain est à lire comme du bruit : les autres
+programmes occupaient 0,5 cœur pendant la mesure « avant », 0,1 pendant la mesure « après ». Une
+première mesure « après », faite pendant qu'une autre tâche chargeait la machine (1,2 cœur), donnait
+30,7 s sur « existant » ; elle a été refaite au calme.

@@ -45,48 +45,8 @@ exceptions:
     review_by: 2027-03-31
 
   # --- Rust (solverforge_engine/rust/Cargo.lock) ------------------------------------------------
-  - ids: [RUSTSEC-2025-0020, GHSA-pph8-gcv7-4qj5]
-    ecosystem: crates.io
-    package: pyo3
-    versions: ["0.22.6"]
-    where: backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.lock
-    shipped: true
-    severity: moderate
-    reason: >-
-      Fonction vulnérable (PyString::from_object) jamais appelée par klepsydrix_solver_py. Le
-      correctif (PyO3 0.24.1 et plus) demande de migrer la liaison Python vers la nouvelle API de
-      PyO3 (IntoPyObject, 0.23) : chantier à part, à mener avec la montée vers PyO3 0.29
-      (RUSTSEC-2026-0177).
-    status: accepted
-    decided: 2026-12-29
-    review_by: 2027-03-31
-  - ids: [RUSTSEC-2026-0177, GHSA-chgr-c6px-7xpp]
-    ecosystem: crates.io
-    package: pyo3
-    versions: ["0.22.6"]
-    where: backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.lock
-    shipped: true
-    severity: moderate
-    reason: >-
-      Fonction vulnérable (PyCFunction::new_closure, borne Sync manquante) jamais appelée par
-      klepsydrix_solver_py. Correctif : PyO3 0.29, même chantier de migration que RUSTSEC-2025-0020.
-    status: accepted
-    decided: 2026-12-29
-    review_by: 2027-03-31
-  - ids: [GHSA-36hh-v3qg-5jq4, RUSTSEC-2026-0176]
-    ecosystem: crates.io
-    package: pyo3
-    versions: ["0.22.6"]
-    where: backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.lock
-    shipped: true
-    severity: moderate
-    reason: >-
-      Signalée par osv-scanner (plage GHSA « toutes versions »), mais RustSec précise que seules
-      les versions 0.24.0 à 0.28.x sont touchées (nth et nth_back optimisés, ajoutés en 0.24.0) :
-      0.22.6 ne l'est pas. Et klepsydrix_solver_py ne parcourt aucune PyList ni PyTuple par nth.
-    status: accepted
-    decided: 2026-12-29
-    review_by: 2027-03-31
+  # Aucune exception : les trois avis de PyO3 0.22.6 (RUSTSEC-2025-0020, RUSTSEC-2026-0177,
+  # GHSA-36hh-v3qg-5jq4) ont disparu avec la migration vers PyO3 0.30.1 (2027-01-01).
 
   # --- JavaScript de l'application (frontend/package-lock.json) -----------------------------------
   - ids: [GHSA-qxr8-q827-836c]
@@ -117,6 +77,22 @@ exceptions:
       plus.
     status: accepted
     decided: 2026-12-29
+    review_by: 2027-03-31
+  - ids: [GHSA-ph72-6qx5-m2gq, CVE-2026-162270, GHSA-w4g8-mp59-hhc3, CVE-2026-162268]
+    ecosystem: npm
+    package: glob
+    versions: ["13.0.7", "10.5.0"]
+    where: frontend/package-lock.json (vue3-gettext ; @vue/test-utils → js-beautify)
+    shipped: false
+    severity: moderate
+    reason: >-
+      Deux avis publiés les 30 et 31 décembre 2026 (GHSA-ph72-6qx5-m2gq moyenne, GHSA-w4g8-mp59-hhc3
+      faible) : motifs d'exclusion mal appliqués pendant le parcours des dossiers. Mêmes chemins que
+      les deux exceptions glob ci-dessus : outil d'extraction des textes et outil de test, sur des
+      motifs écrits par les développeurs, absents du code livré au navigateur. Correctif : glob
+      15.0.14, que ni vue3-gettext ni js-beautify n'acceptent encore.
+    status: accepted
+    decided: 2027-01-01
     review_by: 2027-03-31
   - ids: [GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4]
     ecosystem: npm
@@ -154,7 +130,9 @@ exceptions:
   # bibliothèques viennent dans la wheel `timefold` (dernière version publiée : 1.24.0b0) ; le
   # crochet java_heatmap_hook/pom.xml ne déclare que timefold-solver-core. Timefold n'est installé
   # que par `./install.sh --with-timefold` (comparaisons entre moteurs, tests différentiels) : ni
-  # le paquet .deb ni le paquet Windows ne l'embarquent. Présentées pour décision.
+  # le paquet .deb ni le paquet Windows ne l'embarquent. Présentées pour décision le 2026-12-29,
+  # acceptées le 2027-01-01 : risque jugé acceptable, ces bibliothèques ne servant que pendant un
+  # calcul Timefold ; à réexaminer à chaque nouvelle version de Timefold.
   - ids: [GHSA-g3pr-3p32-fp23, CVE-2026-40984]
     ecosystem: Maven
     package: io.micrometer:micrometer-core
@@ -166,8 +144,8 @@ exceptions:
       Déni de service des instrumentations de serveur HTTP de Micrometer : Timefold n'expose aucun
       serveur HTTP (il est appelé en mémoire par le backend Python). Correctif seulement avec une
       version de Timefold qui embarque Micrometer 1.14.16 et plus.
-    status: pending
-    decided: 2026-12-29
+    status: accepted
+    decided: 2027-01-01
     review_by: 2027-03-31
   - ids: [GHSA-25qh-j22f-pwp8, CVE-2025-11226, GHSA-jhq6-gfmj-v8fx, CVE-2026-10532, GHSA-p47f-322f-whfh, CVE-2026-9828, GHSA-qqpg-mvqg-649v, CVE-2026-1225]
     ecosystem: Maven
@@ -181,8 +159,8 @@ exceptions:
       d'objets : Skolastix ne fournit à Logback ni configuration venue de l'extérieur ni flux
       d'objets sérialisés. Correctif seulement avec une version de Timefold qui embarque Logback
       1.5.34 et plus.
-    status: pending
-    decided: 2026-12-29
+    status: accepted
+    decided: 2027-01-01
     review_by: 2027-03-31
   - ids: [GHSA-rqfh-9r24-8c9r, CVE-2026-24400]
     ecosystem: Maven
@@ -194,6 +172,6 @@ exceptions:
     reason: >-
       Bibliothèque de test embarquée par la wheel timefold (avec timefold-solver-test) : l'assertion
       vulnérable (isXmlEqualTo, XXE) n'est jamais appelée par Skolastix.
-    status: pending
-    decided: 2026-12-29
+    status: accepted
+    decided: 2027-01-01
     review_by: 2027-03-31

@@ -334,6 +334,25 @@ pub struct DetachedStudent {
     pub end_day: i64,
 }
 
+/// Calcul par séance, étape 1 (proposition_decomposition_cours.md, lot 3 bis) : plage d'un
+/// enseignant dans un cours composé, `(enseignant, décalage, durée, semaine)` en minutes relatives au
+/// début du cours placé ; semaine `""` : celle du cours (`Course::week_type`), sinon `"A"`/`"B"`.
+/// Lue par les règles de trous et les statistiques seulement. Voir `occupancy_collection.py`.
+pub type TeacherSegment = (usize, i64, i64, String);
+
+/// Plage d'une séance et de son public dans un cours composé (même principe que `TeacherSegment`) :
+/// `division_ids` toutes les classes touchées, `direct_division_ids` les classes entières,
+/// `class_part_ids` les parties (calcul de `Course::class_part_ids`).
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct AudienceSegment {
+    pub offset_minutes: i64,
+    pub duration_minutes: i64,
+    pub week_type: String,
+    pub division_ids: Vec<usize>,
+    pub direct_division_ids: Vec<usize>,
+    pub class_part_ids: Vec<usize>,
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 #[planning_entity]
 pub struct Course {
@@ -373,6 +392,13 @@ pub struct Course {
     // `impl From<ScheduleInput>` à partir de `SitesInput`, vide sans donnée de site.
     #[serde(default)]
     pub site_segments: Vec<SiteSegment>,
+    // Calcul par séance, étape 1 : plages réelles des enseignants et du public d'un cours composé
+    // dont les séances n'occupent pas tout le bloc — renseigné par `impl From<ScheduleInput>` à
+    // partir de `occupancy`, vide pour tout autre cours (le bloc entier fait foi).
+    #[serde(default)]
+    pub teacher_segments: Vec<TeacherSegment>,
+    #[serde(default)]
+    pub audience_segments: Vec<AudienceSegment>,
     pub division_ids: Vec<usize>,
     // Champ DISTINCT de `division_ids` ci-dessus (comme `all_division_ids`/`divisions` le sont
     // déjà côté Python — deux champs séparés sur `PlanningCourse`, pas un raccourci de portage) :
@@ -955,6 +981,8 @@ impl From<CourseInput> for Course {
             week_type_choice_idx,
             half_board_profile_ids: Vec::new(),
             site_segments: Vec::new(),
+            teacher_segments: Vec::new(),
+            audience_segments: Vec::new(),
         }
     }
 }
@@ -984,9 +1012,32 @@ pub struct ScheduleInput {
     // Sites distants (BR-007) : absent, ou sans donnée de site, règles sans effet.
     #[serde(default)]
     pub sites: Option<SitesInput>,
+    // Calcul par séance, étape 1 : absent (ancien bundle), aucune plage — le bloc entier fait foi.
+    #[serde(default)]
+    pub occupancy: Vec<OccupancySegmentInput>,
     // Profils d'élèves du suivi d'un calcul (§ 26.N) : absent, pas de trous par élève.
     #[serde(default)]
     pub quality_profiles: Vec<QualityProfile>,
+}
+
+/// Plage telle que l'envoie la collecte (`occupancy_collection.py`) : `kind` « teacher » (avec
+/// `resource_id`) ou « audience » (avec les classes et parties de la séance).
+#[derive(serde::Deserialize, Clone)]
+pub struct OccupancySegmentInput {
+    pub course_id: usize,
+    pub kind: String,
+    #[serde(default)]
+    pub resource_id: usize,
+    pub offset_minutes: i64,
+    pub duration_minutes: i64,
+    #[serde(default)]
+    pub week_type: String,
+    #[serde(default)]
+    pub division_ids: Vec<usize>,
+    #[serde(default)]
+    pub direct_division_ids: Vec<usize>,
+    #[serde(default)]
+    pub class_part_ids: Vec<usize>,
 }
 
 /// Ligne de trajet telle que l'envoie la collecte (`sites_collection.py`).
@@ -1082,6 +1133,22 @@ impl From<ScheduleInput> for Schedule {
         let division_windows = half_board_windows(&half_board.services, false);
         let mut courses: Vec<Course> = input.courses.into_iter().map(Course::from).collect();
         let sites = input.sites.unwrap_or_default();
+        for segment in &input.occupancy {
+            if let Some(course) = courses.iter_mut().find(|c| c.id == segment.course_id) {
+                if segment.kind == "teacher" {
+                    course.teacher_segments.push((segment.resource_id, segment.offset_minutes, segment.duration_minutes, segment.week_type.clone()));
+                } else {
+                    course.audience_segments.push(AudienceSegment {
+                        offset_minutes: segment.offset_minutes,
+                        duration_minutes: segment.duration_minutes,
+                        week_type: segment.week_type.clone(),
+                        division_ids: segment.division_ids.clone(),
+                        direct_division_ids: segment.direct_division_ids.clone(),
+                        class_part_ids: segment.class_part_ids.clone(),
+                    });
+                }
+            }
+        }
         for segment in &sites.segments {
             if let Some(course) = courses.iter_mut().find(|c| c.id == segment.course_id) {
                 course.site_segments.push((segment.resource_id, segment.offset_minutes, segment.duration_minutes, segment.site_id.unwrap_or(-1)));

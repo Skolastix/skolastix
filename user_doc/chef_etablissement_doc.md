@@ -772,7 +772,7 @@ nécessaires dépassent la DHG, et les disciplines dont les HSA nécessaires dé
 ventilation (fiche Discipline, « Budgets TRMD »).
 
 <!-- SCREENSHOT: trmd -->
-![Synthèse TRMD](screenshots/chef_etablissement/trmd.png)
+![TRMD et dotation](screenshots/chef_etablissement/trmd.png)
 
 À consulter après avoir saisi les Services (§6.2) et avant de lancer les actions de génération
 automatique (§6.6) — c'est le meilleur indicateur pour repérer un déséquilibre entre le nombre
@@ -884,7 +884,11 @@ séances suivent. L'assistant se déroule en 2 étapes :
    reprend ; pour une barrette de groupes, chaque professeur reçoit le groupe de sa matière. Dessous,
    **« Comment ces séances se placent-elles ? »** : cochez « Côte à côte » (toutes en même temps),
    ajoutez « Les unes en dessous des autres » pour que les professeurs échangent leurs groupes à la
-   moitié du cours, et « Une semaine sur deux » pour une quinzaine. La mini-grille montre aussitôt le
+   moitié du cours, et « Une semaine sur deux » pour une quinzaine. « Les unes en dessous des autres »
+   seule fait se suivre les séances (par exemple 1 h de physique puis 1 h de SVT dans un bloc de
+   2 h) : chaque professeur et chaque groupe reste réservé sur tout le bloc, et l'heure où il n'a pas
+   cours compte comme un trou s'il a cours avant et après — inverser les séances plus tard reste
+   toujours possible. La mini-grille montre aussitôt le
    résultat, et un bilan dit ce qui sera créé : s'il faut partager une classe, l'assistant propose
    une partie de classe par matière (ou deux moitiés de classe pour deux professeurs de la même
    matière), et un groupe par séance sur plusieurs classes, en réutilisant ce qui existe déjà. Rien

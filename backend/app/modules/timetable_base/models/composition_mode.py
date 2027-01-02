@@ -343,6 +343,10 @@ class CompositionModes:
             
         if periods_count >= 2 and n >= 2:
             available.extend([7, 8, 9])
+
+        # Succession (mode 10) : au moins une heure de grille par séance.
+        if n >= 2 and course.duration_minutes // duration >= n:
+            available.append(CompositionModes.SUCCESSION_MODE)
             
         return sorted(list(set(available)))
 
@@ -402,9 +406,11 @@ class CompositionModes:
 
     # Organisation du mode simplifié de l'assistant (proposition_decomposition_cours.md, P2) : trois
     # cases à cocher — « Côte à côte », « Les unes en dessous des autres », « Une semaine sur deux »
-    # — traduites en mode d'EDT. « Les unes en dessous des autres » seule (la succession) attend le
-    # calcul par séance (D3, lot 3 bis) : SUCCESSION_MODE vaut None tant qu'elle n'existe pas.
-    SUCCESSION_MODE: Optional[int] = None
+    # — traduites en mode d'EDT. « Les unes en dessous des autres » seule (la succession, absente des
+    # 9 modes d'EDT) est le mode 10, ouvert avec l'étape 1 du calcul par séance (D3, revue le 1er
+    # janvier, lot 3 bis) : les séances se suivent, les trous sont comptés séance par séance, et
+    # chaque ressource reste réservée sur tout le bloc.
+    SUCCESSION_MODE: int = 10
 
     @staticmethod
     def mode_from_organisation(side_by_side: bool, stacked: bool, alternate_weeks: bool) -> Optional[int]:
@@ -485,11 +491,27 @@ class CompositionModes:
     def mode_from_children(course: Course) -> Optional[int]:
         """Organisation déduite des séances existantes quand aucune n'a été choisie dans
         l'assistant : « côte à côte » (mode 1) si toutes couvrent le cours entier, à la même semaine
-        que lui ; sinon rien (à choisir)."""
+        que lui ; « les unes en dessous des autres » (mode 10) si elles se suivent sans se
+        chevaucher et remplissent le cours ; sinon rien (à choisir)."""
         children = list(course.children)
         if not children:
             return None
         parent_week = getattr(course.week_type, "value", course.week_type)
+        if len(children) >= 2 and all(getattr(c.week_type, "value", c.week_type) == parent_week for c in children):
+            from sqlalchemy.orm import object_session
+
+            from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
+            db = object_session(course)
+            step = standard_timeslot_duration(db) if db is not None else None
+            if step:
+                cursor = 0
+                for child in sorted(children, key=lambda c: c.parent_timeslot_offset or 0):
+                    if (child.parent_timeslot_offset or 0) * step != cursor:
+                        break
+                    cursor += child.duration_minutes
+                else:
+                    if cursor == course.duration_minutes:
+                        return CompositionModes.SUCCESSION_MODE
         for child in children:
             if (child.parent_timeslot_offset or 0) != 0 or child.duration_minutes != course.duration_minutes:
                 return None
@@ -767,6 +789,25 @@ class CompositionModes:
     # ------------------------------------------------------------------ #
 
     @staticmethod
+    def _mode_10(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
+        """Mode 10 : « les unes en dessous des autres » — une séance par ligne, à la suite les unes
+        des autres, la durée du cours partagée en heures de grille (les premières séances prennent
+        le reste d'une division inégale) ; décalages et durées se retouchent dans la mini-grille."""
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
+        step = standard_timeslot_duration(db)
+        slots, n = course.duration_minutes // step, len(mapping)
+        children: list[dict] = []
+        offset = 0
+        for i, row in enumerate(mapping):
+            share = slots // n + (1 if i < slots % n else 0)
+            vals = CompositionModes._build_base_vals(course, row)
+            vals['duration_minutes'] = share * step
+            vals['parent_timeslot_offset'] = offset
+            children.append(vals)
+            offset += share
+        return children
+
+    @staticmethod
     def _mode_3(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 3 : Barrette - professeurs changent de groupe à mi-cours."""
         children: list[dict] = []
@@ -1001,6 +1042,7 @@ class CompositionModeOption(TransientModel):
         7: N_("Un groupe par période"),
         8: N_("Échange de groupes à chaque période"),
         9: N_("Un professeur par période"),
+        10: N_("Les unes en dessous des autres"),
     }
     MODE_HELPS = {
         1: N_("Une séance par ligne, toutes en même temps, sur toute la durée du cours."),
@@ -1012,6 +1054,7 @@ class CompositionModeOption(TransientModel):
         7: N_("Chaque séance n'a lieu que pendant une période (semestre, trimestre…)."),
         8: N_("Les professeurs changent de groupe à chaque période."),
         9: N_("Un seul groupe, qui change de professeur à chaque période."),
+        10: N_("Une séance par ligne, à la suite les unes des autres : la durée du cours est partagée. Chaque ressource reste réservée sur tout le bloc."),
     }
     # Pictogramme de chaque organisation (comme ceux d'EDT) : un petit cadre de 46 × 34, le temps de
     # haut en bas, une couleur par public ; (x, y, largeur, hauteur, couleur).
@@ -1027,6 +1070,7 @@ class CompositionModeOption(TransientModel):
         7: [(3, 3, 19, 28, 0), (24, 3, 19, 28, 1)],
         8: [(3, 3, 19, 13, 0), (24, 3, 19, 13, 1), (3, 18, 19, 13, 1), (24, 18, 19, 13, 0)],
         9: [(3, 3, 12, 28, 0), (17, 3, 12, 28, 1), (31, 3, 12, 28, 2)],
+        10: [(3, 3, 40, 8, 0), (3, 13, 40, 8, 1), (3, 23, 40, 8, 2)],
     }
 
     def __init__(self, id, name, help="", image=""):

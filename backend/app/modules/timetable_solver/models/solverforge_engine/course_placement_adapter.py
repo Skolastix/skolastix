@@ -50,6 +50,10 @@ class SolverForgeCoursePlacementProblem:
     half_board: Optional[Any] = None
     # Sites distants (BR-007) : `None` sans donnée de site — les règles sont alors sans effet.
     sites: Optional[Any] = None
+    # Calcul par séance, étape 1 (lot 3 bis) : plages réelles des cours composés dont les séances
+    # n'occupent pas tout le bloc (occupancy_collection.py), à plat — lues par les règles de trous et
+    # les statistiques seulement ; vide, le bloc entier de chaque cours fait foi.
+    occupancy: List[Any] = field(default_factory=list)
     # Profils d'élèves du suivi d'un calcul (architecture.md § 26.N) : tuples `(id, division_id,
     # [class_part_id], [cours ajoutés], [cours retirés], effectif)`, remplis par
     # `_build_course_placement_problem_for_solve` seulement — le score, l'aide au placement et le
@@ -220,6 +224,22 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             ],
         )
 
+    occupancy = [
+        types.SimpleNamespace(
+            course_id=c.id, kind="teacher", resource_id=s.teacher_id, offset_minutes=s.offset_minutes,
+            duration_minutes=s.duration_minutes, week_type=s.week_type, division_ids=[], direct_division_ids=[],
+            class_part_ids=[],
+        )
+        for c in data.courses for s in c.teacher_segments
+    ] + [
+        types.SimpleNamespace(
+            course_id=c.id, kind="audience", resource_id=0, offset_minutes=s.offset_minutes,
+            duration_minutes=s.duration_minutes, week_type=s.week_type, division_ids=list(s.division_ids),
+            direct_division_ids=list(s.direct_division_ids), class_part_ids=list(s.class_part_ids),
+        )
+        for c in data.courses for s in c.audience_segments
+    ]
+
     return SolverForgeCoursePlacementProblem(
         timeslots=timeslots,
         courses=courses,
@@ -233,6 +253,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
         timeslot_id_by_index=timeslot_id_by_index,
         half_board=half_board,
         sites=sites,
+        occupancy=occupancy,
     )
 
 
@@ -260,6 +281,7 @@ def course_placement_problem_to_json(
         "group_demands": [vars(g) for g in problem.group_demands],
         "half_board": _half_board_to_json(problem.half_board),
         "sites": _sites_to_json(problem.sites),
+        "occupancy": [vars(o) for o in problem.occupancy],
         "spent_limit_seconds": spent_limit_seconds,
         "best_score_feasible": best_score_feasible,
         "unimproved_spent_limit_seconds": unimproved_spent_limit_seconds,
@@ -349,7 +371,7 @@ def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPo
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites, occupancy=problem.occupancy,
         on_progress=on_progress, on_started=on_started,
         quality_profiles=problem.quality_profiles, on_metrics=on_metrics,
     )
@@ -409,7 +431,7 @@ def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites, occupancy=problem.occupancy,
     )
 
     heatmap: Dict[str, Any] = {}
@@ -461,7 +483,7 @@ def _explain_timetable_score_solverforge(db: Session, school_id: Optional[int] =
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites, occupancy=problem.occupancy,
     )
 
     triggered = [

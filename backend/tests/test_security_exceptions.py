@@ -53,7 +53,10 @@ def test_tool_options_are_filtered_by_ecosystem(audit_exceptions, capsys):
     today = min(exc.review_by for exc in exceptions)
     assert audit_exceptions.main(["cargo-audit", "--today", today.isoformat()]) == 0
     cargo_args = capsys.readouterr().out.split()
-    assert cargo_args and all(arg == "--ignore" or arg.startswith("RUSTSEC-") for arg in cargo_args)
+    crates_ids = set(audit_exceptions.active_ids(exceptions, today, "crates.io"))
+    # Aucune exception Rust depuis PyO3 0.30 (2027-01-01) : la liste peut être vide.
+    assert set(cargo_args) - {"--ignore"} == crates_ids
+    assert all(arg == "--ignore" or arg.startswith(("RUSTSEC-", "GHSA-")) for arg in cargo_args)
     assert audit_exceptions.main(["pip-audit", "--today", today.isoformat()]) == 0
     pypi_ids = set(audit_exceptions.active_ids(exceptions, today, "PyPI"))
     assert set(capsys.readouterr().out.split()) - {"--ignore-vuln"} == pypi_ids

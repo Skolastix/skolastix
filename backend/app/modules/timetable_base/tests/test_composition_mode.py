@@ -583,7 +583,8 @@ class TestCompositionModes:
         
         # Mapping avec 2 lignes et périodes : 1 à 5 + 7, 8, 9 (donc tout sauf 6)
         available_2_rows = CompositionModes.get_available_modes(db_session, parent, mapping)
-        assert set(available_2_rows) == {1, 2, 3, 4, 5, 7, 8, 9}
+        # 10 : « les unes en dessous des autres » (succession), dès deux lignes.
+        assert set(available_2_rows) == {1, 2, 3, 4, 5, 7, 8, 9, 10}
         
         # Test d'exception sur mode impossible
         with pytest.raises(CompositionError) as excinfo:
@@ -914,7 +915,7 @@ class TestCompositionModeOption:
             "mapping": json.dumps(mapping),
         })
 
-        assert {row.id for row in rows} == {1, 2, 3, 4, 5, 7, 8, 9}
+        assert {row.id for row in rows} == {1, 2, 3, 4, 5, 7, 8, 9, 10}
         # "name" (jamais "label") : convention de libellé résolue par SearchableSelect.vue/
         # App.vue::fkOptionsCache (display_name || name || code || id) — voir CompositionModeOption.
         assert all(row.name for row in rows)

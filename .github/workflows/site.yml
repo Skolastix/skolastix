@@ -2,6 +2,8 @@
 # Runs on every push to main that touches the site or the guides it republishes (user_doc/), and
 # when a release is published: its tag then becomes the "latest" documentation version
 # (site/scripts/sync-docs.mjs). Not on the tag push itself: release.yml only prepares a draft.
+# Publishing the "demo-video" release also rebuilds the site (its tag is not a version); replacing
+# its asset later (gh release upload --clobber) does not: run this workflow by hand then.
 # One-time setup on GitHub: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 name: Site web
 
@@ -46,6 +48,15 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v6
       - run: npm ci
+      # Presentation video: an asset of the "demo-video" GitHub release, kept out of the repository
+      # (architecture.md § 27.L), copied into public/ so the site serves it from its own domain.
+      # Without that release the site is still built, and the page simply shows no video.
+      - name: Presentation video
+        run: |
+          gh release download demo-video --pattern 'skolastix.*' --dir public/videos \
+            || echo "::warning::No demo-video release: the site is built without the presentation video."
+        env:
+          GH_TOKEN: ${{ github.token }}
       # base_path is "" with the custom domain (skolastix.app), "/skolastix" on skolastix.github.io;
       # base_url (the full address) feeds the hreflang tags linking the French and English pages.
       - run: npm run build

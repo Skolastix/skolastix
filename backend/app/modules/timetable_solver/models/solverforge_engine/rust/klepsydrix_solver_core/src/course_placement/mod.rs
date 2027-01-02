@@ -52,13 +52,13 @@ solverforge::planning_model! {
         weeks_overlap,
     };
     pub use domain::{
-        course_placement_solver_config, ClassPartLink, Course, CourseToCourseConstraint, DetachedStudent, Division,
-        GroupDemand, HalfBoardDay, HalfBoardProfile, HalfBoardWindow, Preference, ResourceConstraint, Schedule, SiteResource, SiteSegment, SiteTravel, Teacher, Timeslot,
+        course_placement_solver_config, AudienceSegment, ClassPartLink, Course, CourseToCourseConstraint, DetachedStudent, Division,
+        GroupDemand, HalfBoardDay, HalfBoardProfile, HalfBoardWindow, Preference, ResourceConstraint, Schedule, SiteResource, SiteSegment, SiteTravel, Teacher, TeacherSegment, Timeslot,
         // Frontière JSON/serde (plan_migration_multi_solver.md §5.2, annexe) — voir le
         // commentaire de module dans domain.rs juste avant `TimeslotInput`.
         ClassPartLinkInput, CourseInput, CourseToCourseConstraintInput, DivisionInput,
         GroupDemandInput, HalfBoardInput, HalfBoardProfileInput, HalfBoardServiceInput, PreferenceInput,
-        ResourceConstraintInput, ScheduleInput, SiteResourceInput, SiteSegmentInput, SiteTravelInput, SitesInput, TimeslotInput,
+        OccupancySegmentInput, ResourceConstraintInput, ScheduleInput, SiteResourceInput, SiteSegmentInput, SiteTravelInput, SitesInput, TimeslotInput,
     };
 }
 

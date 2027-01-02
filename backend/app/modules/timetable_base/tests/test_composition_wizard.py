@@ -146,7 +146,7 @@ def test_ecran_des_cours_bandeau_colonne_et_anomalie():
 
 @pytest.mark.parametrize("cases, mode", [
     ((True, False, False), 1), ((True, False, True), 2), ((True, True, False), 3), ((True, True, True), 4),
-    ((False, False, False), None), ((False, False, True), None),
+    ((False, True, False), 10), ((False, False, False), None), ((False, False, True), None),
 ])
 def test_cases_du_mode_simplifie_vers_le_mode_d_edt(cases, mode):
     assert CompositionModes.mode_from_organisation(*cases) == mode
@@ -154,9 +154,20 @@ def test_cases_du_mode_simplifie_vers_le_mode_d_edt(cases, mode):
         assert CompositionModes.organisation_from_mode(mode) == cases
 
 
-def test_les_unes_en_dessous_des_autres_seule_attend_le_calcul_par_seance():
-    # D3 : la succession seule n'existe qu'avec le calcul par séance (lot 3 bis).
-    assert CompositionModes.mode_from_organisation(False, True, False) == CompositionModes.SUCCESSION_MODE
+def test_les_unes_en_dessous_des_autres_seule(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
+    """D3 (revue le 1er janvier) : la succession seule est le mode 10, ouvert avec l'étape 1 du calcul
+    par séance. Les séances se suivent, la durée partagée en heures de grille ; le mode simplifié la
+    garde, et l'organisation se retrouve d'après les séances."""
+    assert CompositionModes.SUCCESSION_MODE == 10
+    parent, *_rest, mapping = _prepare_parent_course(db_session)
+    result = parent.rpc_preview_composition(db_session, None, mapping, side_by_side=False, stacked=True, alternate_weeks=False, use_full_mode=False)
+    assert result["composition_mode"] == 10
+    children = sorted(result["children_vals"], key=lambda c: c["parent_timeslot_offset"])
+    assert sum(c["duration_minutes"] for c in children) == parent.duration_minutes
+    assert children[0]["parent_timeslot_offset"] == 0 and children[1]["parent_timeslot_offset"] > 0
+    parent.update(db_session, {"composition_config": {"mapping": mapping, "mode": 10}})
+    assert (parent.composition_side_by_side, parent.composition_stacked, parent.composition_alternate_weeks) == (False, True, False)
+    assert parent.composition_use_full_mode is False
 
 
 def test_apercu_en_mode_simplifie(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
